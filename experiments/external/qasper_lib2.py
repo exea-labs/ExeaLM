@@ -10,8 +10,11 @@ passages around the title search's pick with the same first line.
 Writes items in indep_build.py's format (set "qasper_lib2", the passage in "bm25"); meta.source_found says whether the
 passage shares a 13-token window with the paper's full text.
 
+--candidates also writes every passage of each found document (its full text, the first --tokens of it, and whether
+it is from the paper), for qasper_lib2_rank.py to rank with another search in the second step.
+
     python experiments/external/qasper_lib2.py --human /expanse/.../bm25_pool_p100000 \\
-        --out /expanse/.../external/indep_qasper_lib2.jsonl
+        --out /expanse/.../external/indep_qasper_lib2.jsonl [--candidates /expanse/.../external/qasper_lib2_cands.jsonl]
 """
 import argparse
 import json
@@ -38,6 +41,7 @@ def main(argv=None):
     ap.add_argument("--span", type=int, default=300, help="passages looked at on each side of the title's pick")
     ap.add_argument("--tokenizer", default="data/exealm-pretrain/slice-30b-r2/tokenizer")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--candidates", default=None, help="also write every passage of each found document here")
     a = ap.parse_args(argv)
     dev = pick_device("auto")
     tok = load_tokenizer(a.tokenizer)
@@ -58,6 +62,7 @@ def main(argv=None):
 
     items = qasper_items()
     found, docs_sizes = 0, []
+    cands = open(a.candidates, "w", encoding="utf-8") if a.candidates else None
     with open(a.out, "w", encoding="utf-8") as f:
         for it in items:
             title = it["prefix"].split("\n")[0][len("Paper: "):]
@@ -76,14 +81,26 @@ def main(argv=None):
             pick = run[[texts[d] for d in run].index(best[0])] if best else d0
             ids = list(idx.passage(pick)[:a.tokens])
             src = np.unique(window_hashes(np.asarray(tok.encode(it.pop("source")).ids, dtype=np.int64), NGRAM))
-            h = window_hashes(np.asarray(ids, dtype=np.int64), NGRAM)
-            ok = bool(len(h)) and bool(np.isin(h, src).any())
+
+            def from_paper(ids):
+                h = window_hashes(np.asarray(ids, dtype=np.int64), NGRAM)
+                return bool(len(h)) and bool(np.isin(h, src).any())
+
+            ok = from_paper(ids)
+            if cands:
+                given = [list(idx.passage(d)[:a.tokens]) for d in run]
+                cands.write(json.dumps(dict(item={k: v for k, v in it.items()}, run=run, title_pick=d0, bm25_pick=pick,
+                                            texts=[texts[d] for d in run],
+                                            given=[tok.decode(g, skip_special_tokens=True) for g in given],
+                                            from_paper=[from_paper(g) for g in given]), ensure_ascii=False) + "\n")
             found += ok
             docs_sizes.append(len(run))
             it.update(set="qasper_lib2", type="qasper_lib2", bm25=tok.decode(ids, skip_special_tokens=True) + "\n\n",
                       kind="item", sep="", target_bytes=len(it["target"].encode("utf-8")), bits={},
                       meta=dict(title_pick=d0, passages_in_document=len(run), pick=pick, source_found=ok))
             f.write(json.dumps(it, ensure_ascii=False) + "\n")
+    if cands:
+        cands.close()
     print(f"{len(items)} items; the passage is from the paper for {found / len(items):.3f}; "
           f"median passages per found document {int(np.median(docs_sizes))}")
     print("wrote", a.out)
