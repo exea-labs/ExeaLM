@@ -27,8 +27,8 @@ QASPER test, 1,372 questions on 416 papers, the paper's paragraphs in hand (qasp
 Decision rule, fixed before any score was seen. Against e5, on answer bits per byte:
     refine3 at least 1% lower with its interval below 1, and lower than refine1 with its interval below 1:
         recursion helps: build the TRM-style loop
-    refine1 or refine3 at least 1% lower with its interval below 1, refine3 no better than refine1:
-        one refinement pass helps; recursion adds nothing
+    refine1 or refine3 at least 1% lower with its interval below 1, refine3 not clearly better than refine1:
+        drafting and searching again helps; more rounds do not measurably beat one (no TRM-style loop)
     otherwise: no gain worth its cost; do not use it
 
     python experiments/trm/evidence_loop.py --ckpts runs/ragpost_exealm_500m_v2 runs/ragpost_exealm_3b_v2 \\
@@ -160,7 +160,7 @@ def verdict(c):
     if win(c["refine3/e5"]) and c["refine3/refine1"]["ci95"][1] < 1:
         return "recursion helps: build the TRM-style loop"
     if win(c["refine1/e5"]) or win(c["refine3/e5"]):
-        return "one refinement pass helps; recursion adds nothing"
+        return "drafting and searching again helps; more rounds do not measurably beat one"
     return "no gain worth its cost: do not use it"
 
 
