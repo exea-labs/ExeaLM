@@ -22,6 +22,7 @@ import argparse
 import difflib
 import json
 import os
+import pickle
 import re
 import sys
 
@@ -43,13 +44,49 @@ def norm(s):
 
 
 def title_match(title, line):
-    """1.0 when the passage's first line contains the title (case and punctuation aside), else their similarity."""
+    """The similarity of the title and the passage's first line, case and punctuation aside: 1.0 only when they are
+    the same. A first line that contains the title and more ("Research data supporting <title>", a record about the
+    paper rather than the paper) scores at least 0.85, below an exact match."""
     t, l = norm(title), norm(line)
     if not t or not l:
         return 0.0
-    if t in l:
+    if t == l:
         return 1.0
-    return difflib.SequenceMatcher(None, t, l).ratio()
+    r = difflib.SequenceMatcher(None, t, l).ratio()
+    return max(r, 0.85) if t in l else r
+
+
+def title_table(idx, tok, path, chunk=2_000_000, head=24):
+    """{normalized first line: the first passage with it} over the whole tier, built once and kept at path. Passages
+    of one document start with its title, so only passages whose first tokens differ from the one before are decoded.
+    Reads the token arrays directly: a passage at a time through Index.passage would take hours."""
+    if os.path.exists(path):
+        return pickle.load(open(path, "rb"))
+    table = {}
+    for part in getattr(idx, "parts", [idx]):
+        if part._lib is None:
+            part.passage(0)
+        off = np.asarray(part._lib.offsets[:part.n], dtype=np.int64)
+        toks, last = part._lib.tokens, len(part._lib.tokens) - 1
+        prev = None
+        for s in range(0, part.n, chunk):
+            o = off[s:s + chunk]
+            heads = np.asarray(toks[np.minimum(o[:, None] + np.arange(head), last)])
+            new = np.ones(len(o), dtype=bool)
+            new[1:] = (heads[1:] != heads[:-1]).any(1)
+            if prev is not None:
+                new[0] = bool((heads[0] != prev).any())
+            prev = heads[-1]
+            starts = np.nonzero(new)[0]
+            firsts = np.asarray(toks[np.minimum(o[starts][:, None] + np.arange(48), last)]).tolist()
+            for i, text in zip(starts, tok.decode_batch(firsts, skip_special_tokens=True)):
+                k = norm(text.split("\n")[0])[:300]
+                if k and k not in table:
+                    table[k] = int(part.base + s + i)
+            print(f"title table: {part.base + s + len(o):,} passages read, {len(table):,} titles", flush=True)
+    pickle.dump(table, open(path, "wb"))
+    print(f"title table: {len(table):,} titles, kept at {path}")
+    return table
 
 
 def main(argv=None):
@@ -66,6 +103,9 @@ def main(argv=None):
     ap.add_argument("--set", default="qasper_lib2", help="the items' set name")
     ap.add_argument("--min_match", type=float, default=0.8,
                     help="below this title similarity, the search's first passage is taken")
+    ap.add_argument("--title_table", default=None,
+                    help="a table of every document's title in the tier (built here on first use): a paper whose "
+                         "title is in it exactly is taken from it, before the title search")
     a = ap.parse_args(argv)
     dev = pick_device("auto")
     tok = load_tokenizer(a.tokenizer)
@@ -84,17 +124,22 @@ def main(argv=None):
             first_line[d] = tok.decode(list(idx.passage(d)[:48]), skip_special_tokens=True).split("\n")[0].strip()
         return first_line[d]
 
+    table = title_table(idx, tok, a.title_table) if a.title_table else {}
     items = qasper_items()
-    found, matched, docs_sizes = 0, 0, []
+    found, matched, exact, docs_sizes = 0, 0, 0, []
     cands = open(a.candidates, "w", encoding="utf-8") if a.candidates else None
     with open(a.out, "w", encoding="utf-8") as f:
         for it in items:
             title = it["prefix"].split("\n")[0][len("Paper: "):]
             q = it["prefix"].split("\n")[1][len("Question: "):]
             top = [int(d) for d in find(tok.encode(title).ids, k=a.title_k, max_df=0.1, skip=skip)[0]]
+            hit = table.get(norm(title)[:300])
+            if hit is not None:                                          # the title is in the tier exactly
+                top = [int(hit)] + [d for d in top if d != hit]
             match = [title_match(title, title_of(d)) for d in top]
             ti = max(range(len(top)), key=lambda i: (match[i], -i))       # the closest title; ties to the search
             d0 = top[ti] if match[ti] >= a.min_match else top[0]
+            exact += hit is not None
             t0 = title_of(d0)
             run = [d0]
             for step in (-1, 1):
@@ -130,7 +175,8 @@ def main(argv=None):
             f.write(json.dumps(it, ensure_ascii=False) + "\n")
     if cands:
         cands.close()
-    print(f"{len(items)} items; a title match at or above {a.min_match} among the top {a.title_k} for "
+    print(f"{len(items)} items; the title is in the tier exactly for {exact / len(items):.3f}; "
+          f"a title match at or above {a.min_match} among the top {a.title_k} for "
           f"{matched / len(items):.3f}; the passage is from the paper for {found / len(items):.3f}; "
           f"median passages per found document {int(np.median(docs_sizes))}")
     print("wrote", a.out)
