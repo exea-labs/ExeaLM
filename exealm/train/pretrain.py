@@ -403,7 +403,9 @@ def main(argv=None):
             raise ValueError(f"{a.init} is a {ik['kind']} model, but --model is {a.model}")
         cfg = replace(ModelConfig.from_dict(ik["cfg"]), **(json.load(open(a.config)) if a.config else {}))
         model = (ExeaLM(cfg, ik["specs"]) if a.model == "tonn" else Llama(cfg)).to(dev)
-        model.load_state_dict(ik["model"])
+        missing, unexpected = model.load_state_dict(ik["model"], strict=False)
+        if unexpected or any(k != "loop_gates" for k in missing):       # only a new loop's gates may be missing
+            raise ValueError(f"{a.init} does not match the model: missing {missing}, unexpected {unexpected}")
     else:
         over = json.load(open(a.config)) if a.config else {}
         over["vocab_size"] = int(data.meta["vocab_size"])

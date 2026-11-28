@@ -51,6 +51,8 @@ class Attention(nn.Module):
             q, k = self.qn(q), self.kn(k)
         stream = ctx.get("stream") if ctx is not None else None
         key = getattr(self, "stream_key", None)
+        if key is not None and ctx is not None and ctx.get("pass"):     # a looped layer's later pass keeps its own
+            key = key + (ctx["pass"],)
         if stream is not None and key is not None:                      # reading a long text window by window: the
             prev = stream.get(key)                                      # keys and values of the last window too
             Tc = 0 if prev is None else prev[0].shape[1]

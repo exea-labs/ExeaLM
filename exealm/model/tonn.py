@@ -144,7 +144,9 @@ class TONNLayer(nn.Module):
         P, prev, new = 0, None, {}
         if stream is not None:                    # one window of a longer text: lags also read the last P positions
             P = 2 * max(self.cfg.lags)            # of the window before, and recurrences start from where it ended
-            prev = stream.get(("tonn", self.index))
+            p_ = (getattr(mem, "cache", None) or {}).get("pass")       # a looped layer's later pass keeps its own
+            skey = ("tonn", self.index) + ((p_,) if p_ else ())
+            prev = stream.get(skey)
             tail = prev["tail"].to(u.dtype) if prev is not None else u.new_zeros(B, P, K, 3, h)
             u = torch.cat([tail, u], 1)
         running, carry = {}, None
@@ -175,7 +177,7 @@ class TONNLayer(nn.Module):
                 y = Cc.run(t, S, pl["lags"][a:c], lam[a:c], beta[a:c], chunk=self.cfg.chunk)
             outs.append(y)
         if stream is not None:
-            stream[("tonn", self.index)] = dict(tail=u[:, -P:], run=carry, **new)
+            stream[skey] = dict(tail=u[:, -P:], run=carry, **new)
         y = torch.cat(outs, 2) if len(outs) > 1 else outs[0]
         y = self._unit_scale(y, o) * self.mask.index_select(0, o).view(1, 1, -1, 1)
         Wo = self.out.weight.view(-1, K, h).index_select(1, o).reshape(-1, K * h)
@@ -224,6 +226,11 @@ class ExeaLM(nn.Module):
             self.head.weight = self.emb.weight
         uses_rg = "RG" in cfg.menu or any(s["tmpl"] == "RG" for row in specs for s in row)
         self.encoder = ChunkEncoder(cfg) if uses_rg else None
+        loops = getattr(cfg, "loops", 1)
+        if loops > 1 and not 0 <= cfg.loop_start < cfg.loop_end <= cfg.n_layers:
+            raise ValueError(f"loops {loops} needs 0 <= loop_start < loop_end <= n_layers, got {cfg.loop_start}, "
+                             f"{cfg.loop_end}")
+        self.loop_gates = nn.Parameter(torch.zeros(loops - 1)) if loops > 1 else None
 
     @property
     def specs(self):
@@ -235,16 +242,19 @@ class ExeaLM(nn.Module):
             mem = MemoryContext()
         mem = replace(mem, encoder=self.encoder, emb=self.emb, tokens=idx, cache={})
         x = self.emb(idx)
-        ti = ai = 0
+        n = self.cfg.n_layers
+        attn_pos = {l: k for k, l in enumerate(self.cfg.attn_layers)}
+        tonn_pos = {l: k for k, l in enumerate(l for l in range(n) if l not in attn_pos)}
         ctx = {"stream": mem.stream}                          # shared by the attention layers
-        for i in range(self.cfg.n_layers):
-            if i in self.cfg.attn_layers:                     # a hybrid model's full attention block
-                x = mix(self.attn[ai], x, ctx)
-                ai += 1
+
+        def layer(i, x, p):
+            """Layer i on pass p of its loop (0 for layers outside a loop). Each pass keeps its own stream state."""
+            ctx["pass"] = mem.cache["pass"] = p
+            if i in attn_pos:                                 # a hybrid model's full attention block
+                x = mix(self.attn[attn_pos[i]], x, ctx)
             else:
                 mem.cache["layer"] = i
-                x = self.layers[ti](x, mem)
-                ti += 1
+                x = self.layers[tonn_pos[i]](x, mem)
             if self.mlps is not None:
                 edits = mem.cache.get("wa", {}).get(i)
                 persist = getattr(self.cfg, "wa_persist", 0.0) and mem.stream is not None
@@ -252,6 +262,19 @@ class ExeaLM(nn.Module):
                 x = self.mlps[i](x, edits, carried)
                 if persist and (edits or carried):            # this window's changes join the carried one
                     mem.stream[("wa", i)] = fold_edits(carried, edits or [], self.cfg.wa_persist)
+            return x
+
+        loops = getattr(self.cfg, "loops", 1)
+        a, b = (self.cfg.loop_start, self.cfg.loop_end) if loops > 1 else (n, n)
+        for i in range(b):
+            x = layer(i, x, 0)
+        for p in range(1, loops):                             # the looped block again, gated into the stream
+            y = x
+            for i in range(a, b):
+                y = layer(i, y, p)
+            x = x + self.loop_gates[p - 1].to(x.dtype) * (y - x)
+        for i in range(b, n):
+            x = layer(i, x, 0)
         logits = self.head(self.norm(x))
         loss = None
         if targets is not None:

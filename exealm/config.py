@@ -80,6 +80,9 @@ class ModelConfig:
                                      # window (MemoryContext(stream=...)), each window's changes are added to a weight
                                      # change carried to the next window, which keeps k of it (docs/brain.md); one row
                                      # per text, so swarm_size must be 1
+    loops: int = 1                   # > 1: layers loop_start .. loop_end - 1 run this many times with the same weights
+    loop_start: int = 0              # (a looped block). Each extra pass is mixed in through a learned gate that starts
+    loop_end: int = 0                # at 0, so a looped model starts equal to the same model without loops
     chunk_pool: str = "mean"         # how a chunk becomes one board post or one retrieval key: "mean" of its positions,
                                      # or "attn", a learned softmax over them that starts as the mean
 
