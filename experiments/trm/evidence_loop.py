@@ -53,6 +53,25 @@ ARMS = ("none", "e5", "hyde", "refine1", "refine3", "refine3+e5", "gold")
 
 
 @torch.no_grad()
+def bits_ours(model, tok, eot, text, cut, dev, window=512, max_tokens=4096):
+    """indep_build.bits_ours, copied: that module imports the harness, which needs lm_eval, and this runs in the
+    environment that has transformers for E5 instead. Bits on the tokens that end after character `cut`."""
+    enc = tok.encode(text)
+    ids, offs = [eot] + enc.ids, [(0, 0)] + list(enc.offsets)
+    pos = [i for i, (s, e) in enumerate(offs) if e > cut and i > 0]
+    if len(ids) > max_tokens:
+        drop = len(ids) - max_tokens
+        ids, pos = ids[drop:], [p - drop for p in pos if p - drop > 0]
+    x = torch.tensor([ids], device=dev)
+    state, logits = {}, []
+    for s in range(0, len(ids), window):
+        logits.append(model(x[:, s:s + window], MemoryContext(stream=state))[0])
+    lp = torch.cat(logits, 1)[0].float().log_softmax(-1)
+    p = torch.tensor(pos, device=dev)
+    return float(-lp[p - 1].gather(1, x[0, p][:, None]).sum() / math.log(2))
+
+
+@torch.no_grad()
 def drafts(model, prompts, eot, max_new, batch=32, window=512, decode=None, stop="\n"):
     """Greedy continuations of token lists, in batches, read as a stream of windows as the model is scored
     (indep_build.bits_ours): full windows go into the stream state once; each step reads the window still open with a
@@ -165,10 +184,9 @@ def main(argv=None):
     from dense import Dense
     from exealm.data.tokenizer import load as load_tokenizer
     from exealm.train.pretrain import load_model, pick_device
-    from indep_build import bits_ours
     dev = pick_device(a.device)
     if not os.path.exists(a.items):
-        from indep_build import qasper_items
+        from indep_build import qasper_items                # needs the exealm environment (lm_eval)
         os.makedirs(os.path.dirname(os.path.abspath(a.items)), exist_ok=True)
         with open(a.items, "w", encoding="utf-8") as f:
             for it in qasper_items(a.split):
