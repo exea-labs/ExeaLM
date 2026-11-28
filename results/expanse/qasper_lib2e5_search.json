@@ -1,0 +1,9 @@
+{
+ "items": 1372,
+ "ranker": "intfloat/e5-large-v2",
+ "from_paper": {
+  "intfloat/e5-large-v2": 0.5401,
+  "bm25": 0.5321
+ },
+ "same_pick": 0.32
+}

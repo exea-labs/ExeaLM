@@ -1,0 +1,14 @@
+{
+ "model": "qwen35_9b_base",
+ "sets": {},
+ "library": {
+  "qasper_lib2e5/all": {
+   "none": 0.9446,
+   "bm25": 0.8307
+  },
+  "qasper_lib2e5/qasper_lib2e5": {
+   "none": 0.9446,
+   "bm25": 0.8307
+  }
+ }
+}
