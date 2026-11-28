@@ -1,0 +1,40 @@
+{
+ "model": "qwen35_9b_base",
+ "sets": {},
+ "library": {
+  "bigcodebench_gs/all": {
+   "none": 0.1418,
+   "bm25": 0.1466
+  },
+  "bigcodebench_gs/bigcodebench_gs": {
+   "none": 0.1418,
+   "bm25": 0.1466
+  },
+  "ds1000_gs/all": {
+   "none": 0.3473,
+   "bm25": 0.348
+  },
+  "ds1000_gs/ds1000_gs": {
+   "none": 0.3473,
+   "bm25": 0.348
+  },
+  "pubmedqa_gs/all": {
+   "none": 0.617,
+   "pasted": 0.4773,
+   "bm25": 0.6125
+  },
+  "pubmedqa_gs/pubmedqa_gs": {
+   "none": 0.617,
+   "pasted": 0.4773,
+   "bm25": 0.6125
+  },
+  "qasper_gs/all": {
+   "none": 0.9446,
+   "bm25": 0.8786
+  },
+  "qasper_gs/qasper_gs": {
+   "none": 0.9446,
+   "bm25": 0.8786
+  }
+ }
+}

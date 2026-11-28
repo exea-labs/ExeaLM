@@ -1,0 +1,29 @@
+{
+ "qasper": {
+  "items": 1372,
+  "written_first": 0.0889,
+  "source_first": 0.6159
+ },
+ "pubmedqa": {
+  "items": 1000,
+  "written_first": 0.244,
+  "source_first": 0.0
+ },
+ "bigcodebench": {
+  "items": 1140,
+  "written_first": 0.8658,
+  "source_first": 0.0
+ },
+ "ds1000": {
+  "items": 1000,
+  "written_first": 0.443,
+  "source_first": 0.0
+ },
+ "settings": {
+  "cand": 10,
+  "para_chars": 1500,
+  "k": 3,
+  "chars": 2500,
+  "model": "intfloat/e5-large-v2"
+ }
+}
