@@ -1,5 +1,5 @@
 """The second step of qasper_lib2.py with another search: among the passages of the document found by its title, give
-the one a released embedding model (E5-large-v2 by default, qasper_select.py's Dense) ranks first for the question.
+the one a released embedding model (E5-large-v2 by default, dense.py) ranks first for the question.
 
 Reads qasper_lib2.py --candidates. Writes items in indep_build.py's format (set "qasper_lib2e5", the passage in
 "bm25", at most the same 700 tokens), for indep_build.py --texts and score_hf.py --texts. Prints, and writes to
@@ -18,7 +18,7 @@ import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from qasper_select import Dense  # noqa: E402
+from dense import Dense  # noqa: E402
 
 
 def main(argv=None):

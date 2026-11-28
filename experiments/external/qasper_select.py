@@ -37,6 +37,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 from indep_build import qasper_items  # noqa: E402
 from qasper_paper import bm25_top, words  # noqa: E402,F401
+from dense import BGE_Q, STYLES, Dense  # noqa: E402,F401
 
 
 def bm25_rank(query, paras, k1=1.2, b=0.75):
@@ -52,46 +53,6 @@ def bm25_rank(query, paras, k1=1.2, b=0.75):
                 (tf[w] + k1 * (1 - b + b * len(d) / avg)) for w in q if w in tf)
         scores.append(s)
     return list(np.argsort(-np.asarray(scores), kind="stable"))
-
-
-BGE_Q = "Represent this sentence for searching relevant passages: "
-# pooling, query prefix, passage prefix: each model's documented usage
-STYLES = {"e5": ("mean", "query: ", "passage: "), "bge-m3": ("cls", "", ""), "arctic-embed": ("cls", "query: ", ""),
-          "bge": ("cls", BGE_Q, ""), "mxbai": ("cls", BGE_Q, "")}
-
-
-class Dense:
-    """A released embedding model through transformers, pooled and prompted as its model card says (STYLES)."""
-
-    def __init__(self, name, dev):
-        from transformers import AutoModel, AutoTokenizer
-        self.name, self.dev = name, dev
-        self.tok = AutoTokenizer.from_pretrained(name)
-        self.model = AutoModel.from_pretrained(name, dtype=torch.float16 if dev.type != "cpu" else torch.float32)
-        self.model.to(dev).eval()
-        key = next(k for k in STYLES if k in name.lower())
-        self.pool, self.qp, self.pp = STYLES[key]
-        self.e5 = self.pool == "mean"
-
-    @torch.no_grad()
-    def embed(self, texts, query=False, bs=64):
-        texts = [(self.qp if query else self.pp) + t for t in texts]
-        out = []
-        for i in range(0, len(texts), bs):
-            enc = self.tok(texts[i:i + bs], padding=True, truncation=True, max_length=512, return_tensors="pt").to(self.dev)
-            h = self.model(**enc).last_hidden_state.float()
-            if self.e5:
-                m = enc["attention_mask"][..., None].float()
-                v = (h * m).sum(1) / m.sum(1)
-            else:
-                v = h[:, 0]
-            out.append(torch.nn.functional.normalize(v, dim=-1).cpu())
-        return torch.cat(out)
-
-    def rank(self, query, paras):
-        q = self.embed([query], query=True)
-        p = self.embed(paras)
-        return list(torch.argsort(-(p @ q[0]), stable=True).numpy())
 
 
 def rrf(*ranks, k=60):
