@@ -1,0 +1,200 @@
+{
+ "items": 1372,
+ "papers": 415,
+ "with_evidence_paragraph": 1240,
+ "rounds": 3,
+ "draft_tokens": 32,
+ "dense": "intfloat/e5-large-v2",
+ "ckpts": {
+  "ragpost_exealm_500m_v2": {
+   "arms": {
+    "none": {
+     "n": 1372,
+     "bpb": 1.2948
+    },
+    "e5": {
+     "n": 1372,
+     "bpb": 0.8536,
+     "hit3": 0.5427
+    },
+    "hyde": {
+     "n": 1372,
+     "bpb": 0.8347,
+     "hit3": 0.5605
+    },
+    "refine1": {
+     "n": 1372,
+     "bpb": 0.8371,
+     "hit3": 0.5661
+    },
+    "refine3": {
+     "n": 1372,
+     "bpb": 0.823,
+     "hit3": 0.5782
+    },
+    "refine3+e5": {
+     "n": 1372,
+     "bpb": 0.828,
+     "hit3": 0.5718
+    },
+    "gold": {
+     "n": 1241,
+     "bpb": 0.48
+    }
+   },
+   "compare": {
+    "refine1/e5": {
+     "ratio": 0.9806,
+     "ci95": [
+      0.9607,
+      1.0013
+     ],
+     "a_better": 0.4621,
+     "b_better": 0.4431
+    },
+    "refine3/e5": {
+     "ratio": 0.9641,
+     "ci95": [
+      0.9339,
+      0.9924
+     ],
+     "a_better": 0.4563,
+     "b_better": 0.4388
+    },
+    "refine3/refine1": {
+     "ratio": 0.9831,
+     "ci95": [
+      0.9591,
+      1.0079
+     ],
+     "a_better": 0.1968,
+     "b_better": 0.1684
+    },
+    "refine3+e5/e5": {
+     "ratio": 0.97,
+     "ci95": [
+      0.9455,
+      0.9911
+     ],
+     "a_better": 0.3593,
+     "b_better": 0.3141
+    },
+    "hyde/e5": {
+     "ratio": 0.9778,
+     "ci95": [
+      0.9551,
+      0.9998
+     ],
+     "a_better": 0.4614,
+     "b_better": 0.4242
+    },
+    "e5/none": {
+     "ratio": 0.6593,
+     "ci95": [
+      0.6321,
+      0.6852
+     ],
+     "a_better": 0.9118,
+     "b_better": 0.0882
+    }
+   },
+   "mean_drafts": 2.142,
+   "verdict": "one refinement pass helps; recursion adds nothing"
+  },
+  "ragpost_exealm_3b_v2": {
+   "arms": {
+    "none": {
+     "n": 1372,
+     "bpb": 1.2106
+    },
+    "e5": {
+     "n": 1372,
+     "bpb": 0.7909,
+     "hit3": 0.5427
+    },
+    "hyde": {
+     "n": 1372,
+     "bpb": 0.7753,
+     "hit3": 0.55
+    },
+    "refine1": {
+     "n": 1372,
+     "bpb": 0.7767,
+     "hit3": 0.5879
+    },
+    "refine3": {
+     "n": 1372,
+     "bpb": 0.7554,
+     "hit3": 0.5968
+    },
+    "refine3+e5": {
+     "n": 1372,
+     "bpb": 0.7613,
+     "hit3": 0.5895
+    },
+    "gold": {
+     "n": 1241,
+     "bpb": 0.4452
+    }
+   },
+   "compare": {
+    "refine1/e5": {
+     "ratio": 0.982,
+     "ci95": [
+      0.9602,
+      1.0038
+     ],
+     "a_better": 0.4708,
+     "b_better": 0.4366
+    },
+    "refine3/e5": {
+     "ratio": 0.9552,
+     "ci95": [
+      0.9237,
+      0.982
+     ],
+     "a_better": 0.4723,
+     "b_better": 0.4293
+    },
+    "refine3/refine1": {
+     "ratio": 0.9727,
+     "ci95": [
+      0.9428,
+      0.9946
+     ],
+     "a_better": 0.1786,
+     "b_better": 0.1815
+    },
+    "refine3+e5/e5": {
+     "ratio": 0.9626,
+     "ci95": [
+      0.9347,
+      0.9867
+     ],
+     "a_better": 0.3878,
+     "b_better": 0.2799
+    },
+    "hyde/e5": {
+     "ratio": 0.9802,
+     "ci95": [
+      0.9474,
+      1.0111
+     ],
+     "a_better": 0.441,
+     "b_better": 0.4417
+    },
+    "e5/none": {
+     "ratio": 0.6533,
+     "ci95": [
+      0.6288,
+      0.6782
+     ],
+     "a_better": 0.9388,
+     "b_better": 0.0612
+    }
+   },
+   "mean_drafts": 2.134,
+   "verdict": "recursion helps: build the TRM-style loop"
+  }
+ }
+}
