@@ -134,13 +134,14 @@ def main(argv=None):
                     "or a comma list), one file each in --texts_dir")
     ap.add_argument("--texts_dir", default="results/studio/qasper_texts")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--split", default="test", help="QASPER's split: validation (development) or test")
     a = ap.parse_args(argv)
     t0 = time.time()
     if a.device == "auto":
         dev = torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
     else:
         dev = torch.device(a.device)
-    items = qasper_items()
+    items = qasper_items(a.split)
     if a.limit:
         items = items[:a.limit]
     print(f"{len(items)} QASPER items ({time.time() - t0:.0f}s)", flush=True)

@@ -62,11 +62,12 @@ def hf_rows(repo, files, revision=None):
     return rows
 
 
-def qasper_items():
+def qasper_items(split="test"):
+    """QASPER's questions; split "validation" is the development split, for choosing settings before the test."""
     from huggingface_hub import HfApi
     rev = "refs/convert/parquet"
     files = [f for f in HfApi().list_repo_files("allenai/qasper", repo_type="dataset", revision=rev)
-             if "test" in f and f.endswith(".parquet")]
+             if f"/{split}/" in f and f.endswith(".parquet")]
     out = []
     for p in hf_rows("allenai/qasper", files, rev):
         paras = [x for sec in p["full_text"]["paragraphs"] for x in sec]
