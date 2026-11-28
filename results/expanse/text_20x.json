@@ -1,0 +1,93 @@
+{
+ "runs": [
+  {
+   "run": "/home/abhatia7/ExeaLM/runs/exealm_500m_20x_s0",
+   "file": "model.pt",
+   "model": "tonn",
+   "step": 38173,
+   "params_M": 508.5,
+   "bits_per_byte": {
+    "research_python": 0.5528,
+    "code_reasoning": 0.3992,
+    "algebraic_stack": 0.7775,
+    "pretrain_behaviors": 0.7228,
+    "starcoder": 0.7244,
+    "stackexchange": 0.7997,
+    "pes2o": 0.8416,
+    "arxiv": 0.9355,
+    "wikipedia_en": 1.0262,
+    "megamath": 0.8861,
+    "open_web_math": 0.9742,
+    "math_reasoning": 0.5971,
+    "dclm": 1.1607,
+    "txt360_web": 1.1359,
+    "fineweb2_ja": 0.9906,
+    "wikipedia_ja": 1.0997,
+    "txt360_qa": 0.9427,
+    "sft_pretrain": 0.7385
+   },
+   "mean": 0.8503
+  },
+  {
+   "run": "/home/abhatia7/ExeaLM/runs/qwen_500m_20x_s0",
+   "file": "model.pt",
+   "model": "llama",
+   "step": 38173,
+   "params_M": 511.27,
+   "bits_per_byte": {
+    "research_python": 0.555,
+    "code_reasoning": 0.401,
+    "algebraic_stack": 0.7789,
+    "pretrain_behaviors": 0.7255,
+    "starcoder": 0.7274,
+    "stackexchange": 0.804,
+    "pes2o": 0.8441,
+    "arxiv": 0.9368,
+    "wikipedia_en": 1.0275,
+    "megamath": 0.888,
+    "open_web_math": 0.9762,
+    "math_reasoning": 0.6036,
+    "dclm": 1.1621,
+    "txt360_web": 1.1379,
+    "fineweb2_ja": 0.9938,
+    "wikipedia_ja": 1.1083,
+    "txt360_qa": 0.945,
+    "sft_pretrain": 0.7436
+   },
+   "mean": 0.8533
+  },
+  {
+   "run": "/home/abhatia7/ExeaLM/runs/strongllama_500m_20x_s0",
+   "file": "model.pt",
+   "model": "llama",
+   "step": 38173,
+   "params_M": 510.14,
+   "bits_per_byte": {
+    "research_python": 0.5524,
+    "code_reasoning": 0.3987,
+    "algebraic_stack": 0.7779,
+    "pretrain_behaviors": 0.7228,
+    "starcoder": 0.7247,
+    "stackexchange": 0.8003,
+    "pes2o": 0.8413,
+    "arxiv": 0.9355,
+    "wikipedia_en": 1.026,
+    "megamath": 0.8863,
+    "open_web_math": 0.9739,
+    "math_reasoning": 0.5976,
+    "dclm": 1.1608,
+    "txt360_web": 1.1351,
+    "fineweb2_ja": 0.9872,
+    "wikipedia_ja": 1.0998,
+    "txt360_qa": 0.9427,
+    "sft_pretrain": 0.7381
+   },
+   "mean": 0.8501
+  }
+ ],
+ "means": {
+  "exealm_500m_20x": 0.8503,
+  "qwen_500m_20x": 0.8533,
+  "strongllama_500m_20x": 0.8501
+ }
+}

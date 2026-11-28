@@ -37,8 +37,8 @@ Research notes: [blog.exealabs.org](https://blog.exealabs.org).
 | `libpost_`, `ragpost_`, `boardpost_` | post-training tests: a distilled library with retrieval, and agents sharing a board |
 | `ragpost_*_v2` | 3,000 steps of post-training to read library v2 (an entry by DeepSeek-V4-Flash and a passage of real text, found by a keyword search, before each question). `ragpost_exealm_3b_v2` and `ragpost_qwen_3b_v2` start from the 3B pair a third of the way through pretraining, frozen at the same moment (4.3B and 4.1B tokens) |
 
-Names end in the size (`100m`, `250m`, `500m`, `3b`), the tokens per parameter (`4.1x`, `111x`) and the seed (`s0` to
-`s2`).
+Names end in the size (`100m`, `250m`, `500m`, `3b`), the tokens per parameter (`4.1x`, `20x`, `111x`) and the seed
+(`s0` to `s2`).
 
 ## Results so far (bits per byte on 18 held-out sets, lower is better, 3 seeds)
 
@@ -54,7 +54,7 @@ and a keyword search, the 0.1B ExeaLM's bits per byte on held-out research quest
 GitHub results page has the controls, the failures and what these numbers do not show (among them: the strong-attention
 baseline, which matches ExeaLM closely on windows read alone).
 
-Since then (one seed unless stated; the GitHub results page, sections 26 to 31, has every number and its caveats):
+Since then (one seed unless stated; the GitHub results page, sections 26 to 32, has every number and its caveats):
 
 - On held-out documents read as a stream, ExeaLM recalls 14%, 12% and 12% more text last seen more than a window back
   than the Qwen3.5-style model at 0.1B, 0.25B and 0.5B (2 to 3 seeds, p below 1e-40 at each size).
@@ -65,6 +65,11 @@ Since then (one seed unless stated; the GitHub results page, sections 26 to 31, 
 - At 3B with the same library post-training and equal compute, ExeaLM is ahead of the Qwen3.5-style model on the
   library's held-out questions (0.239 against 0.258) and on 11 of 12 rows of the questions written by people, most on
   code (BigCodeBench 6.5% to 8.5% lower bits per byte).
+- At 0.5B trained on 10B tokens (20 per parameter; `*_500m_20x_s0`), ExeaLM is ahead of the Qwen3.5-style model on
+  all 18 held-out sets, read alone (0.850 against 0.853) and as a stream (0.791 against 0.817). It recalls 10% more
+  text from more than a window back, finds a pass key one window back 42% of the time against never, and is ahead on
+  9 of 10 rows of the questions written by people (BigCodeBench 4.4% to 4.8%). The attention-only control
+  (`strongllama_500m_20x_s0`) is even with ExeaLM on text and finds the pass key half as often.
 - Library post-training lifts the 0.5B ExeaLM's closed-book SciQ from 0.685 to 0.818 and ARC-Easy from 0.396 to
   0.455; 9 of the 4,548 SciQ and ARC questions share any 13-token window with the post-training data.
 

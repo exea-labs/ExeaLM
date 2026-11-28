@@ -1179,8 +1179,132 @@ fusion's, on the same items, text and bytes as section 30 (`indep_tests.json`, s
 - We have not checked the embedding models' training data for QASPER's test questions. One seed per model; the 3B
   models are the mid-pretraining checkpoints of section 28.
 
-## 32. Next
+**Through the library, without the paper** (jobs 56110766, 56110801-2, 56110909-11; `qasper_lib2e5_search.json`,
+`qasper_lib2te5_search.json`, `indep_tests_lib2.json`). Section 30's two-step search finds the paper by its title in
+the human tier, then gives one passage of that document (at most 700 tokens). Two changes, each scored on the same
+1,372 questions, text and bytes:
 
-The 0.5B three-way run at 20 tokens per parameter (Saturday morning), the 3B pair (around midnight, Sunday 29
-November), then a scaling fit and the 9B projection. E5 goes into the library's search for questions that name a
-paper (with the two-step search's title lookup); library post-training data from many sources.
+- **The title lookup** (`qasper_lib2.py --title_k 100`): of the title search's top 100 passages, take the one whose
+  first line (its document's title) matches the paper's title, at least 0.8 similar, or else the first result, as a
+  person scans search results for the title. A match is found for 70.6% of questions.
+- **The passage**: E5-large-v2 ranks the found document's passages for the question (`qasper_lib2_rank.py`), in place
+  of the keyword search. The title lookup stays a keyword search.
+
+| QASPER through the library, no paper given | Passage from the paper | ExeaLM 0.5B | Qwen3.5-style 0.5B | ExeaLM 3B | Qwen3.5-style 3B | Qwen3.5-9B-Base |
+|---|---|---|---|---|---|---|
+| Nothing given (section 30) | | 1.295 | 1.313 | 1.211 | 1.231 | **0.945** |
+| Title search's first result, keyword passage (section 30) | 0.532 | 1.141 | 1.160 | 1.063 | 1.085 | **0.845** |
+| Title search's first result, E5 passage | 0.540 | 1.128 | 1.145 | 1.049 | 1.070 | **0.831** |
+| Title matched among the top 100, keyword passage | 0.690 | 1.113 | 1.134 | 1.037 | 1.060 | **0.818** |
+| Title matched among the top 100, E5 passage | 0.692 | 1.092 | 1.111 | 1.015 | 1.038 | **0.793** |
+
+- Finding the paper was the weak step: the title match gives a passage from the paper for 69% of questions against
+  53%. E5 changes the passage for 70% of questions but rarely whether it is from the paper.
+- Together they lower bits per byte by 4.3% for the 0.5B ExeaLM (1.141 to 1.092), 4.5% for the 3B (1.063 to 1.015)
+  and 6.2% for the 9B (0.845 to 0.793).
+- ExeaLM stays ahead of the Qwen3.5-style model with every search: 2.3% at 3B with the last one (ratio 0.977, 95%
+  interval 0.972 to 0.983; better on 816 of 1,372) and 1.7% at 0.5B (0.983, 0.978 to 0.988).
+- Through the library alone, the 3B ExeaLM is still behind Qwen3.5-9B given nothing: 1.015 against 0.945 (ratio
+  1.074, 1.044 to 1.102), from 1.125 with section 30's search. With the paper in hand it is 16% ahead (above). The
+  rest of the gap is the search: 31% of questions still get a passage from another document.
+
+## 32. The 0.5B three-way at 20 tokens per parameter (jobs 56095208, 56095305-6; evaluation 56109237-9)
+
+Three 0.5B models, one seed each, trained 38,173 steps on the same 10.0B tokens (20 per parameter, five times section
+20's): ExeaLM, the attention-only control (ExeaLM's attention layers, with attention in place of the TONN layer;
+section 19) and the Qwen3.5-style model. All three train at learning rate 0.001 (`lr_choice.json`) with the same
+schedule. ExeaLM and the control use the mixed stream phase over the last 20% (section 21); the Qwen3.5-style model
+reads windows alone, as published. Parameters are 508.5M, 510.1M and 511.3M, so training FLOPs are equal within 1%.
+Bits per byte on the 18 held-out sets (`text_20x.json`, `stream8_20x.json`):
+
+| 0.5B, 20 tokens per parameter, seed 0 | ExeaLM | Attention-only control | Qwen3.5-style |
+|---|---|---|---|
+| Windows of 512 read alone, 18 sets | 0.8503 | **0.8501** | 0.8533 |
+| 4,096-token documents read as a stream, windows 1-7 | **0.7910** | 0.7918 | 0.8168 |
+| The same documents, every window alone | 0.8782 | **0.8778** | 0.8818 |
+
+- **ExeaLM is ahead of the Qwen3.5-style model on all 18 sets, both ways**: by 0.0013 to 0.0086 read alone and by
+  0.016 to 0.040 read as a stream (3.2% on the mean).
+- **The lead narrows a little with five times the training.** At 4.1 tokens per parameter (section 20, 2 seeds) it
+  was 0.0054 on windows alone and 0.033 (3.6%) on long documents; here 0.0030 and 0.026 (3.2%). The long pair at 0.1B
+  showed the same (section 24).
+- **ExeaLM and the control are even on text**: within 0.0034 on every set read alone (ExeaLM ahead on 7, level on 3,
+  behind on 8), and ExeaLM 0.0008 lower read as a stream (ahead on 15 of 18 sets).
+- **The training-time check disagrees for the Qwen3.5-style model.** On the training log's held-out windows (512
+  windows of the training mix), ExeaLM ended 1.8% ahead of it (0.7738 against 0.7881) and level with the control
+  (0.7737). The 18-set reading gives 0.35%. The two readings agreed at 4.1 tokens per parameter (0.004 and 0.005).
+  We have not found why; the 18-set reading is the study's measure and the one we cite.
+
+Long-context tasks (section 26's tasks; `longctx_20x.json`, `longctx16_20x.json`; McNemar tests in
+`longctx_20x_paired.json` and `longctx16_20x_paired.json`, from `experiments/longctx_paired.py`). Exact match, read as
+a stream:
+
+| | Recall | Code next line | Pass key, same window | Pass key, one window back |
+|---|---|---|---|---|
+| **4,096-token documents** (8 windows; 64 pass-key trials a depth) | | | | |
+| ExeaLM | **0.322** | 0.056 | 0.906 | **0.422** |
+| Attention-only control | **0.322** | **0.057** | **0.953** | 0.203 |
+| Qwen3.5-style | 0.292 | 0.053 | 0.688 | 0.000 |
+| **8,192-token documents** (16 windows; 32 trials a depth) | | | | |
+| ExeaLM | **0.329** | 0.090 | **0.906** | **0.375** |
+| Attention-only control | 0.327 | **0.090** | **0.906** | 0.156 |
+| Qwen3.5-style | 0.301 | 0.086 | 0.688 | 0.000 |
+
+- Against the Qwen3.5-style model, ExeaLM recalls 10.4% more text last seen more than a window back at 4,096 tokens
+  (p = 4e-23) and 9.3% more at 8,192 (p = 2e-55), and finds the pass key one window back 27 of 64 times against none
+  (p = 1.5e-8) and 12 of 32 against none (p = 5e-4). Code next line: 4% more (p = 0.18 and 0.005).
+- Against the control, recall and code next line are even (p = 0.95 and 0.50 at 4,096 tokens). The pass key one window
+  back is not: 0.422 against 0.203 (17 trials only ExeaLM gets, 3 only the control, p = 0.003), and 0.375 against
+  0.156 at 8,192 tokens (8 against 1, p = 0.04). It is the pattern of 0.25B (section 26): the TONN layer carries exact
+  facts across windows.
+- No model finds the pass key two or more windows back.
+
+Questions written by people (section 30's sets and conditions; these models had no library post-training;
+`indep_tests_20x.json`, every item in `indep_tests_20x_rows.jsonl` without the benchmarks' text):
+
+| Bits per byte (lower is better) | ExeaLM | Attention-only control | Qwen3.5-style |
+|---|---|---|---|
+| QASPER, question alone | 1.174 | 1.169 | **1.169** |
+| QASPER, library | **1.142** | 1.143 | 1.152 |
+| QASPER, evidence (1,241 with evidence) | **0.450** | 0.456 | 0.466 |
+| PubMedQA, question alone | **0.770** | 0.770 | 0.775 |
+| PubMedQA, library | **0.779** | 0.781 | 0.787 |
+| PubMedQA, abstract | **0.626** | 0.634 | 0.642 |
+| BigCodeBench, alone | 0.266 | **0.265** | 0.278 |
+| BigCodeBench, library | 0.274 | **0.273** | 0.288 |
+| DS-1000, alone | 0.529 | **0.520** | 0.539 |
+| DS-1000, library | 0.530 | **0.519** | 0.544 |
+
+- **Against the Qwen3.5-style model, ExeaLM is ahead on 9 of 10 rows**, most on code: BigCodeBench 4.4% and 4.8%
+  (ratios 0.956 and 0.952, intervals 0.952 to 0.960 and 0.948 to 0.956), DS-1000 1.8% and 2.5%; and with the text
+  that holds the answer: QASPER evidence 3.4%, PubMedQA abstract 2.4%. It is behind on QASPER's question alone by 0.5%
+  (1.0047, 1.0016 to 1.0077).
+- **Against the control, ExeaLM reads given text better**: QASPER evidence 1.3% (0.987, 0.981 to 0.993) and PubMedQA
+  abstract 1.2% (0.988, 0.985 to 0.990). The control is ahead on code: DS-1000 1.7% and 2.3%, BigCodeBench 0.3% and
+  0.5%.
+- Five times the training lowers every row. Against the pretrained 0.5B ExeaLM at 2B tokens (section 30):
+  BigCodeBench 0.266 against 0.321, DS-1000 0.529 against 0.598, QASPER alone 1.174 against 1.258.
+
+Benchmarks (lm-eval harness, zero-shot; `bench_<model>_500m_20x_s0.json`; accuracy, normalized where the task has it):
+
+| | HellaSwag | ARC-Easy | ARC-Challenge | PIQA | WinoGrande | SciQ | LAMBADA | Mean |
+|---|---|---|---|---|---|---|---|---|
+| ExeaLM | 0.341 | 0.450 | **0.265** | 0.611 | 0.504 | **0.752** | **0.354** | **0.468** |
+| Attention-only control | **0.345** | 0.450 | 0.256 | **0.618** | **0.509** | 0.741 | 0.346 | 0.467 |
+| Qwen3.5-style | 0.341 | **0.452** | 0.254 | 0.610 | 0.508 | 0.728 | 0.342 | 0.462 |
+
+The means are within 0.006 on one seed. ExeaLM's gains are on SciQ (0.752 against 0.728) and LAMBADA (0.354 against
+0.342), as at 4.1 tokens per parameter. Its mean rose from 0.429 there to 0.468.
+
+- Cost: ExeaLM trained 31.0 hours on 2 H100s, the control 30.2 on 2 and the Qwen3.5-style model 27.0 on 4. At 0.5B our
+  Qwen3.5-style build runs its Gated DeltaNet layers in plain PyTorch (the fast kernel is used at 3B), so its speed is
+  ours, not the design's; these runs are compared at equal tokens and FLOPs. At 3B, where it has the kernel, ExeaLM
+  reads 40,838 tokens a second against 38,943 to 39,338 on 4 GPUs (3.8% faster).
+- What this does not show: one seed per model, one size. The memory circuits (library search, board, weight edits)
+  are off in pretraining here, as in section 24, so the control has no counterpart for them.
+
+## 33. Next
+
+The 3B pair (around midnight, Sunday 29 November), then a scaling fit and the 9B projection. A title index for the
+library's paper search; library post-training data from many sources. Why the training-time check and the 18-set
+reading disagree for the Qwen3.5-style 0.5B at 20 tokens per parameter.

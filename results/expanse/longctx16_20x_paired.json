@@ -1,0 +1,129 @@
+{
+ "json": "results/expanse/longctx16_20x.json",
+ "reading": "streamed",
+ "windows": 16,
+ "rates": {
+  "exealm_500m_20x_s0": {
+   "recall": 0.3287,
+   "code_line": 0.0896,
+   "passkey@0": 0.9062,
+   "passkey@1": 0.375
+  },
+  "qwen_500m_20x_s0": {
+   "recall": 0.3008,
+   "code_line": 0.0862,
+   "passkey@0": 0.6875,
+   "passkey@1": 0.0
+  },
+  "strongllama_500m_20x_s0": {
+   "recall": 0.3273,
+   "code_line": 0.0904,
+   "passkey@0": 0.9062,
+   "passkey@1": 0.1562
+  }
+ },
+ "pairs": {
+  "exealm_500m_20x_s0/qwen_500m_20x_s0": {
+   "recall": {
+    "first": 0.3287,
+    "second": 0.3008,
+    "targets": 32655,
+    "only_first": 2160,
+    "only_second": 1248,
+    "p": 1.51e-55
+   },
+   "code_line": {
+    "first": 0.0896,
+    "second": 0.0862,
+    "targets": 20590,
+    "only_first": 323,
+    "only_second": 254,
+    "p": 0.0046
+   },
+   "passkey@0": {
+    "first": 0.9062,
+    "second": 0.6875,
+    "targets": 32,
+    "only_first": 7,
+    "only_second": 0,
+    "p": 0.0156
+   },
+   "passkey@1": {
+    "first": 0.375,
+    "second": 0.0,
+    "targets": 32,
+    "only_first": 12,
+    "only_second": 0,
+    "p": 0.000488
+   }
+  },
+  "exealm_500m_20x_s0/strongllama_500m_20x_s0": {
+   "recall": {
+    "first": 0.3287,
+    "second": 0.3273,
+    "targets": 32655,
+    "only_first": 1304,
+    "only_second": 1258,
+    "p": 0.374
+   },
+   "code_line": {
+    "first": 0.0896,
+    "second": 0.0904,
+    "targets": 20590,
+    "only_first": 203,
+    "only_second": 221,
+    "p": 0.409
+   },
+   "passkey@0": {
+    "first": 0.9062,
+    "second": 0.9062,
+    "targets": 32,
+    "only_first": 1,
+    "only_second": 1,
+    "p": 1.0
+   },
+   "passkey@1": {
+    "first": 0.375,
+    "second": 0.1562,
+    "targets": 32,
+    "only_first": 8,
+    "only_second": 1,
+    "p": 0.0391
+   }
+  },
+  "strongllama_500m_20x_s0/qwen_500m_20x_s0": {
+   "recall": {
+    "first": 0.3273,
+    "second": 0.3008,
+    "targets": 32655,
+    "only_first": 2073,
+    "only_second": 1207,
+    "p": 3.94e-52
+   },
+   "code_line": {
+    "first": 0.0904,
+    "second": 0.0862,
+    "targets": 20590,
+    "only_first": 326,
+    "only_second": 239,
+    "p": 0.000289
+   },
+   "passkey@0": {
+    "first": 0.9062,
+    "second": 0.6875,
+    "targets": 32,
+    "only_first": 7,
+    "only_second": 0,
+    "p": 0.0156
+   },
+   "passkey@1": {
+    "first": 0.1562,
+    "second": 0.0,
+    "targets": 32,
+    "only_first": 5,
+    "only_second": 0,
+    "p": 0.0625
+   }
+  }
+ }
+}

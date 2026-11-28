@@ -178,16 +178,17 @@ Size & Seeds & ExeaLM & Qwen3.5-style & Llama & Lead & ExeaLM & Qwen3.5-style & 
 0.1B & 3 & \textbf{1.157} & 1.190 & 1.200 & 0.034 & \textbf{1.096} & 1.157 & 0.061 & \sect{9}, \sect{10} \\
 0.25B & 3 & \textbf{1.014} & 1.026 & 1.041 & 0.011 & \textbf{0.955} & 0.997 & 0.042 & \sect{13}, \sect{15} \\
 0.5B & 2 & \textbf{0.933} & 0.939 & 0.958 & 0.005 & \textbf{0.873} & 0.906 & 0.033 & \sect{20} \\
-3B, step 14,500$^{*}$ & 1 & \textbf{0.806} & 0.813 & not trained & 0.007 & \multicolumn{3}{c}{after training} & \sect{23} \\
+0.5B, 5$\times$ the tokens & 1 & \textbf{0.850} & 0.853 & not trained & 0.003 & \textbf{0.791} & 0.817 & 0.026 & \sect{32} \\
+3B, step 24,000$^{*}$ & 1 & \textbf{0.780} & 0.782 & not trained & 0.002 & \multicolumn{3}{c}{after training} & \sect{23} \\
 3B, final & 1 & \multicolumn{8}{l}{\pend{3B final, both readings, from the 3B pair due around midnight of 29 to 30 November 2026}} \\
 \bottomrule
 \end{tabularx}
-\par\smallskip\raggedright\footnotesize $^{*}$In-run check during training, step 14,500 of 45,688: fixed held-out windows read alone, before the stream phase and the anneal. A different reading from the 18-set mean of the other rows.
+\par\smallskip\raggedright\footnotesize $^{*}$In-run check during training, step 24,000 of 45,688: fixed held-out windows read alone, before the stream phase and the anneal. A different reading from the 18-set mean of the other rows.
 \end{table}
 
 The \emph{in-run check} scores a model on 512 fixed held-out windows while it trains.
 At 0.5B the in-run lead fell from 0.011 at step 6,000 of 7,825 to 0.004 at the end, mostly in the stream phase (\sect{20}).
-At 3B the in-run lead has narrowed from 0.034 at step 3,000 to 0.016 at step 7,500 and 0.007 at step 14,500 (\sect{23}), about 0.001 every 1,000 steps: at that rate the two are about even on windows alone before the stream phase. The long-document reading, where the lead held at every finished size, is read on the finished models.
+At 3B the in-run lead has narrowed from 0.034 at step 3,000 to 0.016 at step 7,500, 0.007 at step 14,500 and 0.002 at step 24,000 (\sect{23}), so the two are about even on windows alone before the stream phase. The long-document reading, where the lead held at every finished size, is read on the finished models.
 The 3B ExeaLM switches to the mixed stream phase of Section~3 before its own stream phase, which costs less on windows alone.
 
 The control that a reviewer asks for first is ExeaLM with attention in place of its TONN layer, trained the same way.
@@ -211,7 +212,13 @@ The long-document lead shrinks less, from 0.061 to 0.044.
 Seed 0 kept the old stream phase, and its in-run lead fell from 0.009 to 0.001 within 1,500 steps of the switch at step 31,788.
 Seed 1 switched to the mixed stream phase before its own began and kept 0.006 to 0.008 through the decay; on windows alone it ends 0.008 ahead, against 0.003 for seed 0.
 
-A 0.5B run at 20 tokens per parameter (ExeaLM, its attention-only control and the Qwen3.5-style model; 10B tokens each, one seed) started on 27 November. It tests whether these trends hold at a larger size.
+\paragraph{Five times the training at 0.5B.}
+ExeaLM, its attention-only control and the Qwen3.5-style model each trained on 10.0B tokens at 0.5B, 20 per parameter (one seed each, \sect{32}).
+ExeaLM is ahead of the Qwen3.5-style model on all 18 sets read alone (0.850 against 0.853) and on all 18 read as a stream (0.791 against 0.817, 3.2\%).
+As at 0.1B, the longer training narrows the lead a little, from 0.005 and 3.6\% at 2B tokens.
+On tasks the lead is larger: ExeaLM recalls 10\% more text from more than a window back ($p = 4\times10^{-23}$), finds a pass key one window back 27 of 64 times against none, and has 4.4\% to 4.8\% lower bits per byte on BigCodeBench.
+The control is even with ExeaLM on text; ExeaLM finds the pass key twice as often (0.42 against 0.20, $p = 0.003$) and reads given evidence 1.2\% to 1.3\% better.
+During training the in-run check put ExeaLM 1.8\% ahead of the Qwen3.5-style model; at 2B tokens the in-run check and the 18 sets agreed, here they do not, and we report the 18 sets.
 
 \paragraph{Benchmarks at 0.5B.}
 On 7 zero-shot benchmarks (no worked examples in the prompt), ExeaLM's mean accuracy is 0.429 against 0.421 for the Qwen3.5-style model and 0.417 for the plain Llama (2 seeds, \sect{20}).
@@ -388,6 +395,8 @@ A better search inside the paper raises that margin. A released 335M-parameter e
 Trained on the same data, ExeaLM beats the Qwen3.5-style model at 0.5B on all four sets, most on code (7\% to 9\% on BigCodeBench, 958 of 1,140 functions).
 At 3B and equal compute it is lower on 11 of 12 set-and-condition rows, again most on code: 6.5\% to 8.5\% on BigCodeBench and 4.5\% to 5.1\% on DS-1000. The one exception is PubMedQA with no help (1.7\% behind).
 The weak link is search: ours finds the asked-about paper for 31\% of QASPER questions in one step and 53\% in two (title, then passage), which cuts the 3B's bits per byte by 12\%, while the evidence paragraphs themselves would cut them by 62\%.
+Matching the paper's title among the top 100 results, with E5 picking the passage, raises the 53\% to 69\% and takes the 3B ExeaLM to 1.015 through the library alone (\sect{31}), still above the 9B given nothing (0.945); the 9B reaches 0.793 with the same passages.
+Trained five times longer, the 0.5B ExeaLM without post-training is ahead of the Qwen3.5-style model on 9 of 10 rows, by 4.4\% and 4.8\% on BigCodeBench (\sect{32}).
 Library post-training on one writer's format also made the 0.5B slightly worse on these outside questions, so the 9B's post-training will draw questions from many sources.
 
 \pendbox{The finished 3B pair on the same questions (due around midnight of 29 to 30 November).}
@@ -583,8 +592,8 @@ Tier~2 adds a public search service for the library and paid time for the team.
 When & Milestone & Paid by \\
 \midrule
 27 November 2026 & Library v2 research entries due; code entries and tasks follow & NAIRR \\
+28 November 2026 & Done: the 0.5B run at 20 tokens per parameter (ExeaLM, its attention-only control, the Qwen3.5-style model; \sect{32}) & NAIRR \\
 29 November 2026 & 3B pair finishes around midnight; its scores and benchmarks fill Table~\ref{tab:main} & NAIRR \\
-28 November 2026 & The 0.5B run at 20 tokens per parameter finishes (ExeaLM, its attention-only control, the Qwen3.5-style model) & NAIRR \\
 Next, in the allocation & Library v2 post-training at 0.5B and 3B for both models; a scaling fit and 9B projection; the small post-training tests & NAIRR \\
 Month 1 & The 1T-token data build; weight splitting in the training code; a speed test at full cluster size & Tier 1 \\
 Months 2 and 3 & Pretraining, about 25 days on 128 H100s & Tier 1 \\
@@ -606,8 +615,8 @@ Risk & Response \\
 \midrule
 The 9B trains on far fewer tokens than Qwen3.5-9B (\sect{18}, \texttt{docs/post\_training.md}). With no library, Qwen3.5-9B-Base is far ahead of our 0.25B model (0.674 against 1.011, seed 0). &
 The claim is the system with its library. Every benchmark is reported with and without the library, side by side. Every baseline gets the same library and search. Passages that share a 13-token window with any of 14 benchmarks are never given (10 of v1's 18,545 entries). Results with the library are claimed only on benchmarks checked this way. \\
-The lead on windows alone shrinks with size and with training length: 0.6\% at 0.5B, and 0.6\% at 0.1B trained to 110 tokens per parameter (2 seeds). &
-The long-document lead holds better (4.7\% on the long pair), and the mixed stream phase kept the long pair's second seed 0.008 ahead on windows alone. The 3B result, the 0.5B run at 20 tokens per parameter and a scaling fit all come before any 9B run. \\
+The lead on windows alone shrinks with size and with training length: 0.6\% at 0.5B, 0.35\% at 0.5B trained to 20 tokens per parameter (one seed), and 0.6\% at 0.1B trained to 110 (2 seeds). &
+The long-document lead holds better (4.7\% on the long pair, 3.2\% at 0.5B and 20 tokens per parameter), and so do the task leads: 10\% more recall and the pass key one window back at 0.5B. The 3B result and a scaling fit come before any 9B run. \\
 ExeaLM's edge in using the library is measured only at 0.1B. &
 The library v2 test at 0.5B and 3B, both models with the same recipe. If the edge fades, the library still helps any model and ships as an open data set. \\
 The library's questions come from the model that wrote its entries, which suits retrieval. &
@@ -675,11 +684,12 @@ Checkpoints at matched tokens (Pythia-410M 0.299 at 2.1B, 0.410 at 16.8B; OLMo-2
 Questions written by people (0.904, 0.945, 0.738; 31\%, 53\%, 12\%, 62\%) & \sect{30}, \texttt{indep\_tests.json} \\
 The 3B pair with library post-training (0.239, 0.258; 11 of 12 rows) & \sect{28}, \sect{30}, \texttt{library\_rag\_3b\_v2\_qwen.jsonl} \\
 Search inside the paper (54\%, 36\%; 0.791, 0.854, 0.640) & \sect{31}, \texttt{results/studio/qasper\_select2.json} \\
-3B in-run check at step 14,500 (0.806, 0.813, 0.007); 0.016 at step 7,500, 0.034 at step 3,000; finish on the evening of 29 November & \sect{23} \\
+3B in-run check at step 24,000 (0.780, 0.782, 0.002); 0.007 at step 14,500, 0.016 at step 7,500, 0.034 at step 3,000 & \sect{23} \\
 Long pair, 2 seeds: step multiplier 1.18, 1.21 at step 5,000 and 1.34, 1.41 at step 20,000; finals 0.958, 0.963 and 0.902, 0.946; in-run leads 0.009 to 0.001 (seed 0) and 0.006 to 0.008 (seed 1) & \sect{24}, \texttt{text\_111x.json}, \texttt{stream8\_111x.json} \\
 Switch at step 31,788; second seed mixed from 28,400 & \texttt{docs/decisions.md}, 26 November (7 p.m.) \\
 Attention-only control at 110 tokens per parameter, finished (0.958, 0.960; 0.898, 0.902; 0.944 for the Qwen3.5-style model) & \sect{24}, \texttt{text\_strong\_111x.json}, \texttt{stream8\_strong\_111x.json} \\
-0.5B run at 20 tokens per parameter & \texttt{docs/decisions.md}, 27 November (1:45 a.m.) \\
+0.5B at 20 tokens per parameter (0.850, 0.853; 0.791, 0.817; 3.2\%; 1.8\% in-run; recall 10\%; pass key 27 of 64, 0.42, 0.20; 4.4\% to 4.8\%; 9 of 10 rows; 1.2\% to 1.3\%) & \sect{32}, \texttt{text\_20x.json}, \texttt{stream8\_20x.json}, \texttt{longctx\_20x\_paired.json}, \texttt{indep\_tests\_20x.json} \\
+Search through the library (53\% to 69\%; 1.015, 0.945, 0.793) & \sect{31}, \texttt{indep\_tests\_lib2.json} \\
 Long pair tokens (10.4B) and tokens per parameter (109.6, 108.9) & \texttt{docs/budget.md}, ``The runs'' \\
 16,384 tokens (1.0726, 1.1339, 0.9471, 0.9956; 5.4\%, 4.9\%; 0.043 to 0.048) & \sect{19}, \texttt{stream32\_100m.json} \\
 Library v1 (1.645, 0.590, 0.405; 1.633, 0.704, 0.529; 64\%, 21\%, 19\%; 0.110 to 0.116) & \sect{11}, \texttt{library\_rag\_100m\_s0.jsonl} to \texttt{\_s2} \\
