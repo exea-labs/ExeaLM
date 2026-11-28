@@ -5,7 +5,9 @@ question. That passage (at most --tokens of it) goes right before the question.
 indep_build.py searches once with the title and the question together; the paper's passage then comes first for 0.25 of
 questions, and for 0.49 when the title alone is searched (results/expanse/qasper_search_check.json). Passages of one
 document sit next to each other in the pack and each starts with the document's title, so the document is the run of
-passages around the title search's pick with the same first line.
+passages around the title search's pick with the same first line. With --title_k 100, of the title search's top 100
+the passage whose first line is closest to the paper's title is taken (title_match), as a person would scan the
+results for the title; the paper is among the top 100 for 0.77 of questions.
 
 Writes items in indep_build.py's format (set "qasper_lib2", the passage in "bm25"); meta.source_found says whether the
 passage shares a 13-token window with the paper's full text.
@@ -17,8 +19,10 @@ it is from the paper), for qasper_lib2_rank.py to rank with another search in th
         --out /expanse/.../external/indep_qasper_lib2.jsonl [--candidates /expanse/.../external/qasper_lib2_cands.jsonl]
 """
 import argparse
+import difflib
 import json
 import os
+import re
 import sys
 
 import numpy as np
@@ -34,6 +38,20 @@ from exealm.eval.harness import library_index_module  # noqa: E402
 from exealm.train.pretrain import pick_device  # noqa: E402
 
 
+def norm(s):
+    return " ".join(re.sub(r"[^a-z0-9]+", " ", s.lower()).split())
+
+
+def title_match(title, line):
+    """1.0 when the passage's first line contains the title (case and punctuation aside), else their similarity."""
+    t, l = norm(title), norm(line)
+    if not t or not l:
+        return 0.0
+    if t in l:
+        return 1.0
+    return difflib.SequenceMatcher(None, t, l).ratio()
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--human", required=True)
@@ -42,6 +60,12 @@ def main(argv=None):
     ap.add_argument("--tokenizer", default="data/exealm-pretrain/slice-30b-r2/tokenizer")
     ap.add_argument("--out", required=True)
     ap.add_argument("--candidates", default=None, help="also write every passage of each found document here")
+    ap.add_argument("--title_k", type=int, default=1,
+                    help="passages the title search returns; of these, the one whose first line (its document's "
+                         "title) is closest to the paper's title is taken. 1: the search's first, as before")
+    ap.add_argument("--set", default="qasper_lib2", help="the items' set name")
+    ap.add_argument("--min_match", type=float, default=0.8,
+                    help="below this title similarity, the search's first passage is taken")
     a = ap.parse_args(argv)
     dev = pick_device("auto")
     tok = load_tokenizer(a.tokenizer)
@@ -61,13 +85,16 @@ def main(argv=None):
         return first_line[d]
 
     items = qasper_items()
-    found, docs_sizes = 0, []
+    found, matched, docs_sizes = 0, 0, []
     cands = open(a.candidates, "w", encoding="utf-8") if a.candidates else None
     with open(a.out, "w", encoding="utf-8") as f:
         for it in items:
             title = it["prefix"].split("\n")[0][len("Paper: "):]
             q = it["prefix"].split("\n")[1][len("Question: "):]
-            d0 = int(find(tok.encode(title).ids, k=1, max_df=0.1, skip=skip)[0][0])
+            top = [int(d) for d in find(tok.encode(title).ids, k=a.title_k, max_df=0.1, skip=skip)[0]]
+            match = [title_match(title, title_of(d)) for d in top]
+            best = max(range(len(top)), key=lambda i: (match[i], -i))       # the closest title; ties to the search
+            d0 = top[best] if match[best] >= a.min_match else top[0]
             t0 = title_of(d0)
             run = [d0]
             for step in (-1, 1):
@@ -94,14 +121,17 @@ def main(argv=None):
                                             given=[tok.decode(g, skip_special_tokens=True) for g in given],
                                             from_paper=[from_paper(g) for g in given]), ensure_ascii=False) + "\n")
             found += ok
+            matched += match[best] >= a.min_match
             docs_sizes.append(len(run))
-            it.update(set="qasper_lib2", type="qasper_lib2", bm25=tok.decode(ids, skip_special_tokens=True) + "\n\n",
+            it.update(set=a.set, type=a.set, bm25=tok.decode(ids, skip_special_tokens=True) + "\n\n",
                       kind="item", sep="", target_bytes=len(it["target"].encode("utf-8")), bits={},
-                      meta=dict(title_pick=d0, passages_in_document=len(run), pick=pick, source_found=ok))
+                      meta=dict(title_pick=d0, title_match=round(match[best], 3), passages_in_document=len(run),
+                                pick=pick, source_found=ok))
             f.write(json.dumps(it, ensure_ascii=False) + "\n")
     if cands:
         cands.close()
-    print(f"{len(items)} items; the passage is from the paper for {found / len(items):.3f}; "
+    print(f"{len(items)} items; a title match at or above {a.min_match} among the top {a.title_k} for "
+          f"{matched / len(items):.3f}; the passage is from the paper for {found / len(items):.3f}; "
           f"median passages per found document {int(np.median(docs_sizes))}")
     print("wrote", a.out)
 
