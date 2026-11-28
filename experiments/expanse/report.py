@@ -5,7 +5,9 @@ results"). Run it after eval.sb, which also runs it:
     python experiments/expanse/report.py --rates results/expanse/throughput_h100.json
 
 It reads text.json (eval_text.py: bits per byte on every held-out set, every row read alone) and, when they are there,
-stream8.json (stream_eval.py), bench_<run>.json (the lm-eval harness) and nine_b.json (nine_b.py). It writes:
+stream8.json (stream_eval.py), bench_<run>.json (the lm-eval harness) and nine_b.json (nine_b.py). Without text.json it
+merges the study's tagged files (TEXT and STREAM below: each size's evaluation, the long pairs, the 3B pair), or the
+files --text and --stream name. It writes:
 
   - the curve: for every size and model, bits per byte (mean over seeds, and each seed), the gap to ExeaLM, and on how
     many seeds ExeaLM is ahead;
@@ -18,6 +20,9 @@ stream8.json (stream_eval.py), bench_<run>.json (the lm-eval harness) and nine_b
   - long documents read as a stream: bits per byte by window;
   - downstream benchmarks;
   - the price of the 9B run at the speed measured for the 9B model (or, before that, for ExeaLM at 3B);
+  - the lead over the Qwen3.5-style model against training compute, on windows read alone and on long documents, a
+    straight line in log compute fitted to the 4.1-tokens-per-parameter curve, and where it points at the 9B run;
+    with --fit_upto <size> it fits only up to that size, so the line's call for the larger sizes can be checked;
   - scaling.png: bits per byte against parameters, every seed and the means.
 """
 import argparse
@@ -36,6 +41,26 @@ import plan  # noqa: E402
 NAME = re.compile(r"^(exealm|llama|qwen)_([0-9a-z]+?)_([\d.]+)x_s(\d+)$")
 LABEL = {"exealm": "ExeaLM", "qwen": "Qwen3.5-style", "llama": "Llama"}
 BASELINES = ("qwen", "llama")
+TEXT = ("text.json", "text_100m_strong.json", "text_100m.json", "text_250m.json", "text_500m_all.json", "text_111x.json", "text_20x.json",
+        "text_3b.json")
+STREAM = ("stream8.json", "stream8_100m_strong.json", "stream8_100m.json", "stream8_250m.json", "stream8_500m_all.json", "stream8_111x.json",
+          "stream8_20x.json", "stream8_3b.json")
+
+
+def load_runs(paths):
+    """Every run of the named result files, the first reading of each run kept (text_100m_strong.json comes before
+    text_100m.json: it holds the study's 0.1B ExeaLM, one TONN layer in the middle; text_100m.json's exealm_100m runs
+    are the earlier layout, section 9)."""
+    runs, seen = [], set()
+    for path in paths:
+        if not os.path.exists(path):
+            continue
+        for r in json.load(open(path))["runs"]:
+            name = os.path.basename(os.path.normpath(r["run"]))
+            if name not in seen:
+                seen.add(name)
+                runs.append(r)
+    return runs
 
 
 def parse(run):
@@ -104,17 +129,60 @@ def multipliers(groups, rates):
     return rows
 
 
-def stream_rows(path):
-    if not os.path.exists(path):
-        return []
+def stream_rows(runs):
     groups = {}
-    for r in json.load(open(path))["runs"]:
+    for r in runs:
         key = parse(r["run"])
         if key:
             groups.setdefault(key[:3], []).append(r)
     return [dict(model=m, size=p, tpp=t, streamed=[round(mean(x), 4) for x in zip(*[r["streamed"] for r in rs])],
-                 alone=[round(mean(x), 4) for x in zip(*[r["alone"] for r in rs])])
+                 alone=[round(mean(x), 4) for x in zip(*[r["alone"] for r in rs])],
+                 seeds={parse(r["run"])[3]: mean(r["streamed"][1:]) for r in rs})
             for (m, p, t), rs in sorted(groups.items())]
+
+
+def compute_of(model, preset, tpp):
+    return 6 * plan.SIZES[preset]["core" if model == "exealm" else model] * 1e6 * tokens_of(preset, tpp)
+
+
+def lead_trend(groups, stream, fit_upto=None):
+    """The lead over the Qwen3.5-style model in percent (its bits per byte minus ExeaLM's, over its), at every size and
+    tokens per parameter both were trained at, on windows read alone and on long documents (windows 2 to 8 of a stream,
+    the ones with something before them); a line in log10 of ExeaLM's training compute fitted to the 4.1x curve up to
+    fit_upto, and its value at each point and at the 9B run (9.28B parameters, 1T tokens)."""
+    long = {(r["model"], r["size"], r["tpp"]): mean(r["seeds"].values()) for r in stream}
+    order = list(plan.SIZES)
+    rows = []
+    for (m, p, t), e in groups.items():
+        q = groups.get(("qwen", p, t))
+        if m != "exealm" or not q:
+            continue
+        row = dict(size=p, tpp=t, compute=compute_of("exealm", p, t),
+                   short=100 * (mean(q["seeds"].values()) - mean(e["seeds"].values())) / mean(q["seeds"].values()),
+                   seeds=min(len(e["seeds"]), len(q["seeds"])))
+        if ("exealm", p, t) in long and ("qwen", p, t) in long:
+            row["long"] = 100 * (long[("qwen", p, t)] - long[("exealm", p, t)]) / long[("qwen", p, t)]
+        rows.append(row)
+    rows.sort(key=lambda r: r["compute"])
+    nine = 6 * plan.NINE_B_PARAMS * plan.TARGET[1]
+    three = compute_of("exealm", "3b", plan.TPP)
+    fits = {}
+    for kind in ("short", "long"):
+        pts = [(math.log10(r["compute"]), r[kind]) for r in rows if kind in r and r["tpp"] == plan.TPP
+               and (fit_upto is None or order.index(r["size"]) <= order.index(fit_upto))]
+        if len(pts) < 2:
+            continue
+        slope, icept = np.polyfit([x for x, _ in pts], [y for _, y in pts], 1)
+        line = lambda c: slope * math.log10(c) + icept          # noqa: E731
+        f = fits[kind] = dict(points=len(pts), per_decade=round(slope, 3), at_3b=round(line(three), 2),
+                              at_nine_b=round(line(nine), 2))
+        if all(y > 0 for _, y in pts):     # the other guess: a power law, lead = a x C^-b, which shrinks but never turns
+            b, a_ = np.polyfit([x for x, _ in pts], [math.log10(y) for _, y in pts], 1)
+            power = lambda c: 10 ** (a_ + b * math.log10(c))     # noqa: E731
+            f.update(power_exponent=round(-b, 3), power_at_3b=round(power(three), 2), power_at_nine_b=round(power(nine), 2))
+        for r in rows:
+            r[f"{kind}_line"] = line(r["compute"])
+    return rows, fits
 
 
 def bench_rows(folder):
@@ -127,7 +195,8 @@ def bench_rows(folder):
                 if isinstance(r.get(k), (int, float)):
                     scores[task] = round(100 * r[k], 1)
                     break
-        rows.append(dict(run=os.path.basename(f)[6:-5], scores=scores))
+        if parse(os.path.basename(f)[6:-5]):          # the study's runs only, not the library's question sets
+            rows.append(dict(run=os.path.basename(f)[6:-5], scores=scores))
     return rows
 
 
@@ -177,9 +246,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--results", default="results/expanse")
     ap.add_argument("--rates", default=None, help="a throughput_<gpu>.json; default: the MI300X rates in plan.py")
+    ap.add_argument("--text", nargs="*", default=None, help="eval_text.py files to merge (default: TEXT in --results)")
+    ap.add_argument("--stream", nargs="*", default=None, help="stream_eval.py files (default: STREAM in --results)")
+    ap.add_argument("--fit_upto", default=None, help="fit the lead's line only up to this size, e.g. 500m")
+    ap.add_argument("--out", default=None, help="where report.md, report.json and scaling.png go (default: --results)")
     a = ap.parse_args(argv)
+    out = a.out or a.results
+    os.makedirs(out, exist_ok=True)
     rates, _ = plan.measured(json.load(open(a.rates)) if a.rates else [])
-    text = json.load(open(os.path.join(a.results, "text.json")))
+    text = dict(runs=load_runs(a.text if a.text is not None else [os.path.join(a.results, f) for f in TEXT]))
     groups = collect(text)
     lines, report = ["# The scaling study: results", ""], {}
 
@@ -256,7 +331,7 @@ def main(argv=None):
                     lines.append(f"| {p} | {LABEL[m]} | " + " | ".join(
                         f"{mean(g['sets'][s]):.3f}" if s in g["sets"] else "-" for s in sets) + " |")
 
-    stream = stream_rows(os.path.join(a.results, "stream8.json"))
+    stream = stream_rows(load_runs(a.stream if a.stream is not None else [os.path.join(a.results, f) for f in STREAM]))
     report["stream"] = stream
     if stream:
         lines += ["", "## Long documents read as a stream: bits per byte by window", "",
@@ -282,10 +357,32 @@ def main(argv=None):
     lines += ["", "## The 9B run", "",
               f"ExeaLM at 9B on 1T tokens at {rate:g} effective TFLOP/s per GPU ({source}): about {price:,.0f} GPU-hours."]
 
-    if figure(groups, os.path.join(a.results, "scaling.png")):
+    trend, fits = lead_trend(groups, stream, a.fit_upto)
+    report["lead_trend"], report["lead_fit"] = trend, fits
+    if trend:
+        upto = f"0.1B to {a.fit_upto}" if a.fit_upto else "every size"
+        lines += ["", "## The lead over the Qwen3.5-style model against training compute", "",
+                  f"Percent: the Qwen3.5-style model's bits per byte minus ExeaLM's, over its. The line is fitted in log "
+                  f"compute to the {plan.TPP:g}-tokens-per-parameter curve ({upto}); a guide, not a law.", "",
+                  "| Size | Tokens per parameter | Training FLOPs | Seeds | Windows alone | Line | Long documents | Line |",
+                  "|---|---|---|---|---|---|---|---|"]
+        f2 = lambda r, k: f"{r[k]:.2f}%" if k in r else "-"      # noqa: E731
+        for r in trend:
+            lines.append(f"| {r['size']} | {r['tpp']:g} | {r['compute']:.2e} | {r['seeds']} | {f2(r, 'short')} | "
+                         f"{f2(r, 'short_line')} | {f2(r, 'long')} | {f2(r, 'long_line')} |")
+        for kind, name in (("short", "windows read alone"), ("long", "long documents")):
+            if kind in fits:
+                f = fits[kind]
+                lines.append(f"\nOn {name} ({f['points']} sizes): the line changes the lead by {f['per_decade']:+.2f} "
+                             f"points per tenfold compute and reads {f['at_3b']:+.2f}% at the 3B pair and "
+                             f"{f['at_nine_b']:+.2f}% at the 9B run ({6 * plan.NINE_B_PARAMS * plan.TARGET[1]:.1e} FLOPs)"
+                             + (f"; a power law (exponent {f['power_exponent']:.2f}) reads {f['power_at_3b']:+.2f}% "
+                                f"and {f['power_at_nine_b']:+.2f}%." if "power_at_nine_b" in f else "."))
+
+    if figure(groups, os.path.join(out, "scaling.png")):
         lines += ["", "![Bits per byte against parameters](scaling.png)"]
-    open(os.path.join(a.results, "report.md"), "w").write("\n".join(lines) + "\n")
-    json.dump(report, open(os.path.join(a.results, "report.json"), "w"), indent=1, default=str)
+    open(os.path.join(out, "report.md"), "w").write("\n".join(lines) + "\n")
+    json.dump(report, open(os.path.join(out, "report.json"), "w"), indent=1, default=str)
     print("\n".join(lines))
     return report
 
