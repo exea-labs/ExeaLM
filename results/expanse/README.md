@@ -1303,8 +1303,94 @@ The means are within 0.006 on one seed. ExeaLM's gains are on SciQ (0.752 agains
 - What this does not show: one seed per model, one size. The memory circuits (library search, board, weight edits)
   are off in pretraining here, as in section 24, so the control has no counterpart for them.
 
-## 33. Next
+## 33. Where the library's search fails, and one search for every question (jobs 56111719-23, 56111849-51)
 
-The 3B pair (around midnight, Sunday 29 November), then a scaling fit and the 9B projection. A title index for the
-library's paper search; library post-training data from many sources. Why the training-time check and the 18-set
-reading disagree for the Qwen3.5-style 0.5B at 20 tokens per parameter.
+Section 31 left the 3B ExeaLM, searching the library without the paper, behind Qwen3.5-9B given nothing (1.015
+against 0.945), while with the paper in hand it is 16% ahead. This section finds where the search loses the
+difference and tests one search with fixed settings on all four sets of section 30.
+
+**Two failures, measured on QASPER.** With section 31's search (title matched among the top 100, one ~3,000-character
+passage picked by E5):
+
+- The paper is missing for 30% of questions. An exact table of every document title in the human tier
+  (`qasper_lib2.py --title_table`, 16.7M titles over 36.8M passages) has the paper's title for 69.5% of questions. For
+  132 of the 415 papers (418 questions) no title in the tier is close (0.17 to 0.5 similar among the title search's
+  top 100): the paper is not in the library, and no ranking can find it.
+- When the paper is found, the model gets a chunk, not the right paragraphs. On the 950 questions whose passage was
+  from the paper, the 3B scored 0.971 through the library against 0.820 with E5's paragraphs from the paper in hand.
+  The library's copies of papers are passages of about 3,000 characters (about 5 paragraphs each); one passage is
+  not the three best paragraphs.
+
+An example (QASPER 1910.01108/1, the DistilBERT paper; how long training took, answered in one paragraph of the
+paper): section 31's search gave the 3B a passage without that paragraph and it scored 1.435, no better than with
+nothing (1.429). The paper-first search below gave it the paragraph and it scored 0.456 (the evidence paragraph
+alone: 0.422). Qwen3.5-9B: 1.266 with nothing, 0.256 with the paragraph. Reading was not the problem.
+
+**Paragraphs inside the found paper** (`qasper_lib2_rank.py --unit paragraph`: the found document's passages split at
+blank lines, E5 ranks the paragraphs for the question, the top 3 at most 2,500 characters, best last, as with the
+paper in hand). Bits per byte on QASPER through the library, no paper given (`indep_tests_lib2p.json`):
+
+| Title lookup, passage pick | Passage from the paper | ExeaLM 0.5B | Qwen3.5-style 0.5B | ExeaLM 3B | Qwen3.5-style 3B | Qwen3.5-9B-Base |
+|---|---|---|---|---|---|---|
+| Matched among the top 100, E5 passage (section 31) | 0.692 | 1.092 | 1.111 | 1.015 | 1.038 | **0.793** |
+| Matched among the top 100, E5 paragraphs | 0.695 | 1.055 | 1.077 | 0.981 | 1.007 | **0.770** |
+| Exact title table first, E5 paragraphs | 0.700 | 1.045 | 1.068 | 0.973 | 0.999 | **0.762** |
+| Nothing given | | 1.295 | 1.313 | 1.211 | 1.231 | **0.945** |
+
+- **Where the library holds the paper, the 3B ExeaLM beats Qwen3.5-9B given nothing**: on the 961 questions whose
+  first paragraph is from the paper, 0.910 against 0.978 (ratio 0.931, 95% interval 0.893 to 0.965; better on 428 of
+  961). Given the same paragraphs the 9B scores 0.695. On the 411 others, 1.097 against 0.879. Over all 1,372 the 3B is
+  3% behind (ratio 1.030, 1.003 to 1.060).
+- ExeaLM stays ahead of the Qwen3.5-style model: 2.6% at 3B (ratio 0.974, 0.968 to 0.980) and 2.1% at 0.5B.
+- The missing 30% is coverage. The human tier holds only text no ExeaLM model trained on: it leaves out each recipe
+  source's training slice, and its sources do not hold all of arXiv. A research assistant would fetch a named paper,
+  which is the paper-in-hand setting of section 31.
+
+**One search for every question** (`experiments/external/general_search.py`; `general_search.json`,
+`indep_tests_general.json`). The same pipeline for research questions and code, its settings fixed before scoring:
+the top 10 keyword-search passages of each tier (written entries and the human tier), plus the document a "Paper:"
+line names, opened by its exact title; every passage split into paragraphs (at most 1,500 characters), paragraphs
+sharing a 13-token window with the answer dropped; E5-large-v2 ranks all of them together for the whole question;
+the top 3, at most 2,500 characters, best last. The written tier's explanations compete with the papers' own text, so
+a question can get the concept around it as well as a fact. Bits per byte, nothing given and with this search:
+
+| | QASPER | PubMedQA | BigCodeBench | DS-1000 |
+|---|---|---|---|---|
+| ExeaLM 3B (step 16,265), library post-training | 1.211 → **1.100** | 0.871 → **0.789** | 0.257 → 0.264 | 0.517 → 0.521 |
+| Qwen3.5-style 3B (step 15,717), library post-training | 1.231 → 1.129 | 0.857 → 0.801 | 0.274 → 0.281 | 0.542 → 0.544 |
+| ExeaLM 0.5B, library post-training | 1.295 → 1.184 | 0.912 → 0.852 | 0.312 → 0.317 | 0.615 → 0.615 |
+| ExeaLM 0.5B, 20 tokens per parameter (no post-training) | 1.174 → 1.088 | 0.770 → 0.764 | 0.266 → 0.270 | 0.529 → 0.530 |
+| Qwen3.5-9B-Base | 0.945 → 0.879 | 0.617 → 0.613 | 0.142 → 0.147 | 0.347 → 0.348 |
+| Top paragraph from the written tier | 9% | 24% | 87% | 44% |
+
+- It helps on research questions for every model: QASPER 9% for the 3B and 7% for the 9B; PubMedQA 9.4% for the 3B
+  against 0.7% for the 9B. The library-trained models gain most.
+- It does not help on code. Every model, the 9B included, is 1.7% to 3.4% worse on BigCodeBench with it and level
+  on DS-1000; the search mostly gives written explanations there, which do not help write the function.
+- ExeaLM is ahead of the Qwen3.5-style model with it on every set at 3B: QASPER 2.5%, PubMedQA 1.4%, BigCodeBench
+  6.1%, DS-1000 4.3% (95% intervals all below 1). Against the 9B given nothing it is behind on every set.
+- On QASPER it is worse than the paper-first search (3B 1.100 against 0.973). The question's long title dominates
+  the query: in the DistilBERT example, 36 of 176 candidate paragraphs were from the paper, but E5 ranked a model card
+  and notebook cells that repeat the title above them. The next version opens a named document by its name and ranks
+  inside it with the question alone; the other paragraphs compete for the remaining places.
+- E5 was chosen on QASPER's test questions (section 31). Its choice is being checked on QASPER's validation split
+  (`qasper_select.py --split validation`, Mac Studio).
+
+## 34. Looped layers in library post-training (running; jobs 56114621-4)
+
+Can ExeaLM spend more computation on what it reads? `ModelConfig.loops` runs a block of layers several times with the
+same weights; each extra pass enters through a learned gate that starts at 0, so a looped model starts equal to the
+same model without loops, and each pass keeps its own state when a text is read as a stream (`tests/test_loops.py`).
+`experiments/loop/loop_post.sh`: three runs of section 28's library v2 post-training from the same 0.5B ExeaLM, with
+only the looping changed: no loop (the control, rerun), layers 9 to 13 (four attention layers and the TONN layer)
+twice (23% more computation per token), and the TONN layer alone three times (9% more). Scored on the library's
+held-out questions, the four sets with the general search, and QASPER with the paper-first search.
+
+## 35. Next
+
+The 3B pair (around midnight, Sunday 29 November), then a scaling fit and the 9B projection. The looped-layer test.
+Post-training that teaches the model to quote the facts it needs from what the search gives and reason from them to
+the answer, written by a teacher and checked (the quotes must be in the given text, the answer must match). The
+named-document rule for the search, and the library's coverage of papers. Library post-training data from many
+sources. Why the training-time check and the 18-set reading disagree for the Qwen3.5-style 0.5B at 20 tokens per
+parameter.
