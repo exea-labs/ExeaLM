@@ -93,8 +93,8 @@ def main(argv=None):
             q = it["prefix"].split("\n")[1][len("Question: "):]
             top = [int(d) for d in find(tok.encode(title).ids, k=a.title_k, max_df=0.1, skip=skip)[0]]
             match = [title_match(title, title_of(d)) for d in top]
-            best = max(range(len(top)), key=lambda i: (match[i], -i))       # the closest title; ties to the search
-            d0 = top[best] if match[best] >= a.min_match else top[0]
+            ti = max(range(len(top)), key=lambda i: (match[i], -i))       # the closest title; ties to the search
+            d0 = top[ti] if match[ti] >= a.min_match else top[0]
             t0 = title_of(d0)
             run = [d0]
             for step in (-1, 1):
@@ -121,11 +121,11 @@ def main(argv=None):
                                             given=[tok.decode(g, skip_special_tokens=True) for g in given],
                                             from_paper=[from_paper(g) for g in given]), ensure_ascii=False) + "\n")
             found += ok
-            matched += match[best] >= a.min_match
+            matched += match[ti] >= a.min_match
             docs_sizes.append(len(run))
             it.update(set=a.set, type=a.set, bm25=tok.decode(ids, skip_special_tokens=True) + "\n\n",
                       kind="item", sep="", target_bytes=len(it["target"].encode("utf-8")), bits={},
-                      meta=dict(title_pick=d0, title_match=round(match[best], 3), passages_in_document=len(run),
+                      meta=dict(title_pick=d0, title_match=round(match[top.index(d0)], 3), passages_in_document=len(run),
                                 pick=pick, source_found=ok))
             f.write(json.dumps(it, ensure_ascii=False) + "\n")
     if cands:
