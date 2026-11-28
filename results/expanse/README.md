@@ -691,8 +691,16 @@ reading, which runs on the finished models). Bits per byte:
 | 12,000 | **0.8175** | 0.8268 | 0.009 |
 | 14,000 | **0.8080** | 0.8158 | 0.008 |
 | 14,500 (27 November, 1:40 p.m.) | **0.8063** | 0.8133 | 0.007 |
+| 16,000 | **0.8002** | 0.8063 | 0.006 |
+| 18,000 | **0.7945** | 0.7999 | 0.005 |
+| 20,000 | **0.7902** | 0.7926 | 0.002 |
+| 22,000 | **0.7847** | 0.7870 | 0.002 |
+| 24,000 (28 November, 8 a.m.) | **0.7795** | 0.7815 | 0.002 |
 
-The lead narrows as training goes on, by about 0.001 every 1,000 steps since step 8,000. Early leads shrink like this
+The lead narrows as training goes on, by about 0.001 every 1,000 steps from step 8,000 to 20,000, and more slowly
+since (0.0024 at step 20,000, 0.0020 at step 24,000). Each model trains at the learning rate its own check picked
+(`experiments/expanse/lr_choice.json`: 0.0006 for ExeaLM, 0.0003 for the Qwen3.5-style model), held flat until the
+final decay. Early leads shrink like this
 at every size in the study, and the finished models settle it: at 0.5B the in-run lead ended at 0.004 and the 18-set
 lead at 0.005 (section 20). If the 3B lead keeps shrinking at this rate, ExeaLM and the Qwen3.5-style model will be
 about even on windows read alone before the stream phase. Long documents, where the lead held at every finished size

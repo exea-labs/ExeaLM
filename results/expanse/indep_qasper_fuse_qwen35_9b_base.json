@@ -1,0 +1,14 @@
+{
+ "model": "qwen35_9b_base",
+ "sets": {},
+ "library": {
+  "qasper_fuse/all": {
+   "none": 0.9446,
+   "bm25": 0.6218
+  },
+  "qasper_fuse/qasper_fuse": {
+   "none": 0.9446,
+   "bm25": 0.6218
+  }
+ }
+}
