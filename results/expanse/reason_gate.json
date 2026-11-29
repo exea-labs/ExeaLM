@@ -1,0 +1,124 @@
+{
+ "ckpt": "runs/ragpost_exealm_500m_v2_ctrl",
+ "layers": [
+  9,
+  10,
+  11,
+  12,
+  13
+ ],
+ "rank": 32,
+ "k": 4,
+ "steps": 800,
+ "batch": 32,
+ "lr": 0.001,
+ "train_items": 79640,
+ "heldout": 4200,
+ "arms": {
+  "none": {
+   "bpb": 0.4178,
+   "by_type": {
+    "text/combine": 0.5762,
+    "text/audience": 0.7219,
+    "text/compute": 0.5045,
+    "code/rename": 0.2925,
+    "code/combine": 0.3381,
+    "code/edge": 0.2355,
+    "code/extend": 0.2292
+   }
+  },
+  "generic": {
+   "bpb": 0.4096,
+   "by_type": {
+    "text/combine": 0.5599,
+    "text/audience": 0.7098,
+    "text/compute": 0.4961,
+    "code/rename": 0.2825,
+    "code/combine": 0.3354,
+    "code/edge": 0.2309,
+    "code/extend": 0.2254
+   }
+  },
+  "same": {
+   "bpb": 0.4096,
+   "by_type": {
+    "text/combine": 0.5598,
+    "text/audience": 0.71,
+    "text/compute": 0.4961,
+    "code/rename": 0.2824,
+    "code/combine": 0.3354,
+    "code/edge": 0.231,
+    "code/extend": 0.2254
+   }
+  },
+  "random": {
+   "bpb": 0.4096,
+   "by_type": {
+    "text/combine": 0.5599,
+    "text/audience": 0.7098,
+    "text/compute": 0.4962,
+    "code/rename": 0.2825,
+    "code/combine": 0.3354,
+    "code/edge": 0.231,
+    "code/extend": 0.2254
+   }
+  },
+  "label": {
+   "bpb": 0.4094,
+   "by_type": {
+    "text/combine": 0.5598,
+    "text/audience": 0.7097,
+    "text/compute": 0.496,
+    "code/rename": 0.2818,
+    "code/combine": 0.3354,
+    "code/edge": 0.2309,
+    "code/extend": 0.2254
+   }
+  }
+ },
+ "compare": {
+  "same/generic": {
+   "ratio": 1.0,
+   "ci95": [
+    0.9999,
+    1.0001
+   ]
+  },
+  "same/random": {
+   "ratio": 0.9999,
+   "ci95": [
+    0.9998,
+    1.0
+   ]
+  },
+  "label/generic": {
+   "ratio": 0.9997,
+   "ci95": [
+    0.9995,
+    0.9999
+   ]
+  },
+  "same/label": {
+   "ratio": 1.0003,
+   "ci95": [
+    1.0002,
+    1.0005
+   ]
+  },
+  "random/generic": {
+   "ratio": 1.0001,
+   "ci95": [
+    1.0,
+    1.0002
+   ]
+  },
+  "generic/none": {
+   "ratio": 0.9804,
+   "ci95": [
+    0.9793,
+    0.9816
+   ]
+  }
+ },
+ "verdict": "a reasoning vector adds nothing over a plain add-on: drop the bet"
+}
