@@ -1,0 +1,119 @@
+{
+ "ckpt": "runs/ragpost_exealm_500m_v2_ctrl",
+ "layers": [
+  9,
+  10,
+  11,
+  12,
+  13
+ ],
+ "rank": 32,
+ "k": 4,
+ "pool": 19908,
+ "steps": 1200,
+ "batch": 32,
+ "lr": 0.001,
+ "train_items": 29867,
+ "heldout": 4200,
+ "neighbours_same_type": 0.3665,
+ "arms": {
+  "none": {
+   "bpb": 0.4178,
+   "by_type": {
+    "text/combine": 0.5762,
+    "text/audience": 0.7219,
+    "text/compute": 0.5045,
+    "code/rename": 0.2925,
+    "code/combine": 0.3381,
+    "code/edge": 0.2355,
+    "code/extend": 0.2292
+   }
+  },
+  "text": {
+   "bpb": 0.4191,
+   "by_type": {
+    "text/combine": 0.5797,
+    "text/audience": 0.724,
+    "text/compute": 0.5067,
+    "code/rename": 0.293,
+    "code/combine": 0.3383,
+    "code/edge": 0.236,
+    "code/extend": 0.2297
+   }
+  },
+  "generic": {
+   "bpb": 0.4103,
+   "by_type": {
+    "text/combine": 0.5608,
+    "text/audience": 0.7105,
+    "text/compute": 0.4972,
+    "code/rename": 0.2829,
+    "code/combine": 0.3368,
+    "code/edge": 0.2314,
+    "code/extend": 0.2254
+   }
+  },
+  "retrieved": {
+   "bpb": 0.4123,
+   "by_type": {
+    "text/combine": 0.5628,
+    "text/audience": 0.7123,
+    "text/compute": 0.4994,
+    "code/rename": 0.2841,
+    "code/combine": 0.3396,
+    "code/edge": 0.233,
+    "code/extend": 0.2273
+   }
+  },
+  "shuffled": {
+   "bpb": 0.4113,
+   "by_type": {
+    "text/combine": 0.5618,
+    "text/audience": 0.7119,
+    "text/compute": 0.4985,
+    "code/rename": 0.2838,
+    "code/combine": 0.3375,
+    "code/edge": 0.2322,
+    "code/extend": 0.2261
+   }
+  }
+ },
+ "compare": {
+  "retrieved/generic": {
+   "ratio": 1.0048,
+   "ci95": [
+    1.0042,
+    1.0054
+   ]
+  },
+  "retrieved/shuffled": {
+   "ratio": 1.0024,
+   "ci95": [
+    1.0018,
+    1.0031
+   ]
+  },
+  "shuffled/generic": {
+   "ratio": 1.0024,
+   "ci95": [
+    1.002,
+    1.0028
+   ]
+  },
+  "generic/none": {
+   "ratio": 0.9821,
+   "ci95": [
+    0.9809,
+    0.9833
+   ]
+  },
+  "text/none": {
+   "ratio": 1.0032,
+   "ci95": [
+    1.0028,
+    1.0035
+   ]
+  }
+ },
+ "verdict": "drop the bet"
+}
