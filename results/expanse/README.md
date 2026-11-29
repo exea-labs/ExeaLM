@@ -1470,10 +1470,18 @@ build the loop if it is at least 1% better than E5 alone and better than one rou
   needs a stopping rule (halting when the model's own confidence stops improving) before more rounds can help.
 - It closes 10% of the gap between E5's picks and the annotators' evidence. The rest is what the model is given.
 
-**The condenser** (`experiments/condense/condenser.py`; running, job 56119525). The frozen model reads E5's top 16
-paragraphs and the question; a looped two-level attention head (64 then 16 latents) turns its states into 16 vectors,
-placed before the raw top 3 in the same 512-token window. Only the head trains. Against raw text alone, a learned
-16-vector prefix, another paper's vectors, and the annotators' evidence.
+**The condenser carries no evidence** (`experiments/condense/condenser.py`, job 56119525, `condenser.json`). The frozen
+library 0.5B reads E5's top 16 paragraphs and the question; a looped two-level attention head (64 then 16 latents,
+three passes) turns its states into 16 vectors, placed before the raw top 3 in the same 512-token window. Only the
+head trains (1,000 steps, QASPER train and PubMedQA's automatic split). Bits per byte on QASPER test, one window:
+raw top 3 alone 0.908; with the condenser's vectors 0.810 (0.893, 0.885 to 0.900); with another paper's vectors 0.810
+(1.0000, 0.9998 to 1.0002, against its own); a learned 16-vector prefix 0.896; the annotators' evidence 0.599. The
+vectors help 10.7%, but another question's vectors help exactly as much: the head learned one fixed prefix that suits
+QASPER's answers, not a summary of the evidence. By the rule fixed beforehand (shuffled vectors must do worse) it is
+dropped. The plain learned prefix did less (1.3%), probably because its raw vectors moved slowly at the shared
+learning rate; the gain is prompt tuning, which ordinary fine-tuning on QASPER would also give. A condenser that
+carries content would need a training signal the fixed prefix cannot satisfy (a loss on reconstructing the evidence,
+or training it after the prefix has been learned).
 
 ## 36. A reasoning vector does not specialize the model (job 56119217, `reason_gate.json`)
 

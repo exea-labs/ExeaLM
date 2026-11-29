@@ -1,0 +1,71 @@
+{
+ "ckpt": "runs/ragpost_exealm_500m_v2",
+ "n_par": 16,
+ "par_tokens": 160,
+ "m": 16,
+ "loops": 3,
+ "steps": 1000,
+ "batch": 16,
+ "lr": 0.0003,
+ "seq": 512,
+ "train": {
+  "qasper": 2322,
+  "pubmedqa": 20000
+ },
+ "test": 1372,
+ "arms": {
+  "raw": 0.9076,
+  "gold": 0.5986,
+  "cond": 0.8104,
+  "shuffled": 0.8104,
+  "prompt": 0.8957
+ },
+ "compare": {
+  "cond/raw": {
+   "ratio": 0.8929,
+   "ci95": [
+    0.885,
+    0.9004
+   ],
+   "a_better": 0.8827,
+   "b_better": 0.1173
+  },
+  "cond/prompt": {
+   "ratio": 0.9048,
+   "ci95": [
+    0.8967,
+    0.9119
+   ],
+   "a_better": 0.8776,
+   "b_better": 0.1224
+  },
+  "shuffled/cond": {
+   "ratio": 1.0,
+   "ci95": [
+    0.9998,
+    1.0002
+   ],
+   "a_better": 0.5066,
+   "b_better": 0.4934
+  },
+  "prompt/raw": {
+   "ratio": 0.9869,
+   "ci95": [
+    0.9853,
+    0.9885
+   ],
+   "a_better": 0.8171,
+   "b_better": 0.1829
+  },
+  "gold/raw": {
+   "ratio": 0.6596,
+   "ci95": [
+    0.6316,
+    0.6885
+   ],
+   "a_better": 0.6902,
+   "b_better": 0.2485
+  }
+ },
+ "verdict": "no gain worth building: drop the condenser"
+}
