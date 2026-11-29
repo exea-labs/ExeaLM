@@ -1415,10 +1415,32 @@ looped run's bits over the control's, 95% interval from resampling items):
   1.0% on research questions with passages, 2.2% on the library's questions with the right entry, against 0.2% to
   0.7% with nothing given. The extra pass helps reading more than recall.
 - The TONN layer three times helps research questions with passages (0.3% to 0.8%) and is slightly worse on code.
-- Not shown yet: these are one seed each at equal steps, and the looped run costs 19% more training time. The
-  intervals resample questions, not training runs, and QASPER's several questions per paper make its intervals too
-  narrow. Running: the control for 3,700 steps (the looped run's training time) and seed 1 of the control and of the
-  middle block (`loop_post.sh more`), scored the same way.
+**The checks** (`loop_post.sh more`, jobs 56118254-7; `library_rag_loop2.jsonl`, `indep_general_loop2_summary.json`,
+`indep_qasper_lib2xp_loop2_summary.json`): seed 1 of the control and of the middle block, and the control trained for
+3,700 steps, the looped run's training time.
+
+| Set, given | Twice / control, seed 1 | Twice (3,000 steps) / control (3,700) | Control seed 1 / seed 0 |
+|---|---|---|---|
+| Library Q&A, the right entry / keyword search | 0.975 / 0.986 | 0.997 / 0.997 | 0.955 / 0.981 |
+| Library tasks, the right entry / keyword search | 0.992 / 0.994 | 0.999 / 1.001 | 1.001 / 1.001 |
+| Library Q&A / tasks, nothing | 0.996 / 0.996 | 1.006 / 1.005 | 1.007 / 1.003 |
+| BigCodeBench, nothing / general search | 0.994 / 0.995 | **0.989** / **0.991** | 1.002 / 1.002 |
+| DS-1000, nothing / general search | 0.993 / 0.995 | 0.995 / 0.995 | 0.992 / 0.994 |
+| PubMedQA, nothing / general search / the abstract | 0.997 / 0.996 / 0.995 | 1.004 / **0.990** / **0.991** | 0.998 / 1.002 / 0.997 |
+| QASPER, nothing / general search / the evidence | 0.999 / 0.991 / 0.989 | 1.001 / 0.999 / 1.003 | 1.004 / 1.006 / 1.013 |
+| QASPER, paper-first search | 0.990 | 0.997 | 1.011 |
+
+- At equal steps the gain repeats in the second seed, on every set and condition, with the same shape: largest with
+  passages (1% to 2.5%), smallest with nothing given.
+- At equal training time it is mixed. The looped run still wins on code (0.5% to 1.1%) and on PubMedQA with passages
+  (about 1%); it ties on QASPER and on the library's questions, where the longer control catches up, and it is
+  slightly worse with nothing given.
+- The two seeds of the control differ by up to 1.3% (QASPER with the evidence, library Q&A with the right entry
+  4.5%), as much as the loop's effect. Within each seed the loop is ahead, but two seeds cannot say how large the gain
+  is at equal training time.
+- The loop also costs about 23% more computation per token at inference, which no comparison here pays back.
+- So the middle block twice is a small, repeatable gain at equal steps that mostly disappears at equal training time.
+  It does not go into the 9B plan; reading more evidence and better evidence are worth far more (section 35).
 
 ## 35. Search: where the evidence is lost, and two ways to recover it (28 November)
 

@@ -1,0 +1,116 @@
+{
+ "sets": {
+  "qasper_lib2xp": {
+   "ragpost_exealm_500m_v2_ctrl": {
+    "bm25": {
+     "n": 1372,
+     "bpb": 1.0471
+    },
+    "none": {
+     "n": 1372,
+     "bpb": 1.2964
+    },
+    "pasted": {
+     "n": 1241,
+     "bpb": 0.4937
+    }
+   },
+   "ragpost_exealm_500m_v2_loopblock": {
+    "bm25": {
+     "n": 1372,
+     "bpb": 1.0383
+    },
+    "none": {
+     "n": 1372,
+     "bpb": 1.2872
+    },
+    "pasted": {
+     "n": 1241,
+     "bpb": 0.4888
+    }
+   },
+   "ragpost_exealm_500m_v2_looptonn": {
+    "bm25": {
+     "n": 1372,
+     "bpb": 1.0436
+    },
+    "none": {
+     "n": 1372,
+     "bpb": 1.2924
+    },
+    "pasted": {
+     "n": 1241,
+     "bpb": 0.4898
+    }
+   }
+  }
+ },
+ "compare": {
+  "qasper_lib2xp: ragpost_exealm_500m_v2_loopblock:none/ragpost_exealm_500m_v2_ctrl:none": {
+   "n": 1372,
+   "a": 1.2872,
+   "b": 1.2964,
+   "ratio": 0.9929,
+   "ci95": [
+    0.9919,
+    0.9939
+   ],
+   "items_a_better": 906
+  },
+  "qasper_lib2xp: ragpost_exealm_500m_v2_looptonn:none/ragpost_exealm_500m_v2_ctrl:none": {
+   "n": 1372,
+   "a": 1.2924,
+   "b": 1.2964,
+   "ratio": 0.997,
+   "ci95": [
+    0.9964,
+    0.9975
+   ],
+   "items_a_better": 876
+  },
+  "qasper_lib2xp: ragpost_exealm_500m_v2_loopblock:bm25/ragpost_exealm_500m_v2_ctrl:bm25": {
+   "n": 1372,
+   "a": 1.0383,
+   "b": 1.0471,
+   "ratio": 0.9916,
+   "ci95": [
+    0.9905,
+    0.9926
+   ],
+   "items_a_better": 904
+  },
+  "qasper_lib2xp: ragpost_exealm_500m_v2_looptonn:bm25/ragpost_exealm_500m_v2_ctrl:bm25": {
+   "n": 1372,
+   "a": 1.0436,
+   "b": 1.0471,
+   "ratio": 0.9966,
+   "ci95": [
+    0.9957,
+    0.9974
+   ],
+   "items_a_better": 873
+  },
+  "qasper_lib2xp: ragpost_exealm_500m_v2_loopblock:pasted/ragpost_exealm_500m_v2_ctrl:pasted": {
+   "n": 1241,
+   "a": 0.4888,
+   "b": 0.4937,
+   "ratio": 0.99,
+   "ci95": [
+    0.9878,
+    0.9921
+   ],
+   "items_a_better": 741
+  },
+  "qasper_lib2xp: ragpost_exealm_500m_v2_looptonn:pasted/ragpost_exealm_500m_v2_ctrl:pasted": {
+   "n": 1241,
+   "a": 0.4898,
+   "b": 0.4937,
+   "ratio": 0.9921,
+   "ci95": [
+    0.9907,
+    0.9934
+   ],
+   "items_a_better": 795
+  }
+ }
+}
