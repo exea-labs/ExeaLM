@@ -1373,8 +1373,9 @@ a question can get the concept around it as well as a fact. Bits per byte, nothi
   the query: in the DistilBERT example, 36 of 176 candidate paragraphs were from the paper, but E5 ranked a model card
   and notebook cells that repeat the title above them. The next version opens a named document by its name and ranks
   inside it with the question alone; the other paragraphs compete for the remaining places.
-- E5 was chosen on QASPER's test questions (section 31). Its choice is being checked on QASPER's validation split
-  (`qasper_select.py --split validation`, Mac Studio).
+- E5 was chosen on QASPER's test questions (section 31). On QASPER's validation split (945 questions,
+  `results/studio/qasper_select_dev.json`, Mac Studio) it puts an evidence paragraph in its top 3 for 52.4% of
+  questions, against 53.0% for Arctic-embed-l, 51.1% for BGE-M3 and 35.5% for the keyword search: the choice holds.
 
 ## 34. Looped layers in library post-training (jobs 56114621-4; checks 56118254-7)
 
@@ -1488,8 +1489,18 @@ build the loop if it is at least 1% better than E5 alone and better than one rou
 - More rounds do not keep helping. Run to 5 rounds, the 3B peaks at round 3 and drifts back: rounds 2 to 5 against E5
   alone 0.968, 0.955, 0.969, 0.978 (0.955 to 1.001). The loop does not settle: 1,074, 482, 316, 242 and 205 questions
   change their evidence in rounds 1 to 5. Fused with E5's ranking it stays ahead at 5 rounds (0.975, 0.960 to 0.991).
-- So: two or three rounds, fused with E5, give 3% to 4% with no training and no change to the model. A recursive loop
-  needs a stopping rule (halting when the model's own confidence stops improving) before more rounds can help.
+- So: two or three rounds, fused with E5, give 3% to 4% with no training and no change to the model.
+- Stopping rules from the drafts' own confidence (`experiments/trm/search_loop.py`, `search_loop_3b_paper.json`) do
+  not beat three rounds: keeping the evidence whose draft was most confident is 0.968 against E5 alone and 1.013
+  (1.000 to 1.028) against three rounds; stopping at the first drop in confidence is 0.986 against E5 alone.
+- It does not carry to the library's general search (`search_loop_3b.json`, 600 questions a set): fused three rounds
+  against E5 alone, QASPER 0.993 (0.987 to 0.999, below the 1% bar), PubMedQA 1.000, BigCodeBench 1.000, DS-1000
+  1.000. The draft steers well inside one relevant document, the paper; among mixed candidates from the whole library
+  it changes little.
+- Skipping the search when E5's best score for a question is below 0.836 (the threshold that lowers the bits of one
+  half of the questions, all sets together; reported on the other half): BigCodeBench 1.1% better (0.989, 0.986 to
+  0.993), DS-1000 0.6% (0.994, 0.992 to 0.997), PubMedQA level, QASPER 0.6% worse (1.006, 1.003 to 1.009). Its rule
+  allowed a research set to lose at most 0.5%, so one threshold for every set is not adopted.
 - It closes 10% of the gap between E5's picks and the annotators' evidence. The rest is what the model is given.
 
 **The condenser carries no evidence** (`experiments/condense/condenser.py`, job 56119525, `condenser.json`). The frozen

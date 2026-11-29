@@ -1,0 +1,76 @@
+{
+ "items": 945,
+ "with_evidence_paragraph": 849,
+ "methods": {
+  "bm25": {
+   "hit1": 0.1555,
+   "hit3": 0.3545,
+   "kept": 0.3463
+  },
+  "dense:intfloat/e5-large-v2": {
+   "hit1": 0.278,
+   "hit3": 0.5241,
+   "kept": 0.5147
+  },
+  "hybrid:intfloat/e5-large-v2": {
+   "hit1": 0.2532,
+   "hit3": 0.5077,
+   "kept": 0.4935
+  },
+  "dense:Snowflake/snowflake-arctic-embed-l-v2.0": {
+   "hit1": 0.2803,
+   "hit3": 0.53,
+   "kept": 0.5265
+  },
+  "hybrid:Snowflake/snowflake-arctic-embed-l-v2.0": {
+   "hit1": 0.2426,
+   "hit3": 0.4982,
+   "kept": 0.4935
+  },
+  "dense:BAAI/bge-m3": {
+   "hit1": 0.2662,
+   "hit3": 0.5112,
+   "kept": 0.5053
+  },
+  "hybrid:BAAI/bge-m3": {
+   "hit1": 0.2297,
+   "hit3": 0.4841,
+   "kept": 0.477
+  },
+  "dense:BAAI/bge-base-en-v1.5": {
+   "hit1": 0.2544,
+   "hit3": 0.4912,
+   "kept": 0.4865
+  },
+  "hybrid:BAAI/bge-base-en-v1.5": {
+   "hit1": 0.245,
+   "hit3": 0.4794,
+   "kept": 0.4723
+  },
+  "dense:BAAI/bge-large-en-v1.5": {
+   "hit1": 0.2356,
+   "hit3": 0.4853,
+   "kept": 0.4841
+  },
+  "hybrid:BAAI/bge-large-en-v1.5": {
+   "hit1": 0.232,
+   "hit3": 0.4876,
+   "kept": 0.4782
+  },
+  "dense:mixedbread-ai/mxbai-embed-large-v1": {
+   "hit1": 0.2132,
+   "hit3": 0.4452,
+   "kept": 0.4393
+  },
+  "hybrid:mixedbread-ai/mxbai-embed-large-v1": {
+   "hit1": 0.2203,
+   "hit3": 0.4582,
+   "kept": 0.4499
+  },
+  "fuse:dense": {
+   "hit1": 0.2792,
+   "hit3": 0.5418,
+   "kept": 0.5347
+  }
+ }
+}
