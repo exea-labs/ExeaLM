@@ -1496,6 +1496,17 @@ fixed beforehand the bet is dropped. The instruction already names the kind of r
 child"); the scales start at zero and learn only once the add-on has grown, so the vector's path may be undertrained,
 but even the type given outright adds nothing.
 
+**Built from the library's own answers, it still adds nothing** (`experiments/reason/gate2.py`, job 56120736,
+`reason_gate2.json`). The bet's own form: each question's state (its entry, instruction and context, read by the
+frozen model) retrieves the 4 nearest solved library tasks from 19,908 on other topics; the model's state over their
+answers, each read with its own entry, is the reasoning vector. The vector's path is live from the first step (random
+scales, a zero-initialized shift on each layer's output that depends on the vector). Same held-out tasks: one shared
+vector 0.4103; the retrieved chains 0.4123 (1.0048, 1.0042 to 1.0054, against one shared vector); another question's
+retrieved chains 0.4113. Reading the nearest library task as text before the entry, with no add-on, is worse than
+nothing (0.4191 against 0.4178). The retrieved tasks share the question's reasoning type for 37% of questions. The
+library helps through its facts (the entry, section 28), not through other questions' worked answers. The bet is
+dropped.
+
 ## 37. GPU-hours
 
 Slurm counts 1,316 GPU-hours used by 28 November, 16:05 (`sacct -A fli100 -X`, GPUs times elapsed time); the NAIRR
