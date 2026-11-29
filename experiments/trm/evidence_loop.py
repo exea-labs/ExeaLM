@@ -18,6 +18,7 @@ picking the evidence:
     refine1     one round: the draft reads round 0's evidence
     refine3     the rounds above until the evidence stops changing (at most --rounds): the recursive loop
     refine3+e5  refine3's ranking fused with round 0's (reciprocal rank), so a wrong draft cannot steer far
+    round2..N   the evidence after each round (a question that has settled keeps its own), for the curve over rounds
     gold        the annotators' evidence paragraphs (an upper bound)
 and hit@3: how often an evidence paragraph is among the three given.
 
@@ -260,16 +261,21 @@ def main(argv=None):
                     cur[r["id"]], order[r["id"]] = p, o
                 print(f"{name}: round {t}, {len(live)} drafted, {len(nxt)} changed their evidence "
                       f"({time.time() - t0:.0f}s)", flush=True)
+                for r in rows:                                # every question's evidence after round t
+                    picks[r["id"]][f"round{t}"] = list(cur[r["id"]])
                 live = nxt
                 if not live:
                     break
             for r in rows:
+                for t in range(2, a.rounds + 1):              # a question that settled keeps its evidence
+                    picks[r["id"]].setdefault(f"round{t}", list(cur[r["id"]]))
                 picks[r["id"]]["refine3"] = cur[r["id"]]
                 picks[r["id"]]["refine3+e5"] = pick(r["paras"], rrf(r["order_e5"], order[r["id"]]))
+            arms = list(ARMS) + [f"round{t}" for t in range(2, a.rounds + 1)]   # round1 is refine1
             bits = {}
             for r in rows:
                 seen, row = {}, {}
-                for arm in ARMS:
+                for arm in arms:
                     if arm == "gold" and not r["pasted"]:
                         continue
                     h = "" if arm == "none" else (r["pasted"] + "\n\n" if arm == "gold" else
@@ -286,15 +292,17 @@ def main(argv=None):
 
         g = [r for r in rows if r["gold"]]
         rec = dict(arms={}, compare={})
-        for arm in ARMS:
+        for arm in arms:
             have = [r for r in rows if arm in bits[r["id"]]]
             m = dict(n=len(have), bpb=round(sum(bits[r["id"]][arm] for r in have) / sum(r["bytes"] for r in have), 4))
             if arm not in ("none", "gold"):
                 m["hit3"] = round(float(np.mean([bool(set(picks[r["id"]][arm]) & r["gold"]) for r in g])), 4)
             rec["arms"][arm] = m
         groups = np.array([r["paper"] for r in rows])
-        for x, y in (("refine1", "e5"), ("refine3", "e5"), ("refine3", "refine1"), ("refine3+e5", "e5"),
-                     ("hyde", "e5"), ("e5", "none")):
+        steps = [(f"round{t}", "e5") for t in range(2, a.rounds + 1)] + \
+                [(f"round{t}", "refine1" if t == 2 else f"round{t - 1}") for t in range(2, a.rounds + 1)]
+        for x, y in [("refine1", "e5"), ("refine3", "e5"), ("refine3", "refine1"), ("refine3+e5", "e5"),
+                     ("hyde", "e5"), ("e5", "none")] + steps:
             A = np.array([bits[r["id"]][x] for r in rows])
             B = np.array([bits[r["id"]][y] for r in rows])
             rec["compare"][f"{x}/{y}"] = paired(A, B, groups, rng)
