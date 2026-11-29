@@ -21,6 +21,8 @@
 #   then the library's held-out questions and the people's questions through the library
 #       -> results/expanse/library_rag_3b_final.jsonl, $E/{indep_texts,indep_qasper_paper,indep_qasper_lib2xp,
 #          indep_general}_3b_final.jsonl
+#   and draft and search again (experiments/trm/search_loop.py, section 35) on QASPER with the paper in hand, for both
+#       -> results/expanse/search_loop_3b_final.json (in the environment with transformers, for E5)
 # Time limits ask for about 65 GPU-hours in all; the jobs should use about 50, 40 of them the two post-training runs.
 # DRY=1 prints the sbatch commands instead of submitting them.
 set -euo pipefail
@@ -84,8 +86,14 @@ rest)
     for t in indep_texts indep_qasper_paper indep_qasper_lib2xp indep_general; do \
       python experiments/external/indep_build.py --library x --texts $E/\$t.jsonl --ckpts $PA $PQ \
         --out $E/\${t}_3b_final.jsonl || exit 1; done")
+  j6=$(one trm-3b-final 01:45:00 "afterok:$j4${je:+:$je}" "$(need $PA $PQ); \
+    module load anaconda3/2021.05/q4munrg > /dev/null 2>&1; eval \"\$(conda shell.bash hook)\"; conda activate vllm; \
+    export HF_HUB_OFFLINE=1; python experiments/trm/search_loop.py --pool paper --items $E/qasper_test_items.jsonl \
+      --rounds 4 --ckpts $PA $PQ --out results/expanse/search_loop_3b_final.json \
+      --rows_out $E/search_loop_3b_final.jsonl")
   echo "eval.sb: $j1   long-context tasks: $j2   people's questions: $j3"
   echo "library post-training: ragpost_qwen_3b_final $j4 (ExeaLM's: ${je:-finished})   their scoring: $j5"
+  echo "draft and search again on QASPER for both: $j6"
   ;;
 *)
   JE=$1
