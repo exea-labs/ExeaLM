@@ -144,7 +144,7 @@ def main(argv=None):
                 bits[r["id"]] = {k: bits_ours(model, tok, eot, v + r["target"], len(v), dev) for k, v in texts.items()}
                 stats[r["id"]] = dict(quotes=len(qs), verbatim=len(vq), facts_chars=len(facts))
                 out_rows[r["id"]]["runs"][name] = dict(bits={k: round(v, 3) for k, v in bits[r["id"]].items()},
-                                                       **stats[r["id"]])
+                                                       facts=facts[:600], **stats[r["id"]])   # rows stay off the repo
         print(f"{name}: scored ({time.time() - t0:.0f}s)", flush=True)
         del model
         if dev.type == "cuda":
