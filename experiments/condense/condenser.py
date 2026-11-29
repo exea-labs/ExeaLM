@@ -212,7 +212,7 @@ def main(argv=None):
     ap.add_argument("--ckpt", required=True)
     ap.add_argument("--qasper_train", default=f"{E}/qasper_train_items.jsonl")
     ap.add_argument("--qasper_test", default=f"{E}/qasper_test_items.jsonl")
-    ap.add_argument("--pubmedqa", default=f"{E}/pqa_artificial.parquet")
+    ap.add_argument("--pubmedqa", default=f"{E}/pubmedqa_art_items.jsonl")
     ap.add_argument("--pubmedqa_items", type=int, default=20000)
     ap.add_argument("--dense", default="intfloat/e5-large-v2")
     ap.add_argument("--tokenizer", default="data/exealm-pretrain/slice-30b-r2/tokenizer")
@@ -261,15 +261,13 @@ def main(argv=None):
         return out
 
     def pubmedqa(path, n):
-        import pyarrow.parquet as pq
-        from huggingface_hub import hf_hub_download             # not indep_build: its harness import needs lm_eval
-        lab_path = hf_hub_download("qiaojin/PubMedQA", "pqa_labeled/train-00000-of-00001.parquet", repo_type="dataset")
-        lab = {str(x) for x in pq.read_table(lab_path, columns=["pubid"]).column("pubid").to_pylist()}
-        t = pq.read_table(path, columns=["pubid", "question", "context", "long_answer", "final_decision"]).to_pylist()
-        t = [r for r in t if str(r["pubid"]) not in lab]
+        """Rows of pqa_artificial without the expert-labelled pubids, as JSON lines (pubid, question, contexts,
+        long_answer, final_decision): the environment with transformers has no pyarrow, so they were converted
+        beforehand."""
+        t = [json.loads(line) for line in open(path, encoding="utf-8")]
         random.Random(a.seed).shuffle(t)
         t = t[:n]
-        own = [[c for c in r["context"]["contexts"] if len(c) > 40] for r in t]
+        own = [[c for c in r["contexts"] if len(c) > 40] for r in t]
         flat = [(i, c) for i, cs in enumerate(own) for c in cs]
         P = e5.embed([c for _, c in flat], bs=256).to(dev).half()
         src = torch.tensor([i for i, _ in flat], device=dev)
