@@ -1,0 +1,160 @@
+{
+ "pool": "paper",
+ "rounds": 5,
+ "questions": 945,
+ "sets": {
+  "qasper": 945
+ },
+ "ckpts": {
+  "ragpost_exealm_3b_v2": {
+   "skip_threshold": null,
+   "by_set": {
+    "qasper": {
+     "bpb": {
+      "none": 1.2047,
+      "e5": 0.8069,
+      "round1": 0.7765,
+      "round2": 0.7781,
+      "round3": 0.7772,
+      "round4": 0.7691,
+      "round5": 0.7734,
+      "fused3": 0.7745,
+      "halt_best": 0.778,
+      "halt_drop": 0.7834,
+      "gold": 0.4648,
+      "mean_drafts": 2.58,
+      "skipped (half 1)": 0.0
+     },
+     "compare": {
+      "fused3/e5": {
+       "ratio": 0.9598,
+       "ci95": [
+        0.9391,
+        0.979
+       ],
+       "a_better": 0.3619,
+       "b_better": 0.3259
+      },
+      "halt_best/e5": {
+       "ratio": 0.9642,
+       "ci95": [
+        0.9455,
+        0.9837
+       ],
+       "a_better": 0.2603,
+       "b_better": 0.2392
+      },
+      "halt_drop/e5": {
+       "ratio": 0.9709,
+       "ci95": [
+        0.953,
+        0.9869
+       ],
+       "a_better": 0.2709,
+       "b_better": 0.273
+      },
+      "round1/e5": {
+       "ratio": 0.9624,
+       "ci95": [
+        0.9405,
+        0.9835
+       ],
+       "a_better": 0.4455,
+       "b_better": 0.4497
+      },
+      "round2/e5": {
+       "ratio": 0.9643,
+       "ci95": [
+        0.9413,
+        0.9886
+       ],
+       "a_better": 0.4423,
+       "b_better": 0.4413
+      },
+      "round3/e5": {
+       "ratio": 0.9633,
+       "ci95": [
+        0.9423,
+        0.986
+       ],
+       "a_better": 0.4487,
+       "b_better": 0.4423
+      },
+      "round4/e5": {
+       "ratio": 0.9532,
+       "ci95": [
+        0.9289,
+        0.9778
+       ],
+       "a_better": 0.4444,
+       "b_better": 0.4339
+      },
+      "round5/e5": {
+       "ratio": 0.9586,
+       "ci95": [
+        0.9365,
+        0.981
+       ],
+       "a_better": 0.4455,
+       "b_better": 0.4444
+      },
+      "halt_best/round3": {
+       "ratio": 1.0009,
+       "ci95": [
+        0.9832,
+        1.0171
+       ],
+       "a_better": 0.3206,
+       "b_better": 0.2984
+      },
+      "halt_drop/round3": {
+       "ratio": 1.0079,
+       "ci95": [
+        0.989,
+        1.0263
+       ],
+       "a_better": 0.2444,
+       "b_better": 0.2381
+      },
+      "skip_e5/e5 (half 1)": {
+       "ratio": 1.0,
+       "ci95": [
+        1.0,
+        1.0
+       ],
+       "a_better": 0.0,
+       "b_better": 0.0
+      },
+      "skip_fused3/fused3 (half 1)": {
+       "ratio": 1.0,
+       "ci95": [
+        1.0,
+        1.0
+       ],
+       "a_better": 0.0,
+       "b_better": 0.0
+      },
+      "skip_halt_best/halt_best (half 1)": {
+       "ratio": 1.0,
+       "ci95": [
+        1.0,
+        1.0
+       ],
+       "a_better": 0.0,
+       "b_better": 0.0
+      }
+     }
+    }
+   },
+   "verdicts": {
+    "loop_helps_on": [
+     "qasper"
+    ],
+    "stopping_rule": {
+     "qasper": []
+    },
+    "skip_rule": null
+   }
+  }
+ }
+}

@@ -1493,6 +1493,13 @@ build the loop if it is at least 1% better than E5 alone and better than one rou
 - Stopping rules from the drafts' own confidence (`experiments/trm/search_loop.py`, `search_loop_3b_paper.json`) do
   not beat three rounds: keeping the evidence whose draft was most confident is 0.968 against E5 alone and 1.013
   (1.000 to 1.028) against three rounds; stopping at the first drop in confidence is 0.986 against E5 alone.
+- Out of sample and across designs (Mac Studio, `results/studio/search_loop_3b_dev.json`,
+  `search_loop_500m_pair.json`; released checkpoints on the Apple GPU in 32-bit, so drafts differ slightly from the
+  H100's). On QASPER's validation split (945 questions, never used to choose anything) the 3B's loop, fused at three
+  rounds, is 4.0% better than E5 alone (0.960, 0.939 to 0.979). The best length moves: one round already gives 3.8%,
+  three 3.7%, four 4.7%, so the gain is steady and the exact round is noise. On QASPER test the Qwen3.5-style 0.5B
+  gains as much as ExeaLM's (fused three rounds 0.972, 0.950 to 0.993, against 0.971, 0.947 to 0.992): the loop
+  belongs to the search, not to the design. ExeaLM stays lower with it (0.829 against 0.865).
 - It does not carry to the library's general search (`search_loop_3b.json`, 600 questions a set): fused three rounds
   against E5 alone, QASPER 0.993 (0.987 to 0.999, below the 1% bar), PubMedQA 1.000, BigCodeBench 1.000, DS-1000
   1.000. The draft steers well inside one relevant document, the paper; among mixed candidates from the whole library
