@@ -1432,7 +1432,7 @@ looped run's bits over the control's, 95% interval from resampling items):
 
 - At equal steps the gain repeats in the second seed, on every set and condition, with the same shape: largest with
   passages (1% to 2.5%), smallest with nothing given.
-- At equal training time it is mixed. The looped run still wins on code (0.5% to 1.1%) and on PubMedQA with passages
+- At equal training time it is mixed. The looped run still wins on code (0.5% to 1.2%) and on PubMedQA with passages
   (about 1%); it ties on QASPER and on the library's questions, where the longer control catches up, and it is
   slightly worse with nothing given.
 - The two seeds of the control differ by up to 1.3% (QASPER with the evidence, library Q&A with the right entry
