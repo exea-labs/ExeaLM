@@ -1376,21 +1376,134 @@ a question can get the concept around it as well as a fact. Bits per byte, nothi
 - E5 was chosen on QASPER's test questions (section 31). Its choice is being checked on QASPER's validation split
   (`qasper_select.py --split validation`, Mac Studio).
 
-## 34. Looped layers in library post-training (running; jobs 56114621-4)
+## 34. Looped layers in library post-training (jobs 56114621-4; checks 56118254-7)
 
 Can ExeaLM spend more computation on what it reads? `ModelConfig.loops` runs a block of layers several times with the
 same weights; each extra pass enters through a learned gate that starts at 0, so a looped model starts equal to the
 same model without loops, and each pass keeps its own state when a text is read as a stream (`tests/test_loops.py`).
 `experiments/loop/loop_post.sh`: three runs of section 28's library v2 post-training from the same 0.5B ExeaLM, with
 only the looping changed: no loop (the control, rerun), layers 9 to 13 (four attention layers and the TONN layer)
-twice (23% more computation per token), and the TONN layer alone three times (9% more). Scored on the library's
-held-out questions, the four sets with the general search, and QASPER with the paper-first search.
+twice, and the TONN layer alone three times. Scored on the library's held-out questions, the four sets with the
+general search, and QASPER with the paper-first search.
 
-## 35. Next
+**Training.** General validation after 3,000 steps: control 0.8133, middle block twice 0.8122, TONN layer three times
+0.8135. The looped runs train slower: 41.8k, 34.0k (19% fewer) and 36.8k tokens per second.
 
-The 3B pair (around midnight, Sunday 29 November), then a scaling fit and the 9B projection. The looped-layer test.
-Post-training that teaches the model to quote the facts it needs from what the search gives and reason from them to
-the answer, written by a teacher and checked (the quotes must be in the given text, the answer must match). The
-named-document rule for the search, and the library's coverage of papers. Library post-training data from many
-sources. Why the training-time check and the 18-set reading disagree for the Qwen3.5-style 0.5B at 20 tokens per
-parameter.
+**The library's held-out questions** (`library_rag_loop.jsonl`, 4,000 items each, bits per byte):
+
+| Questions, given | Control | Middle block twice | TONN layer three times |
+|---|---|---|---|
+| Q&A, nothing | 1.0451 | 1.0424 (0.3% lower) | 1.0455 |
+| Q&A, the right entry | 0.1811 | **0.1771 (2.2%)** | 0.1793 (1.0%) |
+| Q&A, keyword search | 0.2818 | **0.2780 (1.3%)** | 0.2798 (0.7%) |
+| Tasks, nothing | 0.7515 | 0.7484 (0.4%) | 0.7511 |
+| Tasks, the right entry | 0.5394 | 0.5348 (0.9%) | 0.5390 |
+| Tasks, keyword search | 0.5917 | 0.5874 (0.7%) | 0.5912 |
+
+**Questions written by people** (`indep_general_loop_summary.json`, `indep_qasper_lib2xp_loop_summary.json`; each
+looped run's bits over the control's, 95% interval from resampling items):
+
+| Set, given | Middle block twice | TONN layer three times |
+|---|---|---|
+| BigCodeBench, nothing / general search | 0.997 [0.996, 0.998] / 0.997 [0.996, 0.998] | 1.002 / 1.002 |
+| DS-1000, nothing / general search | 0.998 [0.997, 0.999] / 0.997 [0.996, 0.998] | 1.001 / 1.001 |
+| PubMedQA, nothing / general search / the abstract | 0.998 / **0.992** [0.991, 0.992] / **0.992** | 1.001 / 0.997 / 0.995 |
+| QASPER, nothing / general search / the evidence | 0.993 / **0.993** [0.992, 0.995] / **0.990** | 0.997 / 0.997 / 0.992 |
+| QASPER, paper-first search | **0.992** [0.991, 0.993] | 0.997 [0.996, 0.997] |
+
+- Running the middle block twice is better on every set and condition, most when the model reads passages: 0.7% to
+  1.0% on research questions with passages, 2.2% on the library's questions with the right entry, against 0.2% to
+  0.7% with nothing given. The extra pass helps reading more than recall.
+- The TONN layer three times helps research questions with passages (0.3% to 0.8%) and is slightly worse on code.
+- Not shown yet: these are one seed each at equal steps, and the looped run costs 19% more training time. The
+  intervals resample questions, not training runs, and QASPER's several questions per paper make its intervals too
+  narrow. Running: the control for 3,700 steps (the looped run's training time) and seed 1 of the control and of the
+  middle block (`loop_post.sh more`), scored the same way.
+
+## 35. Search: where the evidence is lost, and two ways to recover it (28 November)
+
+Every comparison here is on QASPER test (1,372 questions on 415 papers), with the paper in hand unless it says
+otherwise; intervals resample papers.
+
+**The probe is not too narrow** (`experiments/probe/broad_probe.py`, `broad_probe.json`). How often E5-large-v2's
+ranking of the paper's paragraphs holds an evidence paragraph in its top N, on the 1,240 questions whose evidence is
+among the paragraphs:
+
+| Ranking | Top 1 | Top 3 | Top 5 | Top 10 | Top 20 | Top 50 |
+|---|---|---|---|---|---|---|
+| One E5 query vector | 0.319 | 0.549 | 0.661 | 0.820 | **0.945** | 0.998 |
+| Broad probe: 1,000 directions, the question tilted to its top 4 | 0.310 | 0.538 | 0.660 | 0.819 | 0.942 | 0.998 |
+| Maximal marginal relevance | 0.319 | 0.406 | 0.497 | 0.665 | 0.852 | 0.988 |
+
+The 1,000 directions are k-means centroids of 50,000 written entries' E5 vectors; tilting toward 16 or 64 of them is
+no better. The single vector finds the evidence: it is in the top 20 for 94.5% of questions. The loss is the cut to
+the three paragraphs the model is given (54.9%).
+
+Across the library (the general search's candidates), the evidence's exact text is in the pool for only 245 questions,
+but that undercounts: the paper is opened by its exact title for 954 questions, and paragraphs sharing a 13-token
+window with the paper reach the pool for 979 (71%). The rest are the papers the library does not hold (section 33). A
+dense index of the library would not find them.
+
+**Draft and search again, with the model frozen** (`experiments/trm/evidence_loop.py`, `trm_evidence.json`,
+`trm_evidence_3b_r5.json`). A training-free version of a recursive model's refinement (TRM, Jolicoeur-Martineau
+2025): the model reads E5's top 3 and writes a one-line draft answer (greedy); E5 ranks the paper again for the
+question plus the draft; repeat until the evidence stops changing, at most 3 rounds. The rule, fixed beforehand:
+build the loop if it is at least 1% better than E5 alone and better than one round, both intervals below 1.
+
+| Evidence | 0.5B | 3B (step 16,265) | 3B, evidence in the top 3 |
+|---|---|---|---|
+| Nothing | 1.295 | 1.211 | |
+| E5 alone | 0.854 | 0.791 | 0.543 |
+| A draft written with no evidence, then one search (HyDE) | 0.835 | 0.775 | 0.550 |
+| One round | 0.837 | 0.777 | 0.588 |
+| **Up to 3 rounds** | **0.823** | **0.755** | 0.597 |
+| Up to 3 rounds, fused with E5's ranking | 0.828 | 0.761 | 0.590 |
+| The annotators' evidence | 0.480 | 0.445 | |
+
+- The 3B: up to 3 rounds against E5 alone 0.955 (0.924 to 0.982), against one round 0.973 (0.943 to 0.995). The rule
+  says build it. The 0.5B: 0.964 (0.934 to 0.992) against E5 alone, but not clearly better than one round (0.983,
+  0.959 to 1.008). The loop is worth more for the larger model, whose drafts are better.
+- More rounds do not keep helping. Run to 5 rounds, the 3B peaks at round 3 and drifts back: rounds 2 to 5 against E5
+  alone 0.968, 0.955, 0.969, 0.978 (0.955 to 1.001). The loop does not settle: 1,074, 482, 316, 242 and 205 questions
+  change their evidence in rounds 1 to 5. Fused with E5's ranking it stays ahead at 5 rounds (0.975, 0.960 to 0.991).
+- So: two or three rounds, fused with E5, give 3% to 4% with no training and no change to the model. A recursive loop
+  needs a stopping rule (halting when the model's own confidence stops improving) before more rounds can help.
+- It closes 10% of the gap between E5's picks and the annotators' evidence. The rest is what the model is given.
+
+**The condenser** (`experiments/condense/condenser.py`; running, job 56119525). The frozen model reads E5's top 16
+paragraphs and the question; a looped two-level attention head (64 then 16 latents) turns its states into 16 vectors,
+placed before the raw top 3 in the same 512-token window. Only the head trains. Against raw text alone, a learned
+16-vector prefix, another paper's vectors, and the annotators' evidence.
+
+## 36. A reasoning vector does not specialize the model (job 56119217, `reason_gate.json`)
+
+The bet: embed reasoning chains, generate the right chain vectors for a question and its facts, and let them
+specialize part of the architecture. Its cheapest necessary step (`experiments/reason/gate.py`): on the frozen library
+0.5B, a low-rank add-on on layers 9 to 13 whose scales are read from one vector, trained the same way with four kinds
+of vector. Held-out library tasks (4,200, 600 for each of seven reasoning types: combine, audience, compute; code
+rename, combine, edge, extend), bits per byte: no add-on 0.4178; one shared vector 0.4096; the model's own states for
+chains of the same type on other topics 0.4096; chains of random types 0.4096; the type given outright 0.4094 (0.9997,
+0.9995 to 0.9999, against one shared vector). The add-on helps 2.0%, and what drives it does not matter. By the rule
+fixed beforehand the bet is dropped. The instruction already names the kind of reasoning ("Calculate", "Explain to a
+child"); the scales start at zero and learn only once the add-on has grown, so the vector's path may be undertrained,
+but even the type given outright adds nothing.
+
+## 37. GPU-hours
+
+Slurm counts 1,316 GPU-hours used by 28 November, 16:05 (`sacct -A fli100 -X`, GPUs times elapsed time); the NAIRR
+portal still shows none. Committed: about 240 for the rest of the 3B pair, about 50 for its scoring
+(`experiments/expanse/after_3b.sh`), a few for the jobs running. That leaves about 390 of the 2,000 by Slurm's count.
+Expanse's submit check counts every running and queued job's whole time limit against the balance, and with the 3B
+pair running it accepted only 16 to 30 GPU-hours of new requests (four GPUs for 4 hours yes, for 8 hours no; one GPU
+for 12 hours no), so its balance may be lower: 100 to 200 after the 3B pair. The 3B scoring is queued as two
+15-minute launchers that submit the real jobs once training ends. Probing the balance with held jobs is avoided:
+cancelled probes may hold balance until SDSC reconciles. Another 3B pair (about 400) or the 9B (about 68,000) needs
+the NAIRR supplement.
+
+## 38. Next
+
+The 3B pair (Sunday evening, 29 November), then `report.py` against `prediction_3b/`, the scaling fit and the 9B
+projection. The looped-layer checks (equal training time, a second seed). The condenser's result. A stopping rule for
+draft and search again, and the loop in the library search for the 3B's scoring. Post-training that teaches the model
+to quote the facts it needs from what the search gives, written by a teacher and checked. The named-document rule for
+the search, and the library's coverage of papers. The NAIRR supplement request.
