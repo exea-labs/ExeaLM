@@ -73,11 +73,12 @@ def bits_ours(model, tok, eot, text, cut, dev, window=512, max_tokens=4096):
 
 
 @torch.no_grad()
-def drafts(model, prompts, eot, max_new, batch=32, window=512, decode=None, stop="\n"):
+def drafts(model, prompts, eot, max_new, batch=32, window=512, decode=None, stop="\n", conf=False):
     """Greedy continuations of token lists, in batches, read as a stream of windows as the model is scored
     (indep_build.bits_ours): full windows go into the stream state once; each step reads the window still open with a
     copy of that state. Shorter prompts are padded on the left with <|endoftext|>. A row stops at <|endoftext|> or once
-    its decoded text holds `stop`. Returns the new token lists, in the order of `prompts`."""
+    its decoded text holds `stop`. Returns the new token lists, in the order of `prompts`; with conf, (tokens, the mean
+    log-probability the model gave its own tokens) pairs, -inf for an empty draft."""
     dev = next(model.parameters()).device
     out = [None] * len(prompts)
     order = sorted(range(len(prompts)), key=lambda i: len(prompts[i]))
@@ -94,9 +95,12 @@ def drafts(model, prompts, eot, max_new, batch=32, window=512, decode=None, stop
             model(x[:, w * window:(w + 1) * window], MemoryContext(stream=state))
         part = x[:, n_full * window:]
         gen = [[] for _ in idx]
+        lps = [[] for _ in idx]
         done = [False] * len(idx)
         for _ in range(max_new):
-            nxt = model(part, MemoryContext(stream=dict(state)))[0][:, -1].argmax(-1)
+            logits = model(part, MemoryContext(stream=dict(state)))[0][:, -1].float()
+            nxt = logits.argmax(-1)
+            lp = torch.log_softmax(logits, -1).gather(1, nxt[:, None])[:, 0].tolist() if conf else None
             for r, t in enumerate(nxt.tolist()):
                 if done[r]:
                     continue
@@ -104,6 +108,8 @@ def drafts(model, prompts, eot, max_new, batch=32, window=512, decode=None, stop
                     done[r] = True
                     continue
                 gen[r].append(t)
+                if conf:
+                    lps[r].append(lp[r])
                 if decode is not None and stop in decode(gen[r]):
                     done[r] = True
             if all(done):
@@ -113,7 +119,7 @@ def drafts(model, prompts, eot, max_new, batch=32, window=512, decode=None, stop
                 model(part[:, :window], MemoryContext(stream=state))
                 part = part[:, window:]
         for r, i in enumerate(idx):
-            out[i] = gen[r]
+            out[i] = (gen[r], float(np.mean(lps[r])) if lps[r] else float("-inf")) if conf else gen[r]
     return out
 
 

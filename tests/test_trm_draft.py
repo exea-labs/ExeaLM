@@ -56,6 +56,27 @@ def test_padded_rows_come_back_in_order():
     assert drafts(model, [prompts[1]], 255, max_new=6, batch=1, window=16)[0] == got[1]   # the longest has no pad
 
 
+def test_confidence_comes_with_the_same_tokens():
+    model = tiny()
+    g = torch.Generator().manual_seed(5)
+    prompts = [torch.randint(0, 256, (21,), generator=g).tolist() for _ in range(2)]
+    plain_ = drafts(model, prompts, 255, max_new=8, batch=2, window=16)
+    with_c = drafts(model, prompts, 255, max_new=8, batch=2, window=16, conf=True)
+    for p, (t, c) in zip(plain_, with_c):
+        assert t == p and (c <= 0 if t else c == float("-inf"))
+
+
+def test_stopping_rules_and_halves():
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "experiments", "trm"))
+    from search_loop import half, halts, query_of
+    assert halts([-1.0, -0.5, -0.7, -0.2]) == (3, 1)        # most confident last; first drop after evidence 1
+    assert halts([-0.3, -0.2, -0.1]) == (2, 2)               # never drops: the last
+    assert halts([-0.1, -0.9]) == (0, 0)
+    assert half("1910.01108/1") in (0, 1) and half("a") == half("a")
+    assert query_of("Paper: T\nQuestion: Q\nAnswer:") == "Paper: T\nQuestion: Q"
+    assert query_of("def f():\n") == "def f():\n"
+
+
 def test_evidence_helpers():
     paras = ["a" * 1000, "b" * 1000, "c" * 1000, "d" * 10]
     assert pick(paras, [2, 0, 1, 3]) == [2, 0, 1]                  # the third is cut to fit 2,500 characters
