@@ -1,0 +1,197 @@
+{
+ "items": 1372,
+ "papers": 415,
+ "with_evidence_paragraph": 1240,
+ "rounds": 5,
+ "draft_tokens": 32,
+ "dense": "intfloat/e5-large-v2",
+ "ckpts": {
+  "ragpost_exealm_3b_v2": {
+   "arms": {
+    "none": {
+     "n": 1372,
+     "bpb": 1.2106
+    },
+    "e5": {
+     "n": 1372,
+     "bpb": 0.7909,
+     "hit3": 0.5427
+    },
+    "hyde": {
+     "n": 1372,
+     "bpb": 0.7753,
+     "hit3": 0.55
+    },
+    "refine1": {
+     "n": 1372,
+     "bpb": 0.7767,
+     "hit3": 0.5879
+    },
+    "refine3": {
+     "n": 1372,
+     "bpb": 0.7731,
+     "hit3": 0.5879
+    },
+    "refine3+e5": {
+     "n": 1372,
+     "bpb": 0.7714,
+     "hit3": 0.5847
+    },
+    "gold": {
+     "n": 1241,
+     "bpb": 0.4452
+    },
+    "round2": {
+     "n": 1372,
+     "bpb": 0.7652,
+     "hit3": 0.5927
+    },
+    "round3": {
+     "n": 1372,
+     "bpb": 0.7554,
+     "hit3": 0.5968
+    },
+    "round4": {
+     "n": 1372,
+     "bpb": 0.7666,
+     "hit3": 0.5935
+    },
+    "round5": {
+     "n": 1372,
+     "bpb": 0.7731,
+     "hit3": 0.5879
+    }
+   },
+   "compare": {
+    "refine1/e5": {
+     "ratio": 0.982,
+     "ci95": [
+      0.9608,
+      1.0042
+     ],
+     "a_better": 0.4708,
+     "b_better": 0.4366
+    },
+    "refine3/e5": {
+     "ratio": 0.9775,
+     "ci95": [
+      0.9562,
+      1.0016
+     ],
+     "a_better": 0.4679,
+     "b_better": 0.4337
+    },
+    "refine3/refine1": {
+     "ratio": 0.9954,
+     "ci95": [
+      0.9797,
+      1.0125
+     ],
+     "a_better": 0.1808,
+     "b_better": 0.1866
+    },
+    "refine3+e5/e5": {
+     "ratio": 0.9754,
+     "ci95": [
+      0.9598,
+      0.9913
+     ],
+     "a_better": 0.3805,
+     "b_better": 0.2821
+    },
+    "hyde/e5": {
+     "ratio": 0.9802,
+     "ci95": [
+      0.95,
+      1.0096
+     ],
+     "a_better": 0.441,
+     "b_better": 0.4417
+    },
+    "e5/none": {
+     "ratio": 0.6533,
+     "ci95": [
+      0.6264,
+      0.6783
+     ],
+     "a_better": 0.9388,
+     "b_better": 0.0612
+    },
+    "round2/e5": {
+     "ratio": 0.9675,
+     "ci95": [
+      0.9373,
+      0.9969
+     ],
+     "a_better": 0.4614,
+     "b_better": 0.4235
+    },
+    "round3/e5": {
+     "ratio": 0.9552,
+     "ci95": [
+      0.9237,
+      0.982
+     ],
+     "a_better": 0.4723,
+     "b_better": 0.4293
+    },
+    "round4/e5": {
+     "ratio": 0.9693,
+     "ci95": [
+      0.9473,
+      0.9934
+     ],
+     "a_better": 0.4614,
+     "b_better": 0.4227
+    },
+    "round5/e5": {
+     "ratio": 0.9775,
+     "ci95": [
+      0.9554,
+      1.001
+     ],
+     "a_better": 0.4679,
+     "b_better": 0.4337
+    },
+    "round2/refine1": {
+     "ratio": 0.9852,
+     "ci95": [
+      0.9586,
+      1.0089
+     ],
+     "a_better": 0.2136,
+     "b_better": 0.215
+    },
+    "round3/round2": {
+     "ratio": 0.9873,
+     "ci95": [
+      0.9697,
+      1.0028
+     ],
+     "a_better": 0.1261,
+     "b_better": 0.1283
+    },
+    "round4/round3": {
+     "ratio": 1.0148,
+     "ci95": [
+      0.9935,
+      1.0435
+     ],
+     "a_better": 0.0918,
+     "b_better": 0.0984
+    },
+    "round5/round4": {
+     "ratio": 1.0085,
+     "ci95": [
+      0.9895,
+      1.0266
+     ],
+     "a_better": 0.0765,
+     "b_better": 0.0787
+    }
+   },
+   "mean_drafts": 2.541,
+   "verdict": "no gain worth its cost: do not use it"
+  }
+ }
+}
