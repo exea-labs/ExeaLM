@@ -53,6 +53,28 @@ from exealm import MemoryContext  # noqa: E402
 ARMS = ("none", "e5", "hyde", "refine1", "refine3", "refine3+e5", "gold")
 
 
+def load_ckpt(spec, dev):
+    """(model in eval mode on dev, its name) for a run folder or model.pt, or hf:<run> from exea-labs/exealm-nairr
+    (config.json and model.safetensors, as qasper_select.Upr reads them), so a machine without the run folders (the
+    Mac Studio) can use the released checkpoints."""
+    if spec.startswith("hf:"):
+        from huggingface_hub import snapshot_download
+        from safetensors.torch import load_file
+        from exealm import ExeaLM, Llama, ModelConfig
+        run = spec[3:]
+        d = os.path.join(snapshot_download("exea-labs/exealm-nairr", allow_patterns=[f"{run}/config.json",
+                                                                                     f"{run}/model.safetensors"]), run)
+        c = json.load(open(os.path.join(d, "config.json")))
+        cfg = ModelConfig.from_dict(c["cfg"])
+        model = ExeaLM(cfg, c["specs"]) if c["kind"] == "tonn" else Llama(cfg)
+        model.load_state_dict(load_file(os.path.join(d, "model.safetensors")))
+        return model.to(dev).eval(), run
+    from exealm.train.pretrain import load_model
+    model, ck = load_model(os.path.join(spec, "model.pt") if os.path.isdir(spec) else spec, "cpu")
+    del ck
+    return model.to(dev).eval(), os.path.basename(spec.rstrip("/"))
+
+
 @torch.no_grad()
 def bits_ours(model, tok, eot, text, cut, dev, window=512, max_tokens=4096):
     """indep_build.bits_ours, copied: that module imports the harness, which needs lm_eval, and this runs in the

@@ -42,7 +42,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "external"))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
-from evidence_loop import bits_ours, drafts, head_of, paired, pick, rrf  # noqa: E402
+from evidence_loop import bits_ours, drafts, head_of, load_ckpt, paired, pick, rrf  # noqa: E402
 
 SETS = ("qasper", "pubmedqa", "bigcodebench", "ds1000")
 
@@ -114,7 +114,7 @@ def main(argv=None):
     t0 = time.time()
     from dense import Dense
     from exealm.data.tokenizer import load as load_tokenizer
-    from exealm.train.pretrain import load_model, pick_device
+    from exealm.train.pretrain import pick_device
     dev = pick_device("auto")
     rows = load(a)
     sets = sorted({r["set"] for r in rows}, key=SETS.index)
@@ -146,10 +146,7 @@ def main(argv=None):
     out_rows = {r["id"]: dict(id=r["id"], set=r["set"], target_bytes=r["bytes"], top=round(r["top"], 4),
                               half=half(r["id"]), runs={}) for r in rows}
     for ck in a.ckpts:
-        name = os.path.basename(ck.rstrip("/"))
-        model, ck_ = load_model(os.path.join(ck, "model.pt") if os.path.isdir(ck) else ck, "cpu")
-        del ck_
-        model = model.to(dev).eval()
+        model, name = load_ckpt(ck, dev)                      # a run folder, or hf:<run> (released checkpoints)
         amp = torch.autocast("cuda", dtype=torch.bfloat16) if dev.type == "cuda" else torch.autocast("cpu", enabled=False)
         R = a.rounds
         ev = {r["id"]: [pick(r["paras"], r["order_e5"])] for r in rows}      # evidence after rounds 0..R
