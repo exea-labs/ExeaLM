@@ -1499,7 +1499,10 @@ build the loop if it is at least 1% better than E5 alone and better than one rou
   rounds, is 4.0% better than E5 alone (0.960, 0.939 to 0.979). The best length moves: one round already gives 3.8%,
   three 3.7%, four 4.7%, so the gain is steady and the exact round is noise. On QASPER test the Qwen3.5-style 0.5B
   gains as much as ExeaLM's (fused three rounds 0.972, 0.950 to 0.993, against 0.971, 0.947 to 0.992): the loop
-  belongs to the search, not to the design. ExeaLM stays lower with it (0.829 against 0.865).
+  belongs to the search, not to the design. ExeaLM stays lower with it (0.829 against 0.865). At 3B
+  (`results/studio/search_loop_qwen3b.json`) the Qwen3.5-style checkpoint gains 2.8% fused at three rounds (0.972,
+  0.947 to 0.995) and 3.6% at three rounds, against ExeaLM's 3.7% and 4.5% on the H100; ExeaLM is lower at every
+  stage (E5 alone 0.791 against 0.818, three rounds 0.755 against 0.788).
 - It does not carry to the library's general search (`search_loop_3b.json`, 600 questions a set): fused three rounds
   against E5 alone, QASPER 0.993 (0.987 to 0.999, below the 1% bar), PubMedQA 1.000, BigCodeBench 1.000, DS-1000
   1.000. The draft steers well inside one relevant document, the paper; among mixed candidates from the whole library
