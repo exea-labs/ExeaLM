@@ -223,7 +223,9 @@ def main(argv=None):
             nb = sum(r["bytes"] for r in rs)
             groups = np.array([r["group"] for r in rs])
             col = lambda arm, rr=rs: np.array([bits[r["id"]].get(arm, np.nan) for r in rr])   # noqa: E731
-            m = {arm: round(float(np.nansum(col(arm)) / nb), 4) for arm in arms if not np.isnan(col(arm)).all()}
+            nbytes = np.array([r["bytes"] for r in rs], dtype=float)
+            m = {arm: round(float(np.nansum(col(arm)) / nbytes[~np.isnan(col(arm))].sum()), 4)   # over the items it has
+                 for arm in arms if not np.isnan(col(arm)).all()}
             m["mean_drafts"] = round(float(np.mean([nd[r["id"]] for r in rs])), 2)
             cmp = {}
             for x in ["fused3", "halt_best", "halt_drop"] + [f"round{t}" for t in range(1, R + 1)]:
