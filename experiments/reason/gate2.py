@@ -94,7 +94,7 @@ def neighbours(keys, pool_keys, item_topics, pool_topics, k, dev, chunk=1024):
     for b in range(0, len(keys), chunk):
         q = torch.nn.functional.normalize(keys[b:b + chunk].to(dev), dim=-1)
         S = q @ pk.T
-        top = torch.topk(S, k + 8, dim=1).indices.cpu().numpy()
+        top = torch.topk(S, min(k + 8, S.shape[1]), dim=1).indices.cpu().numpy()
         for r, row in enumerate(top):
             mine = item_topics[b + r]
             out.append([int(j) for j in row if pt[j] != mine][:k] or [int(row[0])])
