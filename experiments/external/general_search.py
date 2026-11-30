@@ -97,14 +97,18 @@ def cands(a):
         return tok.decode(list(human.passage(d)[:48]), skip_special_tokens=True).split("\n")[0].strip()
 
     items = []
-    for s in a.sets.split(","):
-        got = SETS[s](a.split) if s == "qasper" else SETS[s]()
-        items += got[:a.limit] if a.limit else got
+    if a.items:                       # questions built elsewhere (experiments/synth/scicode.py), one JSON object a line
+        items = [json.loads(line) for line in open(a.items, encoding="utf-8")]
+        items = items[:a.limit] if a.limit else items
+    else:
+        for s in a.sets.split(","):
+            got = SETS[s](a.split) if s == "qasper" else SETS[s]()
+            items += got[:a.limit] if a.limit else got
     print(f"{len(items)} items ({time.time() - t0:.0f}s)", flush=True)
     n_par = []
     with open(a.out, "w", encoding="utf-8") as f:
         for it in items:
-            q = tok.encode(it["prefix"]).ids
+            q = tok.encode(it.get("query") or it["prefix"]).ids          # an item may name its own search text
             tgt_h = np.unique(window_hashes(np.asarray(tok.encode(it["target"]).ids, dtype=np.int64), NGRAM))
             src_h = (np.unique(window_hashes(np.asarray(tok.encode(it["source"]).ids, dtype=np.int64), NGRAM))
                      if it.get("source") else None)
@@ -137,7 +141,7 @@ def cands(a):
                     tier.append(name)
                     from_src.append(bool(src_h is not None and shares_window(p_ids, src_h)))
             n_par.append(len(paras))
-            item = {k: it[k] for k in ("set", "id", "prefix", "target", "pasted")}
+            item = {k: it[k] for k in ("set", "id", "prefix", "target", "pasted", "query") if k in it}
             f.write(json.dumps(dict(item=item, paras=paras, tier=tier, from_source=from_src, title_doc=title_doc,
                                     dropped_answer=dropped), ensure_ascii=False) + "\n")
     print(f"wrote {a.out}: median {int(np.median(n_par))} paragraphs an item ({time.time() - t0:.0f}s)")
@@ -190,6 +194,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("stage", choices=["cands", "rank"])
     ap.add_argument("--sets", default="qasper,pubmedqa,bigcodebench,ds1000")
+    ap.add_argument("--items", default=None, help="cands: a JSONL of items (set, id, prefix, target, pasted and an "
+                    "optional query, the text searched for) instead of --sets")
     ap.add_argument("--split", default="test", help="QASPER's split (validation: the development split)")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--library", default=None)

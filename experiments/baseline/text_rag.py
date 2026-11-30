@@ -75,8 +75,8 @@ from exealm import MemoryContext  # noqa: E402
 
 ARMS = ("none", "e5_top3", "e5_top5", "e5_draft1", "ce_top5", "ce_draft1", "ce_draft2", "gold")
 SEARCHED = ARMS[1:-1]                       # the arms the baseline is chosen from
-SETS = ("qasper_paper", "hotpotqa", "musique", "qasper", "pubmedqa", "bigcodebench", "ds1000")
-CODE = ("bigcodebench", "ds1000")
+SETS = ("qasper_paper", "hotpotqa", "musique", "qasper", "pubmedqa", "bigcodebench", "ds1000", "scicode")
+CODE = ("bigcodebench", "ds1000", "scicode")
 CHOICES = ("Yes", "No", "Maybe")
 ONE_WINDOW = ("none", "e5_top3")            # generations timed apart from the longer two-window prompts
 # searches, re-rankings and generations each pipeline needs, and the arms whose generations they are
@@ -302,8 +302,10 @@ def load_pool(name, path, per_set=0, limit=0):
                 continue
             taken[s] += 1
             kind = "code" if s in CODE else ("choice" if s == "pubmedqa" else "qa")
-            rows.append(dict(id=it["id"], set=s, group=it["id"].split("/")[0] if s == "qasper" else it["id"],
-                             key=f"{s}:{it['id']}", paras=c["paras"], query=query_of(it["prefix"]), prefix=it["prefix"],
+            group = it["id"].split("/")[0] if s == "qasper" else it["id"].split(".")[0] if s == "scicode" else it["id"]
+            rows.append(dict(id=it["id"], set=s, group=group,                      # a paper's or a problem's items
+                             key=f"{s}:{it['id']}", paras=c["paras"], query=it.get("query") or query_of(it["prefix"]),
+                             prefix=it["prefix"],
                              target=it["target"], refs=[it["target"].strip()],
                              gold=gold_rows(c["paras"], it.get("pasted")) if s == "qasper" else set(),
                              gold_text=it.get("pasted"), kind=kind,
@@ -494,7 +496,7 @@ def run(a):
                 if rs[0]["kind"] == "qa":
                     m["em"] = round(100 * float(np.mean([score[x][r["id"]]["em"] for r in have])), 2)
                 g = [r for r in have if r["gold"]]
-                if g and x != "none":
+                if g and x != "none" and not (x == "gold" and s in ("qasper_paper", "qasper")):   # pasted, not packed
                     m["given_any"] = round(float(np.mean([bool(r["gold"] & {i for i, _ in given[x][r["id"]]})
                                                           for r in g])), 4)
                     m["given_all"] = round(float(np.mean([r["gold"] <= {i for i, _ in given[x][r["id"]]}
