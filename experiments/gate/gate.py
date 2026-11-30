@@ -1,0 +1,349 @@
+"""The gate (docs/library_architecture.md, order, step 3): which of the shortlisted paragraphs the reader gets.
+
+The text-search baseline (results/expanse/README.md, section 39) found the gap between the best cheap search and the
+annotators' evidence, 8 to 13 points of answer F1, to be selection: given five paragraphs that hold both of a
+HotpotQA question's annotated paragraphs, the 3B's exact match is 23.3; given those two alone, 33.5. The gate re-scores
+the shortlist so that the few paragraphs the reader gets are the ones that help it answer.
+
+Labels are hindsight, from the reader itself, never human relevance judgements: for each training question, the
+re-ranker's top K candidates (as text_rag.py ranks them: E5-large-v2's top 50, then bge-reranker-v2-m3), and the
+reader's bits per byte on the known answer
+    alone   given each candidate by itself, in one window before the question
+    paired  given each candidate together with the candidate that was best alone (a bridge paragraph, which names the
+            entity the answer paragraph is about, helps only in such a pair)
+A candidate's label is the lower of the two (the best candidate's paired value is its own alone value). The gate is
+bge-reranker-v2-m3 fine-tuned so that the softmax of its scores over a question's K candidates matches the softmax
+of minus the labels over a temperature (in bits): the perplexity distillation of Atlas (Izacard et al., 2022) and
+REPLUG (Shi et al., 2023), with the reader's loss as the teacher. It trains on HotpotQA's and MuSiQue's train
+splits only, so QASPER (with the paper in hand and through the library) tests whether it carries to other questions.
+
+Stages:
+    label   hindsight labels for a pool of questions (train splits for training; the evaluation sets for the oracle)
+    train   fine-tune the gate on train labels, with 5% of questions held out (agreement with hindsight's best)
+    order   each question's candidate order by the gate, or by hindsight (--oracle labels: the ceiling for this
+            kind of label), for text_rag.py --orders name=path, which scores the top 1, 2, 3 and 5 as arms
+
+Fixed before any evaluation score is seen: the gate's top 2 is its main arm (two paragraphs is what a two-hop question
+needs and leaves room in the windows); K = 10; temperature 1 bit; one epoch at learning rate 1e-5. The kill rule
+(docs/library_architecture.md): at least 3 F1 points above the baseline's best arm on a set, at no more than twice its
+time.
+
+    python experiments/baseline/text_rag.py items --set hotpotqa --n 20000 --parquet $E/raw/hotpotqa_train.parquet \\
+        --out $E/gate/hotpotqa_train_items.jsonl                    # and musique, 20000 (all of its train split)
+    python experiments/gate/gate.py label --pools hotpotqa=$E/gate/hotpotqa_train_items.jsonl \\
+        musique=$E/gate/musique_train_items.jsonl --ckpt hf:ragpost_exealm_500m_v2 --out $E/gate/train_labels.jsonl
+    python experiments/gate/gate.py train --labels $E/gate/train_labels.jsonl --out $P/models/gate_v1
+    python experiments/gate/gate.py order --pools ... --gate $P/models/gate_v1 --out $E/gate/orders_gate.jsonl
+"""
+import argparse
+import json
+import math
+import os
+import random
+import sys
+import time
+
+import numpy as np
+import torch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "baseline"))
+sys.path.insert(0, os.path.join(HERE, "..", "trm"))
+sys.path.insert(0, os.path.join(HERE, "..", "external"))
+sys.path.insert(0, os.path.join(HERE, "..", ".."))
+from text_rag import Reranker, ce_orders, cut_tokens, load_pool  # noqa: E402
+from exealm import MemoryContext  # noqa: E402
+
+
+# ------------------------------------------------------------------------------------------------------------ bits
+def window_ids(tok, eot, evidence, prefix, target, window=512):
+    """([<|endoftext|>] + tokens of evidence, prefix and target, index of the first target token), all in one window:
+    the evidence (each piece followed by a blank line) is cut, last piece first, to what the window leaves."""
+    ntok = lambda t: len(tok.encode(t).ids)                       # noqa: E731
+    room = window - 1 - ntok(prefix + target) - 1
+    kept = []
+    for p in evidence:
+        n = ntok(p + "\n\n")
+        if n > room:
+            p = cut_tokens(p, max(0, room - 1), ntok) if room > 32 else ""
+            n = ntok(p + "\n\n") if p else 0
+        if p:
+            kept.append(p)
+            room -= n
+    head = "".join(p + "\n\n" for p in kept)
+    enc = tok.encode(head + prefix + target)
+    cut = len(head) + len(prefix)
+    first = next(i for i, (s, e) in enumerate(enc.offsets) if e > cut)
+    ids = [eot] + enc.ids
+    return ids[:window], first + 1
+
+
+@torch.no_grad()
+def batch_bits(model, jobs, eot, dev, bs=64):
+    """Bits on the target tokens of each (ids, first target index) job, every job one window, in batches padded on
+    the right (the model reads left to right, so padding after a row changes nothing in it)."""
+    out = [0.0] * len(jobs)
+    order = sorted(range(len(jobs)), key=lambda i: len(jobs[i][0]))
+    for b in range(0, len(order), bs):
+        idx = order[b:b + bs]
+        L = max(len(jobs[i][0]) for i in idx)
+        x = torch.full((len(idx), L), eot, dtype=torch.long)
+        for r, i in enumerate(idx):
+            x[r, :len(jobs[i][0])] = torch.tensor(jobs[i][0])
+        x = x.to(dev)
+        lp = model(x, MemoryContext(stream={}))[0].float().log_softmax(-1)
+        for r, i in enumerate(idx):
+            ids, first = jobs[i]
+            t = x[r, first:len(ids)]
+            out[i] = float(-lp[r, first - 1:len(ids) - 1].gather(1, t[:, None]).sum() / math.log(2))
+    return out
+
+
+def ranked(rows, dev, dense, reranker, top=50, k=10):
+    """Each row's candidates as text_rag.py ranks them: E5's order, the cross-encoder over its top `top`; the first
+    k of that order become r["cands"]."""
+    from dense import Dense
+    e5 = Dense(dense, dev)
+    vec = {}
+    orders = []
+    for r in rows:
+        if r["key"] not in vec:
+            vec[r["key"]] = e5.embed(r["paras"], bs=128)
+        q = e5.embed([r["query"]], query=True)[0]
+        orders.append([int(i) for i in torch.argsort(vec[r["key"]] @ q, descending=True, stable=True)])
+    del e5, vec
+    ce = Reranker(reranker, dev)
+    co = ce_orders(ce, [r["query"] for r in rows], rows, orders, top)
+    del ce
+    if dev.type == "cuda":
+        torch.cuda.empty_cache()
+    for r, o in zip(rows, co):
+        r["order_ce"] = o
+        r["cands"] = o[:k]
+    return rows
+
+
+def label(a):
+    from exealm.data.tokenizer import load as load_tokenizer
+    from exealm.train.pretrain import pick_device
+    from evidence_loop import load_ckpt
+    t0 = time.time()
+    dev = pick_device(a.device)
+    rows = []
+    for spec in a.pools:
+        name, path = spec.split("=", 1)
+        rows += load_pool(name, path, a.per_set, a.limit)
+    rows = [r for r in rows if r["kind"] == "qa"]
+    print(f"{len(rows)} questions ({time.time() - t0:.0f}s)", flush=True)
+    ranked(rows, dev, a.dense, a.reranker, a.top, a.k)
+    print(f"ranked ({time.time() - t0:.0f}s)", flush=True)
+    tok = load_tokenizer(a.tokenizer)
+    tok.no_truncation()
+    tok.no_padding()
+    eot = tok.token_to_id("<|endoftext|>")
+    model, name = load_ckpt(a.ckpt, dev)
+    amp = torch.autocast("cuda", dtype=torch.bfloat16) if dev.type == "cuda" else torch.autocast("cpu", enabled=False)
+    with amp:
+        jobs = []
+        for r in rows:
+            jobs.append(window_ids(tok, eot, [], r["prefix"], r["target"], a.window))
+            jobs += [window_ids(tok, eot, [r["paras"][i]], r["prefix"], r["target"], a.window) for i in r["cands"]]
+        got = batch_bits(model, jobs, eot, dev, a.batch)
+        at = 0
+        for r in rows:
+            r["none"], r["alone"] = got[at], got[at + 1:at + 1 + len(r["cands"])]
+            at += 1 + len(r["cands"])
+        print(f"alone ({time.time() - t0:.0f}s)", flush=True)
+        jobs = []
+        for r in rows:
+            b = r["cands"][int(np.argmin(r["alone"]))]
+            jobs += [window_ids(tok, eot, [r["paras"][i], r["paras"][b]], r["prefix"], r["target"], a.window)
+                     for i in r["cands"] if i != b]            # the best one last, next to the question
+        got = batch_bits(model, jobs, eot, dev, a.batch)
+        at = 0
+        for r in rows:
+            jb = int(np.argmin(r["alone"]))
+            paired = []
+            for j in range(len(r["cands"])):
+                if j == jb:
+                    paired.append(r["alone"][j])
+                else:
+                    paired.append(got[at])
+                    at += 1
+            r["paired"] = paired
+    print(f"paired ({time.time() - t0:.0f}s)", flush=True)
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    with open(a.out, "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(dict(set=r["set"], id=r["id"], query=r["query"], cands=r["cands"],
+                                    texts=[r["paras"][i] for i in r["cands"]], gold=sorted(r["gold"]),
+                                    none=round(r["none"], 4), alone=[round(x, 4) for x in r["alone"]],
+                                    paired=[round(x, 4) for x in r["paired"]], target_bytes=r["bytes"],
+                                    reader=name), ensure_ascii=False) + "\n")
+    print(f"wrote {a.out} ({time.time() - t0:.0f}s)")
+
+
+def hindsight(row):
+    """A candidate's label: the lower of its bits alone and paired with the best candidate."""
+    return [min(x, y) for x, y in zip(row["alone"], row["paired"])]
+
+
+def listwise_loss(scores, labels, temp):
+    """KL from the hindsight distribution (softmax of minus the labels in bits over temp) to the gate's softmax."""
+    h = torch.as_tensor(labels, dtype=torch.float32, device=scores.device)
+    target = torch.softmax(-(h - h.min()) / temp, 0)
+    return torch.sum(target * (torch.log(target + 1e-12) - torch.log_softmax(scores.float(), 0)))
+
+
+# ----------------------------------------------------------------------------------------------------------- train
+def train(a):
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_linear_schedule_with_warmup
+    torch.manual_seed(0)
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    rows = [json.loads(line) for line in open(a.labels, encoding="utf-8")]
+    rows = [r for r in rows if len(r["cands"]) >= 2]
+    rng = random.Random(0)
+    rng.shuffle(rows)
+    n_val = max(1, int(len(rows) * a.val))
+    val, tr = rows[:n_val], rows[n_val:]
+    tok = AutoTokenizer.from_pretrained(a.init)
+    model = AutoModelForSequenceClassification.from_pretrained(a.init, dtype=torch.float32).to(dev)
+    opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
+    steps = a.epochs * math.ceil(len(tr) / a.questions)
+    sched = get_linear_schedule_with_warmup(opt, int(0.05 * steps), steps)
+    amp = torch.autocast("cuda", dtype=torch.bfloat16) if dev.type == "cuda" else torch.autocast("cpu", enabled=False)
+
+    def scores(batch):
+        pairs = [(r["query"], t) for r in batch for t in r["texts"]]
+        enc = tok([q for q, _ in pairs], [t for _, t in pairs], padding=True, truncation=True, max_length=a.max_len,
+                  return_tensors="pt").to(dev)
+        with amp:
+            s = model(**enc).logits.view(-1).float()
+        out, at = [], 0
+        for r in batch:
+            out.append(s[at:at + len(r["texts"])])
+            at += len(r["texts"])
+        return out
+
+    @torch.no_grad()
+    def evaluate():
+        model.eval()
+        top1, top2, base1 = 0, 0, 0
+        for i in range(0, len(val), a.questions):
+            batch = val[i:i + a.questions]
+            for r, s in zip(batch, scores(batch)):
+                h = np.array(hindsight(r))
+                best = int(np.argmin(h))
+                order = list(torch.argsort(s, descending=True).cpu().numpy())
+                top1 += order[0] == best
+                top2 += best in order[:2]
+                base1 += best == 0                            # the re-ranker's own first choice
+        model.train()
+        return dict(top1=round(top1 / len(val), 4), top2=round(top2 / len(val), 4),
+                    reranker_top1=round(base1 / len(val), 4))
+
+    log = dict(questions=len(tr), held_out=len(val), before=evaluate(), steps=[])
+    print(f"{len(tr)} training questions, {len(val)} held out; before: {log['before']}", flush=True)
+    model.train()
+    t0, step = time.time(), 0
+    for ep in range(a.epochs):
+        rng.shuffle(tr)
+        for i in range(0, len(tr), a.questions):
+            batch = tr[i:i + a.questions]
+            loss = 0.0
+            for r, s in zip(batch, scores(batch)):
+                loss = loss + listwise_loss(s, hindsight(r), a.temp)
+            loss = loss / len(batch)
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            opt.step()
+            sched.step()
+            step += 1
+            if step % 200 == 0 or step == steps:
+                ev = evaluate()
+                log["steps"].append(dict(step=step, loss=round(float(loss), 4), **ev))
+                print(f"step {step}/{steps}: loss {float(loss):.4f}, held out {ev} ({time.time() - t0:.0f}s)",
+                      flush=True)
+    log["after"] = evaluate()
+    os.makedirs(a.out, exist_ok=True)
+    model.save_pretrained(a.out)
+    tok.save_pretrained(a.out)
+    json.dump(dict(log, init=a.init, lr=a.lr, temp=a.temp, epochs=a.epochs, questions_per_step=a.questions,
+                   max_len=a.max_len, labels=a.labels), open(os.path.join(a.out, "train_log.json"), "w"), indent=1)
+    if a.log:
+        os.makedirs(os.path.dirname(os.path.abspath(a.log)), exist_ok=True)
+        json.dump(dict(log, init=a.init, lr=a.lr, temp=a.temp), open(a.log, "w"), indent=1)
+    print(f"saved {a.out}: held out {log['after']}")
+
+
+# ----------------------------------------------------------------------------------------------------------- order
+def order(a):
+    """{set, id, order} lines for text_rag.py --orders: by the gate's scores over E5's top 50, or by hindsight over
+    the labelled candidates (the rest after them in the re-ranker's order)."""
+    out = []
+    if a.oracle:
+        for line in open(a.oracle, encoding="utf-8"):
+            r = json.loads(line)
+            h = hindsight(r)
+            first = [r["cands"][j] for j in sorted(range(len(h)), key=lambda j: (h[j], j))]
+            out.append(dict(set=r["set"], id=r["id"], order=first))
+    else:
+        from exealm.train.pretrain import pick_device
+        dev = pick_device(a.device)
+        rows = []
+        for spec in a.pools:
+            name, path = spec.split("=", 1)
+            rows += load_pool(name, path, a.per_set, a.limit)
+        ranked(rows, dev, a.dense, a.gate, a.top, a.top)        # the gate in place of the re-ranker
+        out = [dict(set=r["set"], id=r["id"], order=r["order_ce"]) for r in rows]
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    with open(a.out, "w", encoding="utf-8") as f:
+        for o in out:
+            f.write(json.dumps(o) + "\n")
+    print(f"wrote {len(out)} orders to {a.out}")
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def pools(p):
+        p.add_argument("--pools", nargs="+", default=[], help="name=path, as text_rag.py takes them")
+        p.add_argument("--per_set", type=int, default=0)
+        p.add_argument("--limit", type=int, default=0)
+        p.add_argument("--dense", default="intfloat/e5-large-v2")
+        p.add_argument("--top", type=int, default=50)
+        p.add_argument("--device", default="auto")
+
+    lb = sub.add_parser("label")
+    pools(lb)
+    lb.add_argument("--reranker", default="BAAI/bge-reranker-v2-m3")
+    lb.add_argument("--k", type=int, default=10)
+    lb.add_argument("--ckpt", required=True)
+    lb.add_argument("--tokenizer", default="data/exealm-pretrain/slice-30b-r2/tokenizer")
+    lb.add_argument("--window", type=int, default=512)
+    lb.add_argument("--batch", type=int, default=64)
+    lb.add_argument("--out", required=True)
+    tr = sub.add_parser("train")
+    tr.add_argument("--labels", required=True)
+    tr.add_argument("--init", default="BAAI/bge-reranker-v2-m3")
+    tr.add_argument("--lr", type=float, default=1e-5)
+    tr.add_argument("--temp", type=float, default=1.0, help="bits: a candidate 1 bit worse is e times less likely")
+    tr.add_argument("--epochs", type=int, default=1)
+    tr.add_argument("--questions", type=int, default=8, help="questions a step (each with its K candidates)")
+    tr.add_argument("--max_len", type=int, default=384)
+    tr.add_argument("--val", type=float, default=0.05)
+    tr.add_argument("--log", default=None, help="also write the training log here (in the repository)")
+    tr.add_argument("--out", required=True)
+    od = sub.add_parser("order")
+    pools(od)
+    od.add_argument("--gate", default=None, help="the trained gate (a cross-encoder folder)")
+    od.add_argument("--oracle", default=None, help="labels: order by hindsight instead")
+    od.add_argument("--out", required=True)
+    a = ap.parse_args(argv)
+    dict(label=label, train=train, order=order)[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()
