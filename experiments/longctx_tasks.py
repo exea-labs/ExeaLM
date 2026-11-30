@@ -187,8 +187,9 @@ def main(argv=None):
 
     res, saved = dict(args=vars(a), tasks={k: len(v[1]) for k, v in tasks.items()}, runs=[]), {}
     for run in a.runs:
-        model, ck = load_model(checkpoint(run), dev)
-        model.eval()
+        model, ck = load_model(checkpoint(run), "cpu")  # the checkpoint (optimizer state too) stays off the GPU
+        ck = dict(kind=ck["kind"], step=ck["step"])
+        model = model.to(dev).eval()
         name = os.path.basename(run.rstrip("/"))
         rec = dict(run=name, model=ck["kind"], step=ck["step"], tasks={})
         cache = {}
@@ -217,7 +218,9 @@ def main(argv=None):
         res["runs"].append(rec)
         print(f"{name}: code_line {rec['code_line_streamed']} (alone {rec['code_line_alone']}), recall "
               f"{rec['recall_streamed']} (alone {rec['recall_alone']})", flush=True)
-        del model
+        del model, cache                              # free the GPU for the next run (job 56165228 ran out of
+        if dev.type == "cuda":                        # memory loading the second 3B with the first still held)
+            torch.cuda.empty_cache()
     res["seconds"] = round(time.time() - t0, 1)
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     json.dump(res, open(a.out, "w"), indent=1)
