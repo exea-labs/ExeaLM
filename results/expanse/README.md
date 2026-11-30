@@ -1625,6 +1625,20 @@ The bar is that arm plus 3 points, at no more than twice its time.
   re-ranker's top 5 takes 0.10 to 0.18 seconds at 0.5B and 0.31 to 0.55 at 3B; each draft round adds about as much
   again. Embedding a query takes about 2 ms and re-ranking 50 paragraphs 20 to 60 ms; generation is the cost.
 
+**Fewer paragraphs, better answers** (jobs 56157330-1, `text_rag_500m_topk.json`, `text_rag_3b_topk.json`; the
+re-ranker's top 2 and top 3 in the same two windows, every other arm reused question by question). F1, 3B (0.5B):
+
+| Set | Re-ranker top 2 | Top 3 | Top 5 | Top 2 against top 5, 3B | New bar |
+|---|---|---|---|---|---|
+| QASPER, paper in hand | 19.1 (16.9) | 20.1 (17.8) | 20.7 (17.8) | -1.6 (-2.7 to -0.5) | 24.6 (21.6), unchanged |
+| HotpotQA | **40.4** (29.7) | 38.4 (29.7) | 35.9 (27.8) | **+4.5** (+2.0 to +7.0) | 43.4 (32.7) |
+| MuSiQue | **16.0** (15.0) | 14.8 (13.4) | 13.0 (13.3) | **+3.0** (+1.3 to +4.7) | 19.0 (18.0) |
+| QASPER through the library | 16.3 (14.9) | 16.3 (14.1) | 15.6 (13.8) | +0.7 (-0.9 to +2.3) | 19.3 (17.9) |
+
+Two paragraphs answer multi-hop questions better than five, although their bits are 25% to 28% higher: the reader is
+distracted by what it does not need. QASPER with the paper wants more of the paper. The bars rise; the annotators'
+evidence still leaves 4.5 (HotpotQA) to 6.9 (MuSiQue) points above them at 3B.
+
 **SciCode, a synthesis test the library cannot answer by lookup** (`experiments/synth/scicode.py`, jobs 56157193-5).
 SciCode's test split (65 problems, 288 scored steps) never published its reference solutions, so no library holds
 them. The test runner reproduces SciCode's own (`scicode_reference_check.json`): SciCode's reference code for the 50
