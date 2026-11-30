@@ -1568,4 +1568,64 @@ The 3B pair (Sunday evening, 29 November), then `report.py` against `prediction_
 projection. The looped-layer checks (equal training time, a second seed). The condenser's result. A stopping rule for
 draft and search again, and the loop in the library search for the 3B's scoring. Post-training that teaches the model
 to quote the facts it needs from what the search gives, written by a teacher and checked. The named-document rule for
-the search, and the library's coverage of papers. The NAIRR supplement request.
+the search, and the library's coverage of papers. The NAIRR supplement request. From section 39: a gate that picks
+which of the shortlisted paragraphs the reader gets, since selection, not recall, is the gap; PubMedQA's accuracy
+calibrated; SciCode's results (jobs 56157193-5).
+
+## 39. The cheap text-search baseline (jobs 56154146-7; `text_rag_500m.json`, `text_rag_3b.json`)
+
+The bar every later stage of the library architecture must clear (`docs/library_architecture.md`, order, step 1),
+measured on the post-trained 0.5B (`hf:ragpost_exealm_500m_v2`) and 3B (`ragpost_exealm_3b_v2`, step 16,265), their
+weights unchanged (`experiments/baseline/text_rag.py`). E5-large-v2 ranks a question's candidate paragraphs; a
+cross-encoder (`BAAI/bge-reranker-v2-m3`) re-orders its top 50; the top 5 fill the two windows the model reads
+(evidence and question within 1,024 tokens, 64 kept for the answer); draft and search again runs two rounds, each
+fused with the first order. Sets: QASPER test with the paper in hand (1,372), HotpotQA's distractor validation (1,000
+sampled with seed 0), MuSiQue-Ans validation (1,000), and the library's general search for QASPER, PubMedQA,
+BigCodeBench and DS-1000 (400 each). The answer is the first line of a greedy generation, scored by token F1 against
+the reference (SQuAD's normalization). Intervals resample papers (QASPER) or questions.
+
+Answer F1, 3B (0.5B in brackets):
+
+| Set | No evidence | E5 top 3 (sections 31-36) | E5 top 5, two windows | Re-ranker top 5 | Best searched arm | Annotators' evidence | Bar for a later stage |
+|---|---|---|---|---|---|---|---|
+| QASPER, paper in hand | 9.9 (9.7) | 19.4 (17.2) | 20.7 (17.9) | 20.7 (17.8) | **21.6** (18.6) | 25.3 (22.3) | 24.6 (21.6) |
+| HotpotQA | 12.3 (10.3) | 35.2 (25.7) | 35.6 (25.9) | 35.9 (27.8) | **35.9** (27.9) | 47.9 (36.0) | 38.9 (30.9) |
+| MuSiQue | 6.8 (5.8) | **13.4** (11.8) | 11.8 (12.2) | 13.0 (13.3) | **13.4** (13.9) | 25.9 (22.5) | 16.5 (16.9) |
+| QASPER through the library | 11.2 (10.0) | 15.3 (13.4) | 15.1 (13.7) | 15.6 (13.8) | **15.9** (13.8) | 25.6 (23.3) | 18.9 (16.8) |
+
+The best searched arm is chosen set by set on the same questions, which favours the baseline: at 3B two rounds of
+draft and search on QASPER (both kinds) and HotpotQA, E5's top 3 on MuSiQue; at 0.5B E5's top 5 with one round on
+QASPER with the paper, the re-ranker with two rounds on HotpotQA, with one round on MuSiQue, alone through the library.
+The bar is that arm plus 3 points, at no more than twice its time.
+
+- **More and better evidence lowers bits by much more than it raises F1.** Two windows instead of one lower the bits of
+  the reference answer by 9% on QASPER with the paper (ratio 0.909 at 3B, 0.891 to 0.926) and 12% to 14% on the
+  multi-hop sets. The re-ranker lowers them a further 11% to 12% on the multi-hop sets (3B: HotpotQA 0.891, MuSiQue
+  0.878) and puts every paragraph a question needs in the top 5 more often (MuSiQue 39.1% to 52.4%, HotpotQA 86.7% to
+  93.8%; through the library, any evidence paragraph 29.6% to 40.8%). F1 moves by about a point, inside its interval.
+- **The reader loses the answer among extra paragraphs.** On HotpotQA the 3B's bits fall 22% from E5's top 3 to the
+  re-ranker's top 5 (0.533 to 0.417), while exact match stays at 23.6 and 23.3. Given the two annotated paragraphs
+  alone, it reaches 47.9 F1 and 33.5 exact match. The median answer is two words in every arm, so length is not the
+  cause. On MuSiQue at 3B, five paragraphs score lower than three (-1.6 F1, -3.1 to -0.1) although their bits are 12%
+  lower. The 8 to 13 points between the best search and the annotators' evidence are mostly selection, not recall:
+  the job of the gate (step 3). Bits per byte, the measure of sections 27 to 36, overstates what better evidence does
+  for answers.
+- **Draft and search again adds at most 0.9 F1** (no interval excludes zero) and doubles or triples the time. At 3B it
+  lowers bits 2% on QASPER with the paper (one round over the re-ranker, 0.980, 0.963 to 0.998).
+- **Where the bar can be cleared.** With the paper in hand the annotators' evidence clears the bar by only 0.7 points
+  at both sizes: the reader, not the search, limits that set. The multi-hop sets and the library search leave 5 to 9
+  points above the bar.
+- **PubMedQA's accuracy is not usable yet.** The likeliest of " Yes", " No" and " Maybe" as the answer's first token
+  picks the same answer for every question at 0.5B (30.8% in every arm, the abstract included); at 3B it ranges from
+  30.5% (no evidence) to 38.5% (re-ranker), with the abstract 39.8%, all below always answering yes (55% of the
+  labelled set). It needs calibration before it counts. The bits are fine: the abstract lowers them from 0.810 to 0.668.
+- **Code gains nothing from the general library**, as in section 33: no searched arm is more than 1.3% below no
+  evidence in bits (BigCodeBench, re-ranker against E5's top 5, 0.987), and the re-ranker is 1% worse on DS-1000.
+- **Time**, per question on one H100, batched (queries and re-ranking measured, every generation counted): the
+  re-ranker's top 5 takes 0.10 to 0.18 seconds at 0.5B and 0.31 to 0.55 at 3B; each draft round adds about as much
+  again. Embedding a query takes about 2 ms and re-ranking 50 paragraphs 20 to 60 ms; generation is the cost.
+
+A synthesis test the library cannot answer by lookup, SciCode's test split with its reference solutions never
+published (`experiments/synth/scicode.py`; Qwen3.5-9B-Base with no evidence, the library's top 5 by E5 or by the
+re-ranker, or the scientists' background), is queued as jobs 56157193-5, behind a check that SciCode's own reference
+code passes the test runner.
