@@ -3,7 +3,9 @@
 #
 #     bash experiments/synth/expanse.sh setup    # SciCode's problems, supplied steps and test outputs; the test env;
 #                                                # one item per step for the library search
-#     bash experiments/synth/expanse.sh run      # three jobs: the library's candidates for every step; Qwen3.5-9B-Base
+#     bash experiments/synth/expanse.sh run      # three jobs: SciCode's reference code through the test runner (at
+#                                                # least 90% of dev steps must pass), then the library's candidates for every
+#                                                # step; Qwen3.5-9B-Base
 #                                                # writing every step in each arm, then SciCode's tests; our 0.5B and 3B
 #                                                # scored in bits per byte on the development split's reference code
 #
@@ -56,7 +58,12 @@ setup)
   python experiments/synth/scicode.py items --problems $S/problems_dev.jsonl --out $S/dev_items.jsonl
   ;;
 run)
-  j1=$(one scicode-cands 01:00:00 "" 8 "$EXEALM; for sp in test dev; do \
+  j1=$(one scicode-cands 01:30:00 "" 8 "$TENV/bin/python experiments/synth/scicode.py gold \
+      --problems $S/problems_dev.jsonl --out $S/goldcheck && \
+    $TENV/bin/python experiments/synth/scicode.py test --problems $S/problems_dev.jsonl --gen $S/goldcheck \
+      --special $S/special --h5 $S/test_data.h5 --python $TENV/bin/python --workers 8 --require 0.9 \
+      --out results/expanse/scicode_reference_check.json || exit 1; \
+    $EXEALM; for sp in test dev; do \
     python experiments/external/general_search.py cands --items $S/\${sp}_items.jsonl --library '$LIB' \
       --exclude $EXC --out $S/\${sp}_cands.jsonl || exit 1; done")
   j2=$(one scicode-qwen9b 04:00:00 "afterok:$j1" 16 "$VLLM; \

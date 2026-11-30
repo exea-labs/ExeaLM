@@ -318,7 +318,27 @@ def test(a):
     for (x, pid, sid, _), g in zip(jobs, got):
         res[x][sid] = (pid, g)
     print(f"ran ({time.time() - t0:.0f}s)", flush=True)
-    report(res, problems, a.out, dict(model_dir=a.gen, timeout=a.timeout))
+    rec = report(res, problems, a.out, dict(model_dir=a.gen, timeout=a.timeout))
+    if a.require:                                  # the reference check: SciCode's own code must pass
+        low = {x: m["step_pct"] for x, m in rec["arms"].items() if m["step_pct"] < 100 * a.require}
+        if low:
+            raise SystemExit(f"below {100 * a.require:.0f}% of steps passed: {low}; failed: "
+                             f"{ {x: [k for k, v in rec['per_step'][x].items() if v != 'pass'] for x in low} }")
+
+
+def gold(a):
+    """The development split's reference code as a generation folder (<out>/none/<step>.py), so `test` can check the
+    runner, the test outputs and the environment on code that must pass."""
+    os.makedirs(os.path.join(a.out, "none"), exist_ok=True)
+    n = 0
+    for line in open(a.problems, encoding="utf-8"):
+        p = json.loads(line)
+        for s in p["sub_steps"]:
+            if s.get("ground_truth_code"):
+                with open(os.path.join(a.out, "none", f"{s['step_number']}.py"), "w", encoding="utf-8") as f:
+                    f.write(s["ground_truth_code"] + "\n")
+                n += 1
+    print(f"wrote {n} reference steps to {a.out}/none")
 
 
 def paired_diff(A, B, groups, rng, draws=2000):
@@ -356,6 +376,7 @@ def report(res, problems, out, meta):
     for k, c in rec["compare"].items():
         print(f"   {k:16s} {c['points']:+.2f} points [{c['ci95'][0]:+.2f}, {c['ci95'][1]:+.2f}]")
     print("wrote", out)
+    return rec
 
 
 def main(argv=None):
@@ -387,9 +408,13 @@ def main(argv=None):
     t.add_argument("--python", default=sys.executable, help="a Python with h5py, scipy<1.14, sympy and scicode")
     t.add_argument("--workers", type=int, default=16)
     t.add_argument("--timeout", type=int, default=1800)
+    t.add_argument("--require", type=float, default=0, help="exit with an error if any arm passes fewer steps")
     t.add_argument("--out", required=True)
+    gd = sub.add_parser("gold", help="the development split's reference code, for checking the test runner")
+    gd.add_argument("--problems", required=True)
+    gd.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    dict(items=items, gen=gen, test=test)[a.cmd](a)
+    dict(items=items, gen=gen, test=test, gold=gold)[a.cmd](a)
 
 
 if __name__ == "__main__":

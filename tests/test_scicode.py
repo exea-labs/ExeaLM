@@ -89,3 +89,26 @@ def test_runner_writes_scicode_files_and_counts_passes(tmp_path, monkeypatch):
     assert res["per_step"]["background"] == {"7.1": "fail", "7.2": "pass"}   # its own wrong double is not called
     assert res["arms"]["ce"]["problems_solved"] == 1 and res["arms"]["none"]["problems_solved"] == 0
     assert res["arms"]["ce"]["step_pct"] == 100.0 and res["compare"]["ce/none"]["points"] == 50.0
+
+
+def test_gold_folder_and_the_required_pass_rate(tmp_path, monkeypatch):
+    import pytest
+    pkg = tmp_path / "pkg" / "scicode" / "parse"
+    pkg.mkdir(parents=True)
+    (tmp_path / "pkg" / "scicode" / "__init__.py").write_text("")
+    (pkg / "__init__.py").write_text("")
+    (pkg / "parse.py").write_text("import json\ndef process_hdf5_to_tuple(step, n, h5py_file='eval/data/test_data.h5'):\n"
+                                  "    return json.load(open(h5py_file))[step][:n]\n")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path / "pkg"))
+    probs = tmp_path / "p.jsonl"
+    probs.write_text(json.dumps(PROBLEM) + "\n")
+    S.main(["gold", "--problems", str(probs), "--out", str(tmp_path / "g")])
+    assert sorted(os.listdir(tmp_path / "g" / "none")) == ["7.1.py", "7.2.py"]
+    h5 = tmp_path / "t.json"
+    common = ["test", "--problems", str(probs), "--gen", str(tmp_path / "g"), "--special", str(tmp_path),
+              "--h5", str(h5), "--timeout", "60", "--out", str(tmp_path / "r.json")]
+    h5.write_text(json.dumps({"7.1": [4], "7.2": [4, 12]}))
+    S.main(common + ["--require", "1.0"])                       # the reference passes every step
+    h5.write_text(json.dumps({"7.1": [5], "7.2": [4, 12]}))     # a wrong expected output: 7.1 fails
+    with pytest.raises(SystemExit, match="7.1"):
+        S.main(common + ["--require", "0.9"])
