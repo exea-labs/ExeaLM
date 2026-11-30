@@ -1671,3 +1671,40 @@ are not SciCode's leaderboard numbers (a base model continuing a file, not a cha
 the library architecture: the gate must be able to give nothing when no candidate helps, and the library needs the
 science and code knowledge these steps use (what the background holds), not more general text. The first attempt,
 job 56157194, could not load the model from the Hugging Face cache, which holds only its config.
+
+## 40. The gate, first version (jobs 56157534, 56158258, 56159260-1; `gate_v1_*.json`)
+
+The gate (`experiments/gate/gate.py`; `docs/library_architecture.md`, step 3) re-scores the re-ranker's shortlist so
+the reader gets the paragraphs that help it answer. Labels are hindsight from the 0.5B reader: the known answer's bits
+given each of the re-ranker's top 10 paragraphs alone, and beside the best of them; each paragraph is credited with
+what it saves itself, so an irrelevant one is labelled as no evidence. The gate is bge-reranker-v2-m3 fine-tuned to
+match those labels (perplexity distillation, as in Atlas and REPLUG; temperature 2 bits, one epoch, 47,427 groups)
+on HotpotQA's and MuSiQue's train splits only. Each list also holds the empty paragraph, and a quarter of the
+questions also get another question's shortlist, so that it can learn to give nothing. On held-out training
+questions its first choice is hindsight's best for 74.3% of questions (the re-ranker's, 20.8%), and it abstains on
+69.9% of foreign shortlists. Fixed beforehand: its top 2 is the main arm. The first labelling credited a pair to
+both its members, which made any paragraph beside the best one look as good as it; that was found in the label
+statistics and fixed before training (the label's best is now a gold paragraph for 83% to 89% of training questions).
+
+Answer F1, the gate's top 2 against the re-ranker's top 2 (the baseline's best arm on these sets but QASPER with the
+paper, section 39), intervals over papers or questions:
+
+| Set | 0.5B: re-ranker / gate | Gate - re-ranker | Bar | 3B: re-ranker / gate | Gate - re-ranker | Bar | Hindsight oracle, 0.5B / 3B | Annotators |
+|---|---|---|---|---|---|---|---|---|
+| MuSiQue | 15.0 / **19.3** | **+4.2** (+2.2 to +6.2) | 18.0, **cleared** | 16.0 / 18.2 | **+2.2** (+0.2 to +4.3) | 19.0 | 25.9 / 25.1 | 22.5 / 25.9 |
+| HotpotQA | 29.7 / 29.7 | 0.0 (-2.2 to +2.1) | 32.7 | 40.4 / 40.4 | 0.0 (-2.3 to +2.3) | 43.4 | 38.0 / 49.0 | 36.0 / 47.9 |
+| QASPER, paper in hand | 16.9 / 16.3 | -0.7 (-1.6 to +0.3) | 21.6 | 19.1 / 19.1 | 0.0 (-0.9 to +0.9) | 24.6 | 22.5 / 23.9 | 22.3 / 25.3 |
+| QASPER through the library | 14.9 / 13.6 | -1.3 (-3.0 to +0.4) | 17.9 | 16.3 / 16.4 | +0.1 (-1.7 to +1.7) | 19.3 | 18.0 / 19.5 | 23.3 / 25.6 |
+
+- **The gate clears its bar once**: MuSiQue at 0.5B, 4.2 points above the best cheap search at the same time per
+  question (0.11 seconds against 0.22 allowed). At 3B the MuSiQue gain is 2.2 points, its interval above zero but
+  under the 3-point bar. HotpotQA does not move, and the two QASPER sets, which it never trained on, do not move.
+  By the kill rule, this version is not adopted.
+- **The labels are better than the gate.** The hindsight oracle (the top 2 by the labels themselves, which uses the
+  answer) beats the annotators' evidence on HotpotQA at both sizes (38.0 against 36.0; 49.0 against 47.9) and on
+  MuSiQue at 0.5B (25.9 against 22.5), and gains 3 to 11 points over the re-ranker on every set. The reader's own
+  feedback is a better teacher than the annotation; the gate captures part of it on MuSiQue and none elsewhere.
+- **Abstaining changes nothing on these sets** (gatea_top2 within 0.1 of gate_top2): the gate gives nothing for 0
+  to 3 questions a set, and 2% to 3% of the code questions.
+- Next for the gate: QASPER's train split in training (the paper sets), the 3B reader's own labels for the 3B, and
+  more of the training budget spent moving toward the oracle (the held-out agreement had stopped rising at 74%).
