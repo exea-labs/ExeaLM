@@ -40,6 +40,8 @@ fx, fy = map(np.array, zip(*front))
 curve = PchipInterpolator(np.log10(fx), fy)
 xs = np.logspace(np.log10(fx[0]), np.log10(fx[-1]), 400)
 ys = curve(np.log10(xs))
+xs, ys = np.append(xs, 20000), np.append(ys, ys[-1])     # past 4T no released model scores higher
+named = {"OLMo-2-1B (AI2)": (4000, 0.703), "Qwen2.5-0.5B (Alibaba)": (18000, 0.588)}
 
 mono = "DejaVu Sans Mono"
 fig, ax = plt.subplots(figsize=(6, 6), dpi=200)
@@ -48,26 +50,34 @@ ax.set_facecolor(BG)
 ax.fill_between(xs, 0.2, ys, color=AREA, zorder=0)
 ax.plot(xs, ys, color=CURVE, lw=2.2, zorder=2)
 ax.scatter(*ours, s=220, color=OURS, edgecolors=BG, linewidths=2.5, zorder=5)
-ax.text(ours[0], ours[1] + 0.03, "ExeaLM", ha="center", va="bottom", fontsize=14, fontweight="bold", color=INK)
+ax.text(ours[0], ours[1] + 0.03, "ExeaLM", ha="center", va="bottom", fontsize=15, fontweight="bold", color=INK)
+for name, (x, y) in named.items():
+    ax.scatter(x, y, s=60, color=CURVE, edgecolors=BG, linewidths=2, zorder=4)
+ax.text(4000 / 1.25, 0.703, "OLMo-2-1B (AI2)", ha="right", va="center", fontsize=10.5, color=INK2)
+ax.text(18000, 0.588 - 0.025, "Qwen2.5-0.5B\n(Alibaba)", ha="center", va="top", fontsize=10.5, color=INK2,
+        linespacing=1.3)
+ax.text(25, 0.40, "best open models", ha="left", va="center", fontsize=11, color=CURVE, style="italic")
 
 ax.set_xscale("log")
-ax.set_xlim(0.7, 7000)
+ax.set_xlim(0.7, 40000)
 ax.set_ylim(0.2, 0.75)
-ax.xaxis.set_major_locator(FixedLocator([1, 10, 100, 1000]))
+ax.xaxis.set_major_locator(FixedLocator([1, 10, 100, 1000, 10000]))
 ax.xaxis.set_minor_locator(NullLocator())
-ax.set_xticklabels(["1B", "10B", "100B", "1T"], family=mono)
+ax.set_xticklabels(["1B", "10B", "100B", "1T", "10T"], family=mono)
 ax.yaxis.set_major_locator(FixedLocator([0.3, 0.4, 0.5, 0.6, 0.7]))
 ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
 for t in ax.get_yticklabels():
     t.set_family(mono)
-ax.set_xlabel("training tokens", color=INK2, family=mono, fontsize=10.5, labelpad=10)
-ax.set_ylabel("accuracy", color=INK2, family=mono, fontsize=10.5, labelpad=10)
+ax.set_xlabel("training data (tokens)", color=INK2, family=mono, fontsize=10.5, labelpad=10)
+ax.set_ylabel("accuracy on science questions", color=INK2, family=mono, fontsize=10.5, labelpad=10)
 ax.grid(True, color=GRID, lw=0.8)
 ax.set_axisbelow(True)
 for s in ax.spines.values():
     s.set_visible(False)
 ax.tick_params(colors=INK2, length=0, labelsize=10)
-fig.subplots_adjust(left=0.14, right=0.95, top=0.94, bottom=0.12)
+fig.text(0.07, 0.955, "Accuracy vs. training data", fontsize=19, fontweight="bold", color=INK, va="top",
+         family="DejaVu Serif")
+fig.subplots_adjust(left=0.14, right=0.95, top=0.87, bottom=0.12)
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tokens_frontier.png")
 fig.savefig(out, facecolor=BG)
 print("wrote", out)
