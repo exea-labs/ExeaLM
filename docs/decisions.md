@@ -3,6 +3,16 @@
 What ExeaLM is trained as, decided by Avneh Bhatia, and why. Newest first. Change an entry only with a new dated
 entry that says what replaced it.
 
+## 29 November 2026: the library architecture
+
+Avneh's decisions on the search architecture, with the calls he left to us, are in `docs/library_architecture.md`.
+In short: the 9B learns to use the library in post-training; reading vectors (about 8 a paragraph, from the model's
+own states, exact numbers and names kept as text) are computed at question time for a shortlist; a spotlight search
+over the library's cluster tree, with exploration that grows as it narrows, feeds a gate over 5 candidates (2 from
+exploration) trained on hindsight and GRPO rewards; a reasoning corpus of DeepSeek-V4-Flash traces and a TRM are in
+the first version, each with its own bar; everything must beat the strongest cheap text RAG by 3 points at no more
+than 2× its time. Prototype at 0.5B, confirm at 3B. Funding documents do not name Aadi Tiwari or Naman Jain.
+
 ## 27 November 2026 (10:30 p.m.): what the funding case rests on, and the tests added for it
 
 Avneh's decisions, on the weak points listed that evening:
