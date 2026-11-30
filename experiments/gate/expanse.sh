@@ -23,7 +23,7 @@ CE=$P/models/bge-reranker-v2-m3
 GATE=$P/models/gate_v1
 EVAL="paper=$E/qasper_test_items.jsonl hotpotqa=$E/hotpotqa_dev_items.jsonl musique=$E/musique_dev_items.jsonl \
 library=$E/general_cands.jsonl"
-SETS=qasper_paper,hotpotqa,musique,qasper,bigcodebench,ds1000
+SETS=qasper_paper,hotpotqa,musique,qasper
 HP=https://huggingface.co/datasets/hotpotqa/hotpot_qa/resolve/refs%2Fconvert%2Fparquet/distractor/train/0000.parquet
 MQ=https://huggingface.co/datasets/dgslibisey/MuSiQue/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet
 VLLM='module load anaconda3/2021.05/q4munrg > /dev/null 2>&1; eval "$(conda shell.bash hook)"; conda activate vllm; '\
@@ -47,20 +47,21 @@ setup)
   ;;
 run)
   j1=${LABEL:-}                                       # LABEL=<job id>: the labels are already running
+  if [ -n "${EVAL_ONLY:-}" ]; then j1=skip; j2=""; fi  # EVAL_ONLY=1: the gate and its orders exist; evaluate only
   [ -n "$j1" ] || j1=$(one gate-label 02:00:00 "" "python experiments/gate/gate.py label --pools hotpotqa=$G/hotpotqa_train_items.jsonl \
       musique=$G/musique_train_items.jsonl --reranker $CE --ckpt hf:ragpost_exealm_500m_v2 \
       --out $G/train_labels.jsonl && \
     python experiments/gate/gate.py label --pools $EVAL --per_set 400 --reranker $CE --ckpt hf:ragpost_exealm_500m_v2 \
       --out $G/eval_labels_500m.jsonl")
-  j2=$(one gate-train 02:30:00 "afterok:$j1" "python experiments/gate/gate.py train --labels $G/train_labels.jsonl \
+  [ -n "${EVAL_ONLY:-}" ] || j2=$(one gate-train 02:30:00 "afterok:$j1" "python experiments/gate/gate.py train --labels $G/train_labels.jsonl \
       --init $CE --negatives 0.25 --pools hotpotqa=$G/hotpotqa_train_items.jsonl musique=$G/musique_train_items.jsonl \
       --ckpt hf:ragpost_exealm_500m_v2 --out $GATE --log results/expanse/gate_v1_train.json && \
     python experiments/gate/gate.py order --pools $EVAL --per_set 400 --gate $GATE --out $G/orders_gate.jsonl && \
     python experiments/gate/gate.py order --oracle $G/eval_labels_500m.jsonl --out $G/orders_hind.jsonl")
-  ARMS=gate_top1,gate_top2,gate_top3,gate_top5,gatea_top1,gatea_top2,gatea_top3,hind_top1,hind_top2,hind_top3
-  for m in "500m hf:ragpost_exealm_500m_v2 01:30:00" "3b runs/ragpost_exealm_3b_v2 03:00:00"; do
+  ARMS=gate_top2,gate_top3,gatea_top2,hind_top2        # the main arm, one more, abstaining, the oracle
+  for m in "500m hf:ragpost_exealm_500m_v2 01:30:00" "3b runs/ragpost_exealm_3b_v2 04:00:00"; do
     set -- $m
-    j=$(one gate-eval-$1 "$3" "afterok:$j2${TOPK:+:$TOPK}" "python experiments/baseline/text_rag.py run --pools $EVAL --per_set 400 \
+    j=$(one gate-eval-$1 "$3" "${j2:+afterok:$j2}" "python experiments/baseline/text_rag.py run --pools $EVAL --per_set 400 \
       --sets $SETS --reranker $CE --ckpts $2 --arms $ARMS --orders gate=$G/orders_gate.jsonl \
       gatea=$G/orders_gate.jsonl hind=$G/orders_hind.jsonl --abstain_orders gatea \
       --reuse $E/text_rag_$1_topk.jsonl --reuse_json results/expanse/text_rag_$1_topk.json \

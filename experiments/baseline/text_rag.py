@@ -410,8 +410,8 @@ def run(a):
             old_rows[(row["set"], row["id"])] = row["runs"]
     old_res = json.load(open(a.reuse_json)) if a.reuse_json else {}
     rng = np.random.default_rng(0)
-    res = dict(arms_run=sorted(want, key=ALL.index), reused_from=a.reuse, orders=a.orders, questions={s: len(by[s]) for s in sets}, dense=a.dense, reranker=a.reranker, top=a.top,
-               window=a.window, answer_room=a.answer_room, answer_tokens=a.answer_tokens, ckpts={})
+    res = dict(arms_run=sorted(want, key=ALL.index), reused_from=a.reuse, orders=a.orders,
+               questions={s: len(by[s]) for s in sets}, dense=a.dense, reranker=a.reranker, top=a.top, window=a.window, answer_room=a.answer_room, answer_tokens=a.answer_tokens, ckpts={})
     out_rows = {(r["set"], r["id"]): dict(id=r["id"], set=r["set"], gold=sorted(r["gold"]), runs={}) for r in rows}
     for ck in a.ckpts:
         model, name = load_ckpt(ck, dev)
@@ -597,17 +597,26 @@ def run(a):
                     answers={x: answers[x][r["id"]] for x in ALL if r["id"] in answers[x]},
                     score={x: {k: round(v, 4) for k, v in score[x][r["id"]].items()} for x in ALL
                            if r["id"] in score[x]})
-        res["ckpts"][name] = rec
+            res["ckpts"][name] = rec
+            save(res, out_rows, a)                            # after every set: a time limit loses only the last
         del model
         if dev.type == "cuda":
             torch.cuda.empty_cache()
-    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
-    json.dump(res, open(a.out, "w"), indent=1)
-    if a.rows_out:
-        with open(a.rows_out, "w", encoding="utf-8") as f:
-            for row in out_rows.values():
-                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    save(res, out_rows, a)
     print(f"wrote {a.out} ({time.time() - t0:.0f}s)")
+
+
+def save(res, out_rows, a):
+    os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
+    with open(a.out + ".tmp", "w") as f:
+        json.dump(res, f, indent=1)
+    os.replace(a.out + ".tmp", a.out)
+    if a.rows_out:
+        with open(a.rows_out + ".tmp", "w", encoding="utf-8") as f:
+            for row in out_rows.values():
+                if row["runs"]:
+                    f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        os.replace(a.rows_out + ".tmp", a.rows_out)
 
 
 def main(argv=None):
