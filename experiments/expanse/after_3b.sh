@@ -5,8 +5,11 @@
 #     bash experiments/expanse/after_3b.sh <ExeaLM 3B training job id> <Qwen3.5-style 3B training job id>
 #
 # Expanse's submit check counts the time limit of every running and queued job against the project's balance, and
-# each 3B job holds its full 48 hours until it ends: on 28 November a 12-hour, one-GPU job was refused. So this queues
-# two launchers of a few minutes each, which submit the real jobs once the training they need has ended:
+# each 3B job holds its full 48 hours until it ends: on 28 November a 12-hour, one-GPU job was refused. So this queued
+# two launchers of a few minutes each, meant to submit the real jobs once the training they need had ended. They
+# cannot: sbatch on an Expanse compute node fails to find the Slurm controller ("DNS SRV lookup failed"; launchers
+# 56116060-1 failed in seconds on 30 November, 5:55 a.m., and nothing was submitted for six hours). Run the two
+# modes from the login node once training has ended, ExeaLM's first:
 #   after the ExeaLM job:   after_3b.sh exealm   library v2 post-training from ExeaLM's final model
 #   after both jobs:        after_3b.sh rest     everything else, below
 # The jobs:
@@ -54,6 +57,9 @@ post() {  # post <run> <time> <args>: library v2 post-training on one node of 4 
 live() {  # the job id of a queued or running job with this name, if there is one
   squeue -h -u "$USER" -n "$1" -o "%i" | head -1
 }
+if [ -n "${SLURM_JOB_ID:-}" ]; then   # a compute node: sbatch cannot reach the controller here (see above)
+  echo "run this from the login node: sbatch fails on Expanse compute nodes"; exit 1
+fi
 if [ -n "${SLURM_JOB_ID:-}" ]; then   # in a launcher: the job's own Slurm variables must not reach the new jobs
   for v in $(compgen -e | grep '^SLURM_\|^SBATCH_' | grep -v '^SBATCH_ACCOUNT$'); do unset "$v"; done
 fi
