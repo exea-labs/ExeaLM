@@ -65,7 +65,7 @@ def test_hindsight_labels_order_and_loss(tmp_path):
     s = torch.tensor([0.0, 0.0, 5.0], requires_grad=True)   # the worst candidate scored highest
     loss = G.listwise_loss(s, G.hindsight(row), 1.0)
     loss.backward()
-    assert float(loss) > 0 and s.grad[2] > 0 and s.grad[0] < 0   # pushed down; the best pushed up
+    assert float(loss) > 0 and s.grad[2] > 0 and s.grad[1] < 0   # pushed down; the best (3) pushed up
     assert float(G.listwise_loss(torch.tensor([10.0, 9.5, -20.0]), [1.0, 1.5, 9.0], 1.0)) < 0.05
 
 
