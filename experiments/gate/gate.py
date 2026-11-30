@@ -11,7 +11,7 @@ reader's bits per byte on the known answer
     alone   given each candidate by itself, in one window before the question
     paired  given each candidate together with the candidate that was best alone (a bridge paragraph, which names the
             entity the answer paragraph is about, helps only in such a pair)
-A candidate's label is the lower of the two (the best candidate's paired value is its own alone value). The gate is
+A candidate is credited with what it saves itself: alone, or beside the best candidate (hindsight()). The gate is
 bge-reranker-v2-m3 fine-tuned so that the softmax of its scores over a question's K candidates matches the softmax
 of minus the labels over a temperature (in bits): the perplexity distillation of Atlas (Izacard et al., 2022) and
 REPLUG (Shi et al., 2023), with the reader's loss as the teacher. It trains on HotpotQA's and MuSiQue's train
@@ -29,7 +29,7 @@ Stages:
             kind of label), for text_rag.py --orders name=path, which scores the top 1, 2, 3 and 5 as arms
 
 Fixed before any evaluation score is seen: the gate's top 2 is its main arm (two paragraphs is what a two-hop question
-needs and leaves room in the windows), with and without abstaining; K = 10; temperature 1 bit; one epoch at learning
+needs and leaves room in the windows), with and without abstaining; K = 10; temperature 2 bits; one epoch at learning
 rate 1e-5; a quarter of questions with a foreign shortlist. The kill rule
 (docs/library_architecture.md): at least 3 F1 points above the baseline's best arm on a set, at no more than twice its
 time.
@@ -190,8 +190,13 @@ def label(a):
 
 
 def hindsight(row):
-    """A candidate's label: the lower of its bits alone and paired with the best candidate."""
-    return [min(x, y) for x, y in zip(row["alone"], row["paired"])]
+    """Each candidate's label, in bits: the answer's bits with no evidence, less what the candidate itself saves.
+    The candidate that is best alone saves none - alone; any other saves the more of what it saves alone and what it
+    adds beside the best one (alone[best] - paired). An irrelevant candidate, which adds nothing beside the best one,
+    is labelled as no evidence; crediting a pair to every member of it would label it as good as the best one."""
+    b = int(np.argmin(row["alone"]))
+    return [x if j == b else min(x, y + row["none"] - row["alone"][b])
+            for j, (x, y) in enumerate(zip(row["alone"], row["paired"]))]
 
 
 def listwise_loss(scores, labels, temp):
@@ -411,7 +416,7 @@ def main(argv=None):
     tr.add_argument("--labels", required=True)
     tr.add_argument("--init", default="BAAI/bge-reranker-v2-m3")
     tr.add_argument("--lr", type=float, default=1e-5)
-    tr.add_argument("--temp", type=float, default=1.0, help="bits: a candidate 1 bit worse is e times less likely")
+    tr.add_argument("--temp", type=float, default=2.0, help="bits: a candidate 2 bits worse is e times less likely")
     tr.add_argument("--epochs", type=int, default=1)
     tr.add_argument("--questions", type=int, default=8, help="questions a step (each with its K candidates)")
     tr.add_argument("--max_len", type=int, default=384)

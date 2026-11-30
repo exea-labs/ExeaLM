@@ -44,19 +44,24 @@ def test_batch_bits_equal_the_windowed_scorer():
 
 
 def test_hindsight_labels_order_and_loss(tmp_path):
-    row = dict(set="hotpotqa", id="q1", cands=[7, 3, 5], alone=[9.0, 2.0, 8.0], paired=[1.5, 2.0, 8.5], none=12.0)
-    assert G.hindsight(row) == [1.5, 2.0, 8.0]          # the bridge (7) helps only beside the best alone (3)
+    # 3 is best alone; 7 is a bridge (useless alone, saves 1.5 bits beside 3); 5 adds nothing beside 3 but helps alone
+    row = dict(set="hotpotqa", id="q1", cands=[7, 3, 5], alone=[13.0, 2.0, 8.0], paired=[0.5, 2.0, 2.1], none=12.0)
+    assert G.hindsight(row) == [10.5, 2.0, 8.0]
+    noise = dict(row, alone=[13.0, 2.0, 12.5], paired=[0.5, 2.0, 1.9])   # 5 is irrelevant: 0.1 bits beside 3
+    assert G.hindsight(noise)[2] == 11.9                                  # about no evidence, not about the best one
+    row = dict(row, alone=[13.0, 2.0, 11.5])
+    assert G.hindsight(row) == [10.5, 2.0, 11.5]                         # the bridge ranks second
     lab = tmp_path / "labels.jsonl"
     lab.write_text(json.dumps(row) + "\n")
     out = tmp_path / "orders.jsonl"
     G.main(["order", "--oracle", str(lab), "--out", str(out)])
     got = json.loads(out.read_text())
-    assert got["order"] == [7, 3, 5] and got["abstain"] is False          # no evidence (none) was not given: absent
-    lab.write_text(json.dumps(dict(row, none=1.0)) + "\n")                # nothing beats no evidence
+    assert got["order"] == [3, 7, 5] and got["abstain"] is False          # best alone, then the bridge
+    lab.write_text(json.dumps(dict(row, paired=[3.0, 2.0, 3.0], none=1.0)) + "\n")   # nothing beats no evidence
     G.main(["order", "--oracle", str(lab), "--out", str(out)])
     assert json.loads(out.read_text())["abstain"] is True
-    g = G.groups_of([dict(row, query="q?", texts=["a", "b", "c"], none=4.0)])[0]
-    assert g["texts"][-1] == "" and g["labels"] == [1.5, 2.0, 8.0, 4.0] and not g["foreign"]
+    g = G.groups_of([dict(row, query="q?", texts=["a", "b", "c"])])[0]
+    assert g["texts"][-1] == "" and g["labels"] == [10.5, 2.0, 11.5, 12.0] and not g["foreign"]
     s = torch.tensor([0.0, 0.0, 5.0], requires_grad=True)   # the worst candidate scored highest
     loss = G.listwise_loss(s, G.hindsight(row), 1.0)
     loss.backward()
