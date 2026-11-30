@@ -8,8 +8,8 @@ drawn as a monotone curve through those points in log tokens; Pythia's 16.8B che
 so the curve runs at or above every released score (it can only flatter the released models). ExeaLM: the 0.5B after
 library post-training (2.3B tokens), reading its library (open book), 0.495; every released point is closed book.
 
-Axes are flipped: accuracy across, training data up the side with fewer tokens at the top, so a point above the
-curve needed less data for its accuracy than any released model. The axis label says so.
+Accuracy across, training data up: the curve is what the best released models needed to reach each accuracy, and
+a point below it needed less data for that accuracy than any of them.
 
     python docs/figures/tokens_frontier.py        # writes docs/figures/tokens_frontier.png (1200 x 1200)
 """
@@ -49,13 +49,14 @@ ax.plot(acc, tok, color=GRAY, lw=2, label="best open models")
 for t, a, name in ((4000, 0.703, "OLMo-2-1B"), (18000, 0.588, "Qwen2.5-0.5B")):
     ax.plot(a, t, "o", color=GRAY, ms=5)
     ax.text(a - 0.012, t, name, ha="right", va="center", fontsize=10, color="#dddddd")
-ax.plot([ours[1]] * 2, [ours[0] * 1.3, need / 1.1], color=BLUE, lw=1.2, ls="--")
+ax.annotate("", xy=(ours[1], ours[0] * 1.35), xytext=(ours[1], need / 1.1),
+            arrowprops=dict(arrowstyle="-|>", color=BLUE, lw=1.4, mutation_scale=14))
 ax.text(ours[1] + 0.012, (ours[0] * need) ** 0.5, "9× less data", ha="left", va="center", fontsize=11, color=BLUE)
 ax.plot(ours[1], ours[0], "o", color=BLUE, ms=11, label="ExeaLM")
-ax.text(ours[1], ours[0] / 1.5, "ExeaLM", ha="center", va="bottom", fontsize=12, fontweight="bold", color=BLUE)
+ax.text(ours[1], ours[0] / 1.45, "ExeaLM", ha="center", va="top", fontsize=12, fontweight="bold", color=BLUE)
 
 ax.set_yscale("log")
-ax.set_ylim(60000, 0.55)
+ax.set_ylim(0.4, 60000)
 ax.set_xlim(0.22, 0.76)
 ax.yaxis.set_major_locator(FixedLocator([1, 10, 100, 1000, 10000]))
 ax.yaxis.set_minor_locator(NullLocator())
@@ -63,13 +64,13 @@ ax.set_yticklabels(["1B", "10B", "100B", "1T", "10T"])
 ax.xaxis.set_major_locator(FixedLocator([0.3, 0.4, 0.5, 0.6, 0.7]))
 ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
 ax.set_xlabel("Accuracy (SciQ + ARC)")
-ax.set_ylabel("Training data, tokens (fewer at top)")
+ax.set_ylabel("Training data used (tokens)")
 ax.set_title("Same accuracy, 9× less training data", fontsize=13, loc="left")
 ax.grid(True, color="#2a2a2a", lw=0.8)
 ax.set_axisbelow(True)
 for s in ("top", "right"):
     ax.spines[s].set_visible(False)
-ax.legend(loc="lower left", frameon=False, fontsize=10)
+ax.legend(loc="upper left", frameon=False, fontsize=10)
 fig.text(0.98, 0.015, "Exea Labs", ha="right", va="bottom", fontsize=9, color=GRAY)
 fig.tight_layout()
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tokens_frontier.png")
