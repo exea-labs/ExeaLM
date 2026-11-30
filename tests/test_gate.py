@@ -44,13 +44,19 @@ def test_batch_bits_equal_the_windowed_scorer():
 
 
 def test_hindsight_labels_order_and_loss(tmp_path):
-    row = dict(set="hotpotqa", id="q1", cands=[7, 3, 5], alone=[9.0, 2.0, 8.0], paired=[1.5, 2.0, 8.5])
+    row = dict(set="hotpotqa", id="q1", cands=[7, 3, 5], alone=[9.0, 2.0, 8.0], paired=[1.5, 2.0, 8.5], none=12.0)
     assert G.hindsight(row) == [1.5, 2.0, 8.0]          # the bridge (7) helps only beside the best alone (3)
     lab = tmp_path / "labels.jsonl"
     lab.write_text(json.dumps(row) + "\n")
     out = tmp_path / "orders.jsonl"
     G.main(["order", "--oracle", str(lab), "--out", str(out)])
-    assert json.loads(out.read_text())["order"] == [7, 3, 5]
+    got = json.loads(out.read_text())
+    assert got["order"] == [7, 3, 5] and got["abstain"] is False          # no evidence (none) was not given: absent
+    lab.write_text(json.dumps(dict(row, none=1.0)) + "\n")                # nothing beats no evidence
+    G.main(["order", "--oracle", str(lab), "--out", str(out)])
+    assert json.loads(out.read_text())["abstain"] is True
+    g = G.groups_of([dict(row, query="q?", texts=["a", "b", "c"], none=4.0)])[0]
+    assert g["texts"][-1] == "" and g["labels"] == [1.5, 2.0, 8.0, 4.0] and not g["foreign"]
     s = torch.tensor([0.0, 0.0, 5.0], requires_grad=True)   # the worst candidate scored highest
     loss = G.listwise_loss(s, G.hindsight(row), 1.0)
     loss.backward()
@@ -100,12 +106,13 @@ def test_text_rag_scores_an_order_file_as_arms(tmp_path, monkeypatch):
                                            paras=paras, gold=[q, q + 4])) + "\n" for q in range(3)))
     orders = tmp_path / "orders.jsonl"
     orders.write_text("".join(json.dumps(dict(set="hotpotqa", id=f"h{q}", order=[q + 4, q] + [i for i in range(10)
-                                                                                          if i not in (q, q + 4)]))
-                              + "\n" for q in range(3)))
+                                                                                          if i not in (q, q + 4)],
+                                              abstain=q == 1)) + "\n" for q in range(3)))
     out, rows_out = tmp_path / "out.json", tmp_path / "rows.jsonl"
     text_rag.main(["run", "--pools", f"hotpotqa={hot}", "--ckpts", "x", "--device", "cpu", "--window", "64",
                    "--answer_room", "8", "--answer_tokens", "4", "--batch", "2", "--top", "6",
-                   "--arms", "none,e5_top3,ce_top2,ce_top5,hind_top1,hind_top2,gold", "--orders", f"hind={orders}",
+                   "--arms", "none,e5_top3,ce_top2,ce_top5,hind_top1,hind_top2,ab_top2,gold",
+                   "--orders", f"hind={orders}", f"ab={orders}", "--abstain_orders", "ab",
                    "--out", str(out), "--rows_out", str(rows_out)])
     res = json.load(open(out))["ckpts"]["tiny"]["hotpotqa"]
     assert "hind_top2" in res["arms"] and res["baseline"]["arm"] not in ("hind_top1", "hind_top2")
@@ -113,3 +120,39 @@ def test_text_rag_scores_an_order_file_as_arms(tmp_path, monkeypatch):
     assert "hind_top2/ce_top2" in res["compare"]
     rows = [json.loads(line) for line in open(rows_out)]
     assert rows[0]["runs"]["tiny"]["given"]["hind_top2"] == [4, 0]
+    assert rows[1]["runs"]["tiny"]["given"]["hind_top2"] == [5, 1] and rows[1]["runs"]["tiny"]["given"]["ab_top2"] == []
+    assert rows[0]["runs"]["tiny"]["given"]["ab_top2"] == [4, 0]                  # only h1 abstains, and only in "ab"
+
+
+def test_foreign_shortlists_are_labelled_by_the_reader(tmp_path, monkeypatch):
+    import random
+    import types
+    import evidence_loop
+    import exealm.data.tokenizer as T
+
+    class Tok(CharTok):
+        def token_to_id(self, t):
+            return 255
+
+        def no_truncation(self):
+            pass
+
+        def no_padding(self):
+            pass
+
+    model = tiny()
+    monkeypatch.setattr(evidence_loop, "load_ckpt", lambda spec, dev: (model, "tiny"))
+    monkeypatch.setattr(T, "load", lambda path: Tok())
+    hot = tmp_path / "hot.jsonl"
+    hot.write_text("".join(json.dumps(dict(set="hotpotqa", id=f"h{q}", question=f"who {q}?", answers=["Ann"],
+                                           paras=["p"] * 3, gold=[0])) + "\n" for q in range(4)))
+    rows = [dict(set="hotpotqa", id=f"h{q}", query=f"who {q}?", texts=[f"text {q} {i}" for i in range(6)],
+                 none=7.0 + q) for q in range(4)]
+    a = types.SimpleNamespace(negatives=0.5, pools=[f"hotpotqa={hot}"], tokenizer="x", ckpt="x", window=64, batch=4)
+    groups = G.foreign_groups(a, rows, random.Random(0))
+    assert len(groups) == 2
+    for g in groups:
+        assert g["foreign"] and len(g["texts"]) == 6 and g["texts"][-1] == ""
+        q = int(g["query"].split()[1][0])
+        assert all(not t.startswith(f"text {q} ") for t in g["texts"][:-1])     # another question's shortlist
+        assert g["labels"][-1] == 7.0 + q and all(x > 0 for x in g["labels"][:-1])

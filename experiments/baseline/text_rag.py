@@ -351,7 +351,7 @@ def run(a):
         extra += [f"{oname}_top{m}" for m in (1, 2, 3, 5)]
         for line in open(path, encoding="utf-8"):
             o = json.loads(line)
-            orders[(oname, o["set"], o["id"])] = o["order"]
+            orders[(oname, o["set"], o["id"])] = (o["order"], bool(o.get("abstain")) and oname in a.abstain_orders)
     ALL = ARMS[:-1] + tuple(extra) + ("gold",)
     by = {s: [r for r in rows if r["set"] == s] for s in sets}
     print(f"{len(rows)} questions: " + ", ".join(f"{s} {len(by[s])}" for s in sets) + f" ({time.time() - t0:.0f}s)",
@@ -429,8 +429,8 @@ def run(a):
                           ce_top5=pack(r["paras"], r["order_ce"], ntok, r["budget"]))
                 for x in extra:
                     o = orders.get((x.rsplit("_top", 1)[0], s, r["id"]))
-                    if o is not None:
-                        ev[x] = pack(r["paras"], o, ntok, r["budget"], k=int(x.rsplit("_top", 1)[1]))
+                    if o is not None:                         # an abstaining order gives nothing
+                        ev[x] = [] if o[1] else pack(r["paras"], o[0], ntok, r["budget"], k=int(x.rsplit("_top", 1)[1]))
                 for x, kept in ev.items():
                     given[x][r["id"]] = kept
                     heads[x][r["id"]] = head_of(r["paras"], [i for i, _ in kept]) if x == "e5_top3" else head(kept)
@@ -636,6 +636,8 @@ def main(argv=None):
     rn.add_argument("--orders", nargs="*", default=[], help="name=path: candidate orders (gate.py order), scored as "
                     "arms <name>_top1, _top2, _top3 and _top5; never chosen as the baseline")
     rn.add_argument("--sets", default=None, help="only these sets (comma-separated)")
+    rn.add_argument("--abstain_orders", nargs="*", default=[], help="order names whose abstain flags are kept: "
+                    "their arms give no evidence where the order abstains")
     rn.add_argument("--reuse", default=None, help="an earlier run's --rows_out: the arms not run now, per question")
     rn.add_argument("--reuse_json", default=None, help="that run's --out: its coverage and answer times")
     rn.add_argument("--out", required=True)

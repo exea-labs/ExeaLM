@@ -4,7 +4,11 @@
 #     bash experiments/gate/expanse.sh setup    # HotpotQA's and MuSiQue's train splits (curl) and 20,000 questions of each
 #     bash experiments/gate/expanse.sh run      # labels (train splits, and the evaluation sets for the hindsight oracle),
 #                                               # training, orders, then text_rag.py on the 0.5B and the 3B
-#                                               # (TOPK=<job ids, colon-separated>: also wait for the top-k runs)
+#                                               # (TOPK=<job ids, colon-separated>: also wait for the top-k runs;
+#                                               # LABEL=<job id>: labels already submitted, start from training)
+# The gate also learns to abstain: each candidate list includes the empty paragraph, labelled with the no-evidence
+# bits, and a quarter of training questions also get another question's shortlist, labelled by the reader. Its arms
+# are scored twice: gate_top<m> always gives its top m, gatea_top<m> gives nothing where it abstains.
 #
 # Training questions come only from the two train splits; evaluation is on the sets of section 39 (QASPER with the
 # paper, HotpotQA and MuSiQue validation samples, QASPER through the library), every other arm reused from the runs
@@ -19,7 +23,7 @@ CE=$P/models/bge-reranker-v2-m3
 GATE=$P/models/gate_v1
 EVAL="paper=$E/qasper_test_items.jsonl hotpotqa=$E/hotpotqa_dev_items.jsonl musique=$E/musique_dev_items.jsonl \
 library=$E/general_cands.jsonl"
-SETS=qasper_paper,hotpotqa,musique,qasper
+SETS=qasper_paper,hotpotqa,musique,qasper,bigcodebench,ds1000
 HP=https://huggingface.co/datasets/hotpotqa/hotpot_qa/resolve/refs%2Fconvert%2Fparquet/distractor/train/0000.parquet
 MQ=https://huggingface.co/datasets/dgslibisey/MuSiQue/resolve/refs%2Fconvert%2Fparquet/default/train/0000.parquet
 VLLM='module load anaconda3/2021.05/q4munrg > /dev/null 2>&1; eval "$(conda shell.bash hook)"; conda activate vllm; '\
@@ -42,20 +46,23 @@ setup)
     --parquet $E/raw/musique_train.parquet --out $G/musique_train_items.jsonl
   ;;
 run)
-  j1=$(one gate-label 02:00:00 "" "python experiments/gate/gate.py label --pools hotpotqa=$G/hotpotqa_train_items.jsonl \
+  j1=${LABEL:-}                                       # LABEL=<job id>: the labels are already running
+  [ -n "$j1" ] || j1=$(one gate-label 02:00:00 "" "python experiments/gate/gate.py label --pools hotpotqa=$G/hotpotqa_train_items.jsonl \
       musique=$G/musique_train_items.jsonl --reranker $CE --ckpt hf:ragpost_exealm_500m_v2 \
       --out $G/train_labels.jsonl && \
     python experiments/gate/gate.py label --pools $EVAL --per_set 400 --reranker $CE --ckpt hf:ragpost_exealm_500m_v2 \
       --out $G/eval_labels_500m.jsonl")
-  j2=$(one gate-train 02:00:00 "afterok:$j1" "python experiments/gate/gate.py train --labels $G/train_labels.jsonl \
-      --init $CE --out $GATE --log results/expanse/gate_v1_train.json && \
+  j2=$(one gate-train 02:30:00 "afterok:$j1" "python experiments/gate/gate.py train --labels $G/train_labels.jsonl \
+      --init $CE --negatives 0.25 --pools hotpotqa=$G/hotpotqa_train_items.jsonl musique=$G/musique_train_items.jsonl \
+      --ckpt hf:ragpost_exealm_500m_v2 --out $GATE --log results/expanse/gate_v1_train.json && \
     python experiments/gate/gate.py order --pools $EVAL --per_set 400 --gate $GATE --out $G/orders_gate.jsonl && \
     python experiments/gate/gate.py order --oracle $G/eval_labels_500m.jsonl --out $G/orders_hind.jsonl")
-  ARMS=gate_top1,gate_top2,gate_top3,gate_top5,hind_top1,hind_top2,hind_top3
+  ARMS=gate_top1,gate_top2,gate_top3,gate_top5,gatea_top1,gatea_top2,gatea_top3,hind_top1,hind_top2,hind_top3
   for m in "500m hf:ragpost_exealm_500m_v2 01:30:00" "3b runs/ragpost_exealm_3b_v2 03:00:00"; do
     set -- $m
     j=$(one gate-eval-$1 "$3" "afterok:$j2${TOPK:+:$TOPK}" "python experiments/baseline/text_rag.py run --pools $EVAL --per_set 400 \
-      --sets $SETS --reranker $CE --ckpts $2 --arms $ARMS --orders gate=$G/orders_gate.jsonl hind=$G/orders_hind.jsonl \
+      --sets $SETS --reranker $CE --ckpts $2 --arms $ARMS --orders gate=$G/orders_gate.jsonl \
+      gatea=$G/orders_gate.jsonl hind=$G/orders_hind.jsonl --abstain_orders gatea \
       --reuse $E/text_rag_$1_topk.jsonl --reuse_json results/expanse/text_rag_$1_topk.json \
       --out results/expanse/gate_v1_$1.json --rows_out $G/gate_v1_$1_rows.jsonl")
     echo "evaluation, $1: $j"

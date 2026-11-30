@@ -17,6 +17,11 @@ of minus the labels over a temperature (in bits): the perplexity distillation of
 REPLUG (Shi et al., 2023), with the reader's loss as the teacher. It trains on HotpotQA's and MuSiQue's train
 splits only, so QASPER (with the paper in hand and through the library) tests whether it carries to other questions.
 
+The gate can abstain. Every candidate list also holds the empty paragraph, labelled with the bits given no evidence,
+and with --negatives a share of questions also gets another question's shortlist (which cannot help), labelled by
+the reader paragraph by paragraph. SciCode showed why (README, section 39): the library's text halved a 9B's passed
+steps where nothing would have been better. The gate abstains where the empty paragraph outscores its first choice.
+
 Stages:
     label   hindsight labels for a pool of questions (train splits for training; the evaluation sets for the oracle)
     train   fine-tune the gate on train labels, with 5% of questions held out (agreement with hindsight's best)
@@ -24,7 +29,8 @@ Stages:
             kind of label), for text_rag.py --orders name=path, which scores the top 1, 2, 3 and 5 as arms
 
 Fixed before any evaluation score is seen: the gate's top 2 is its main arm (two paragraphs is what a two-hop question
-needs and leaves room in the windows); K = 10; temperature 1 bit; one epoch at learning rate 1e-5. The kill rule
+needs and leaves room in the windows), with and without abstaining; K = 10; temperature 1 bit; one epoch at learning
+rate 1e-5; a quarter of questions with a foreign shortlist. The kill rule
 (docs/library_architecture.md): at least 3 F1 points above the baseline's best arm on a set, at no more than twice its
 time.
 
@@ -196,6 +202,57 @@ def listwise_loss(scores, labels, temp):
 
 
 # ----------------------------------------------------------------------------------------------------------- train
+def groups_of(rows):
+    """Training groups: the question, its candidates plus the empty paragraph (no evidence, the gate's abstain
+    option), and their hindsight labels (no evidence: the bits with nothing before the question)."""
+    return [dict(query=r["query"], texts=list(r["texts"]) + [""], labels=hindsight(r) + [r["none"]], foreign=False)
+            for r in rows]
+
+
+def foreign_groups(a, rows, rng):
+    """Shortlists that cannot help, so that abstaining is learned from hindsight too: for a share of questions, the
+    first 5 candidates of another question, each labelled by the reader's bits on this question's answer given that
+    paragraph alone, plus the empty paragraph with this question's no-evidence bits."""
+    if not a.negatives or not rows:
+        return []
+    from exealm.data.tokenizer import load as load_tokenizer
+    from evidence_loop import load_ckpt
+    items = {}
+    for spec in a.pools:
+        name, path = spec.split("=", 1)
+        for r in load_pool(name, path):
+            items[(r["set"], r["id"])] = (r["prefix"], r["target"])
+    tok = load_tokenizer(a.tokenizer)
+    tok.no_truncation()
+    tok.no_padding()
+    eot = tok.token_to_id("<|endoftext|>")
+    dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model, _ = load_ckpt(a.ckpt, dev)
+    picks = rng.sample(range(len(rows)), int(a.negatives * len(rows)))
+    groups, jobs = [], []
+    for i in picks:
+        j = rng.randrange(len(rows))
+        while j == i or rows[j]["query"] == rows[i]["query"]:
+            j = rng.randrange(len(rows))
+        prefix, target = items[(rows[i]["set"], rows[i]["id"])]
+        texts = rows[j]["texts"][:5]
+        jobs += [window_ids(tok, eot, [t], prefix, target, a.window) for t in texts]
+        groups.append(dict(query=rows[i]["query"], texts=texts + [""], labels=[None] * len(texts) + [rows[i]["none"]],
+                           foreign=True))
+    amp = torch.autocast("cuda", dtype=torch.bfloat16) if dev.type == "cuda" else torch.autocast("cpu", enabled=False)
+    with amp:
+        got = batch_bits(model, jobs, eot, dev, a.batch)
+    at = 0
+    for g in groups:
+        n = len(g["texts"]) - 1
+        g["labels"][:n] = got[at:at + n]
+        at += n
+    del model
+    if dev.type == "cuda":
+        torch.cuda.empty_cache()
+    return groups
+
+
 def train(a):
     from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_linear_schedule_with_warmup
     torch.manual_seed(0)
@@ -205,7 +262,12 @@ def train(a):
     rng = random.Random(0)
     rng.shuffle(rows)
     n_val = max(1, int(len(rows) * a.val))
-    val, tr = rows[:n_val], rows[n_val:]
+    val_rows, tr_rows = rows[:n_val], rows[n_val:]
+    t0 = time.time()
+    val = groups_of(val_rows) + foreign_groups(a, val_rows, rng)
+    tr = groups_of(tr_rows) + foreign_groups(a, tr_rows, rng)
+    print(f"groups: {len(tr)} training ({sum(g['foreign'] for g in tr)} foreign), {len(val)} held out "
+          f"({time.time() - t0:.0f}s)", flush=True)
     tok = AutoTokenizer.from_pretrained(a.init)
     model = AutoModelForSequenceClassification.from_pretrained(a.init, dtype=torch.float32).to(dev)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
@@ -214,36 +276,47 @@ def train(a):
     amp = torch.autocast("cuda", dtype=torch.bfloat16) if dev.type == "cuda" else torch.autocast("cpu", enabled=False)
 
     def scores(batch):
-        pairs = [(r["query"], t) for r in batch for t in r["texts"]]
+        pairs = [(g["query"], t) for g in batch for t in g["texts"]]
         enc = tok([q for q, _ in pairs], [t for _, t in pairs], padding=True, truncation=True, max_length=a.max_len,
                   return_tensors="pt").to(dev)
         with amp:
             s = model(**enc).logits.view(-1).float()
         out, at = [], 0
-        for r in batch:
-            out.append(s[at:at + len(r["texts"])])
-            at += len(r["texts"])
+        for g in batch:
+            out.append(s[at:at + len(g["texts"])])
+            at += len(g["texts"])
         return out
 
     @torch.no_grad()
     def evaluate():
+        """On held-out groups: how often the gate's first choice is hindsight's best (the empty paragraph counts),
+        how often the re-ranker's first candidate is, and how often each abstains."""
         model.eval()
-        top1, top2, base1 = 0, 0, 0
+        n = dict(own=0, top1=0, top2=0, base1=0, hind_none=0, gate_none=0, foreign=0, foreign_none=0)
         for i in range(0, len(val), a.questions):
             batch = val[i:i + a.questions]
-            for r, s in zip(batch, scores(batch)):
-                h = np.array(hindsight(r))
-                best = int(np.argmin(h))
-                order = list(torch.argsort(s, descending=True).cpu().numpy())
-                top1 += order[0] == best
-                top2 += best in order[:2]
-                base1 += best == 0                            # the re-ranker's own first choice
+            for g, s in zip(batch, scores(batch)):
+                best, null = int(np.argmin(g["labels"])), len(g["texts"]) - 1
+                order = [int(x) for x in torch.argsort(s, descending=True).cpu()]
+                if g["foreign"]:
+                    n["foreign"] += 1
+                    n["foreign_none"] += order[0] == null
+                    continue
+                n["own"] += 1
+                n["top1"] += order[0] == best
+                n["top2"] += best in order[:2]
+                n["base1"] += best == 0                       # the re-ranker's own first choice
+                n["hind_none"] += best == null
+                n["gate_none"] += order[0] == null
         model.train()
-        return dict(top1=round(top1 / len(val), 4), top2=round(top2 / len(val), 4),
-                    reranker_top1=round(base1 / len(val), 4))
+        own, fo = max(1, n["own"]), max(1, n["foreign"])
+        return dict(top1=round(n["top1"] / own, 4), top2=round(n["top2"] / own, 4),
+                    reranker_top1=round(n["base1"] / own, 4), hindsight_abstains=round(n["hind_none"] / own, 4),
+                    gate_abstains=round(n["gate_none"] / own, 4),
+                    gate_abstains_on_foreign=round(n["foreign_none"] / fo, 4))
 
-    log = dict(questions=len(tr), held_out=len(val), before=evaluate(), steps=[])
-    print(f"{len(tr)} training questions, {len(val)} held out; before: {log['before']}", flush=True)
+    log = dict(groups=len(tr), foreign=sum(g["foreign"] for g in tr), held_out=len(val), before=evaluate(), steps=[])
+    print(f"before: {log['before']}", flush=True)
     model.train()
     t0, step = time.time(), 0
     for ep in range(a.epochs):
@@ -251,8 +324,8 @@ def train(a):
         for i in range(0, len(tr), a.questions):
             batch = tr[i:i + a.questions]
             loss = 0.0
-            for r, s in zip(batch, scores(batch)):
-                loss = loss + listwise_loss(s, hindsight(r), a.temp)
+            for g, s in zip(batch, scores(batch)):
+                loss = loss + listwise_loss(s, g["labels"], a.temp)
             loss = loss / len(batch)
             opt.zero_grad()
             loss.backward()
@@ -269,25 +342,27 @@ def train(a):
     os.makedirs(a.out, exist_ok=True)
     model.save_pretrained(a.out)
     tok.save_pretrained(a.out)
-    json.dump(dict(log, init=a.init, lr=a.lr, temp=a.temp, epochs=a.epochs, questions_per_step=a.questions,
-                   max_len=a.max_len, labels=a.labels), open(os.path.join(a.out, "train_log.json"), "w"), indent=1)
+    meta = dict(init=a.init, lr=a.lr, temp=a.temp, epochs=a.epochs, questions_per_step=a.questions,
+                max_len=a.max_len, labels=a.labels, negatives=a.negatives, reader=a.ckpt)
+    json.dump(dict(log, **meta), open(os.path.join(a.out, "train_log.json"), "w"), indent=1)
     if a.log:
         os.makedirs(os.path.dirname(os.path.abspath(a.log)), exist_ok=True)
-        json.dump(dict(log, init=a.init, lr=a.lr, temp=a.temp), open(a.log, "w"), indent=1)
+        json.dump(dict(log, **meta), open(a.log, "w"), indent=1)
     print(f"saved {a.out}: held out {log['after']}")
 
 
 # ----------------------------------------------------------------------------------------------------------- order
 def order(a):
-    """{set, id, order} lines for text_rag.py --orders: by the gate's scores over E5's top 50, or by hindsight over
-    the labelled candidates (the rest after them in the re-ranker's order)."""
+    """{set, id, order, abstain} lines for text_rag.py --orders: by the gate's scores over E5's top 50 (abstain: the
+    empty paragraph scores above the first candidate), or by hindsight over the labelled candidates (abstain: no
+    candidate's label is below the no-evidence bits)."""
     out = []
     if a.oracle:
         for line in open(a.oracle, encoding="utf-8"):
             r = json.loads(line)
             h = hindsight(r)
             first = [r["cands"][j] for j in sorted(range(len(h)), key=lambda j: (h[j], j))]
-            out.append(dict(set=r["set"], id=r["id"], order=first))
+            out.append(dict(set=r["set"], id=r["id"], order=first, abstain=bool(r["none"] <= min(h))))
     else:
         from exealm.train.pretrain import pick_device
         dev = pick_device(a.device)
@@ -296,12 +371,19 @@ def order(a):
             name, path = spec.split("=", 1)
             rows += load_pool(name, path, a.per_set, a.limit)
         ranked(rows, dev, a.dense, a.gate, a.top, a.top)        # the gate in place of the re-ranker
-        out = [dict(set=r["set"], id=r["id"], order=r["order_ce"]) for r in rows]
+        g = Reranker(a.gate, dev)
+        s = g([p for r in rows for p in ((r["query"], ""), (r["query"], r["paras"][r["order_ce"][0]]))])
+        out = [dict(set=r["set"], id=r["id"], order=r["order_ce"], abstain=bool(s[2 * k] > s[2 * k + 1]))
+               for k, r in enumerate(rows)]
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     with open(a.out, "w", encoding="utf-8") as f:
         for o in out:
             f.write(json.dumps(o) + "\n")
-    print(f"wrote {len(out)} orders to {a.out}")
+    by = {}
+    for o in out:
+        by.setdefault(o["set"], []).append(o["abstain"])
+    print(f"wrote {len(out)} orders to {a.out}; abstains: " +
+          ", ".join(f"{k} {sum(v)}/{len(v)}" for k, v in by.items()))
 
 
 def main(argv=None):
@@ -335,6 +417,13 @@ def main(argv=None):
     tr.add_argument("--max_len", type=int, default=384)
     tr.add_argument("--val", type=float, default=0.05)
     tr.add_argument("--log", default=None, help="also write the training log here (in the repository)")
+    tr.add_argument("--negatives", type=float, default=0.0, help="this share of questions also gets another "
+                    "question's shortlist, labelled by the reader (so abstaining is learned); needs --pools, --ckpt")
+    tr.add_argument("--pools", nargs="+", default=[], help="the labelled questions' items, for their answers")
+    tr.add_argument("--ckpt", default=None, help="the reader that labels the foreign shortlists")
+    tr.add_argument("--tokenizer", default="data/exealm-pretrain/slice-30b-r2/tokenizer")
+    tr.add_argument("--window", type=int, default=512)
+    tr.add_argument("--batch", type=int, default=64)
     tr.add_argument("--out", required=True)
     od = sub.add_parser("order")
     pools(od)
