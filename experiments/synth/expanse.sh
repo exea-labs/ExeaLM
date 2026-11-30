@@ -41,14 +41,14 @@ setup)
   if [ ! -x $TENV/bin/python ]; then
     eval "$CONDA"
     conda create -y -q -p $TENV python=3.11 > /dev/null
-    $TENV/bin/pip install -q "numpy==1.26.4" "scipy==1.13.1" "pyarrow==17.0.0" sympy h5py matplotlib datasets gdown
+    $TENV/bin/pip install -q "numpy==1.26.4" "scipy==1.13.1" "pyarrow==17.0.0" "datasets==2.21.0" sympy h5py matplotlib gdown
     $TENV/bin/pip install -q --no-deps "git+https://github.com/scicode-bench/SciCode@e3158ea011d4235245a547460d3688d7ccbf9900"
   fi
   if [ ! -f $S/test_data.h5 ]; then
     $TENV/bin/gdown --folder "$DRIVE" -O $S/drive
     find $S/drive -name "test_data.h5" -exec mv {} $S/test_data.h5 \;
   fi
-  $TENV/bin/python -c "import scicode.parse.parse" 2> /dev/null || $TENV/bin/pip install -q "pyarrow==17.0.0"
+  $TENV/bin/python -c "import scicode.parse.parse" 2> /dev/null || $TENV/bin/pip install -q "pyarrow==17.0.0" "datasets==2.21.0"
   ls -la $S $S/special
   $TENV/bin/python -c "import scicode.parse.parse as p, scipy; print('scicode ok, scipy', scipy.__version__)"
   eval "$CONDA"; conda activate exealm
