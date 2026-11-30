@@ -1625,7 +1625,14 @@ The bar is that arm plus 3 points, at no more than twice its time.
   re-ranker's top 5 takes 0.10 to 0.18 seconds at 0.5B and 0.31 to 0.55 at 3B; each draft round adds about as much
   again. Embedding a query takes about 2 ms and re-ranking 50 paragraphs 20 to 60 ms; generation is the cost.
 
-A synthesis test the library cannot answer by lookup, SciCode's test split with its reference solutions never
-published (`experiments/synth/scicode.py`; Qwen3.5-9B-Base with no evidence, the library's top 5 by E5 or by the
-re-ranker, or the scientists' background), is queued as jobs 56157193-5, behind a check that SciCode's own reference
-code passes the test runner.
+**SciCode, a synthesis test the library cannot answer by lookup** (`experiments/synth/scicode.py`, jobs 56157193-5).
+SciCode's test split (65 problems, 288 scored steps) never published its reference solutions, so no library holds
+them. The test runner reproduces SciCode's own (`scicode_reference_check.json`): SciCode's reference code for the 50
+development steps passes 48 (96%), 13 of 15 problems; steps 70.8 and 78.3 fail with the published expected outputs.
+On those 50 development steps, our models' bits per byte on the reference code (`scicode_dev_bits.json`; a short
+prompt of the dependencies, the problem, the earlier functions' headers and the step, so evidence fits the two
+windows): the library's top 3 or 5, by E5 or the re-ranker, gives nothing (3B: 0.441 with none, 0.443 to 0.445 with
+search; 0.5B 0.518 against 0.522). The scientists' background for the step lowers bits 4% (3B 0.964, 0.950 to 0.973;
+0.5B 0.959, 0.945 to 0.972). The general library does not hold the science these steps need, or the search does not
+find it. Qwen3.5-9B-Base writing all 288 test steps in each arm, scored by SciCode's tests, is job 56157293 (the first
+attempt, 56157194, could not load the model from the Hugging Face cache, which holds only its config).
