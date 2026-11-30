@@ -1,4 +1,4 @@
-"""Training data against accuracy, plain, white on black: the frontier of released open models, and the 0.5B ExeaLM with its library
+"""Training data against accuracy, plain, black on white: the frontier of released open models, and the 0.5B ExeaLM with its library
 above it (the same accuracy as OLMo-2-1B on 9x fewer tokens).
 
 Numbers from results/expanse/README.md, section 29: pooled zero-shot accuracy on the 4,548 SciQ, ARC-Easy and
@@ -40,15 +40,12 @@ tok = np.logspace(np.log10(fx[0]), np.log10(fx[-1]), 400)
 acc = curve(np.log10(tok))
 need = 10 ** float(np.interp(ours[1], acc, np.log10(tok)))   # tokens the frontier needs for ExeaLM's accuracy
 
-BLUE, GRAY = "#3d9bff", "#bbbbbb"
-plt.style.use("dark_background")
+BLUE, GRAY = "#1f77b4", "#777777"
 fig, ax = plt.subplots(figsize=(6, 6), dpi=200)
-fig.patch.set_facecolor("black")
-ax.set_facecolor("black")
 ax.plot(acc, tok, color=GRAY, lw=2, label="best open models")
 for t, a, name in ((4000, 0.703, "OLMo-2-1B"), (18000, 0.588, "Qwen2.5-0.5B")):
     ax.plot(a, t, "o", color=GRAY, ms=5)
-    ax.text(a - 0.012, t, name, ha="right", va="center", fontsize=10, color="#dddddd")
+    ax.text(a - 0.012, t, name, ha="right", va="center", fontsize=10, color="#333333")
 ax.annotate("", xy=(ours[1], ours[0] * 1.35), xytext=(ours[1], need / 1.1),
             arrowprops=dict(arrowstyle="-|>", color=BLUE, lw=1.4, mutation_scale=14))
 ax.text(ours[1] + 0.012, (ours[0] * need) ** 0.5, "9× less data", ha="left", va="center", fontsize=11, color=BLUE)
@@ -66,7 +63,7 @@ ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
 ax.set_xlabel("Accuracy (SciQ + ARC)")
 ax.set_ylabel("Training data used (tokens)")
 ax.set_title("Same accuracy, 9× less training data", fontsize=13, loc="left")
-ax.grid(True, color="#2a2a2a", lw=0.8)
+ax.grid(True, color="#e5e5e5", lw=0.8)
 ax.set_axisbelow(True)
 for s in ("top", "right"):
     ax.spines[s].set_visible(False)
@@ -74,5 +71,5 @@ ax.legend(loc="upper left", frameon=False, fontsize=10)
 fig.text(0.98, 0.015, "Exea Labs", ha="right", va="bottom", fontsize=9, color=GRAY)
 fig.tight_layout()
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tokens_frontier.png")
-fig.savefig(out, facecolor="black")
+fig.savefig(out, facecolor="white")
 print("wrote", out)
