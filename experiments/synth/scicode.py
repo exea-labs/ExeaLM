@@ -34,7 +34,7 @@ this step's description and header) that fits our models' two windows, for text_
     python experiments/external/general_search.py cands --items $E/scicode/test_items.jsonl --library ... \\
         --out $E/scicode/test_cands.jsonl                                    # exealm environment, one GPU
     python experiments/synth/scicode.py gen --problems $E/scicode/problems_test.jsonl \\
-        --cands $E/scicode/test_cands.jsonl --special $E/scicode/special --model Qwen/Qwen3.5-9B-Base \\
+        --cands $E/scicode/test_cands.jsonl --special $E/scicode/special --model $P/hf/Qwen3.5-9B-Base \\
         --out $E/scicode/gen/qwen35_9b_base                                  # vllm environment, one GPU
     python experiments/synth/scicode.py test --problems ... --gen $E/scicode/gen/qwen35_9b_base \\
         --h5 $E/scicode/test_data.h5 --python ~/scicode_env/bin/python --out results/expanse/scicode_qwen35_9b.json
