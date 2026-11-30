@@ -1634,5 +1634,26 @@ prompt of the dependencies, the problem, the earlier functions' headers and the 
 windows): the library's top 3 or 5, by E5 or the re-ranker, gives nothing (3B: 0.441 with none, 0.443 to 0.445 with
 search; 0.5B 0.518 against 0.522). The scientists' background for the step lowers bits 4% (3B 0.964, 0.950 to 0.973;
 0.5B 0.959, 0.945 to 0.972). The general library does not hold the science these steps need, or the search does not
-find it. Qwen3.5-9B-Base writing all 288 test steps in each arm, scored by SciCode's tests, is job 56157293 (the first
-attempt, 56157194, could not load the model from the Hugging Face cache, which holds only its config).
+find it.
+
+**On SciCode's test split the general library makes a strong model worse; the scientists' background makes it
+better** (job 56157293, `scicode_qwen35_9b_base.json`). Qwen3.5-9B-Base writes all 288 scored steps in each arm,
+carrying its own earlier functions, greedy, continuing a Python file; SciCode's tests score it (intervals resample
+the 65 problems):
+
+| Evidence before the code | Steps passed | Problems solved | Against no evidence |
+|---|---|---|---|
+| None | 28 (9.7%) | 0 | |
+| The library's top 5 by E5 | 14 (4.9%) | 0 | -4.9 points (-9.0 to -1.9) |
+| The library's top 5 by the re-ranker | 15 (5.2%) | 0 | -4.5 points (-7.9 to -1.8) |
+| The scientists' background for the step | 38 (13.2%) | 1 | +3.5 points (0.0 to +7.5) |
+
+The knowledge a step needs helps (the background, on the 208 steps that have one), but what the general library
+returns for these steps does not hold it, and it costs half the passes. Part of the cost is form: with the library's
+paragraphs above it the model more often writes a placeholder body (a "TODO" comment, `pass` or a returned input) where
+it otherwise writes code, 86 steps with the re-ranker's paragraphs against 65 with none (the background, 76). Every
+arm writes such placeholders, which keeps all the rates low; the comparison between arms holds, the absolute rates
+are not SciCode's leaderboard numbers (a base model continuing a file, not a chat model given SciCode's prompt). For
+the library architecture: the gate must be able to give nothing when no candidate helps, and the library needs the
+science and code knowledge these steps use (what the background holds), not more general text. The first attempt,
+job 56157194, could not load the model from the Hugging Face cache, which holds only its config.
