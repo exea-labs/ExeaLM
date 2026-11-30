@@ -321,8 +321,18 @@ def test(a):
     report(res, problems, a.out, dict(model_dir=a.gen, timeout=a.timeout))
 
 
+def paired_diff(A, B, groups, rng, draws=2000):
+    """text_rag.paired_diff, copied so the report runs without torch: 100 x (mean of A - mean of B), with a 95%
+    interval from resampling groups (problems)."""
+    ug, inv = np.unique(groups, return_inverse=True)
+    a, b, n = np.bincount(inv, A), np.bincount(inv, B), np.bincount(inv)
+    take = rng.integers(0, len(ug), size=(draws, len(ug)))
+    d = 100 * (a[take].sum(1) - b[take].sum(1)) / n[take].sum(1)
+    lo, hi = np.percentile(d, [2.5, 97.5])
+    return dict(points=round(float(100 * (A.mean() - B.mean())), 2), ci95=[round(float(lo), 2), round(float(hi), 2)])
+
+
 def report(res, problems, out, meta):
-    from text_rag import paired_diff
     rng = np.random.default_rng(0)
     arms = list(res)
     sids = sorted(set.intersection(*[set(v) for v in res.values()]), key=lambda s: [int(t) for t in s.split(".")])
