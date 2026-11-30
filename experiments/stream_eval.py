@@ -103,8 +103,9 @@ def main(argv=None):
     results = []
     bar = Progress(total=len(a.runs) * len(sets), desc="long documents", unit="set", every=0)
     for run in a.runs:
-        model, ck = load_model(checkpoint(run), dev)
-        model.eval()
+        model, ck = load_model(checkpoint(run), "cpu")  # the checkpoint (optimizer state too) stays off the GPU
+        ck = dict(kind=ck["kind"], step=ck["step"])
+        model = model.to(dev).eval()
         rec = dict(run=os.path.basename(run.rstrip("/")), model=ck["kind"], step=ck["step"], sets={})
         for name, (rows, bpt) in sets.items():
             bits = window_bits(model, rows, a.windows, a.seq, a.batch, dev)
@@ -115,7 +116,9 @@ def main(argv=None):
         results.append(rec)
         gain = [round(al - st, 4) for st, al in zip(rec["streamed"], rec["alone"])]
         print(f"{rec['run']}: streamed {rec['streamed']}  alone {rec['alone']}  gain by window {gain}")
-        del model
+        del model                                     # free the GPU for the next run (eval job 56165227 ran out of
+        if dev.type == "cuda":                        # memory loading the second 3B with the first one's checkpoint
+            torch.cuda.empty_cache()                  # still held)
     if a.out:
         os.makedirs(os.path.dirname(a.out) or ".", exist_ok=True)
         json.dump(dict(args=vars(a), runs=results), open(a.out, "w"), indent=1)
