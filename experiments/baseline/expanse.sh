@@ -4,6 +4,7 @@
 #     bash experiments/baseline/expanse.sh items    # HotpotQA and MuSiQue questions from the parquet files in $E/raw
 #     bash experiments/baseline/expanse.sh smoke    # 16 questions a set, both models, one GPU
 #     bash experiments/baseline/expanse.sh full     # every question, one job a model
+#     bash experiments/baseline/expanse.sh topk     # the re-ranker's top 2 and 3, the other arms reused from full
 #
 # Downloaded once on the login node (curl): BAAI/bge-reranker-v2-m3 at revision 953dc6f6 into $CE; HotpotQA's
 # distractor validation and MuSiQue's validation parquet files (refs/convert/parquet) into $E/raw. The 0.5B is the
@@ -24,7 +25,7 @@ one() {   # one <name> <time> <command>: one GPU of the shared partition
 }
 RUN="python experiments/baseline/text_rag.py run --pools $POOLS --reranker $CE"
 
-case ${1:?"items, smoke or full"} in
+case ${1:?"items, smoke, full or topk"} in
 items)
   source experiments/expanse/env.sh                     # the exealm environment has pyarrow
   python experiments/baseline/text_rag.py items --set hotpotqa --n 1000 \
@@ -44,7 +45,16 @@ full)
     --out results/expanse/text_rag_3b.json --rows_out $E/text_rag_3b.jsonl")
   echo "0.5B: $j1   3B: $j2"
   ;;
+topk)   # the re-ranker's top 2 and top 3 only, every other arm reused from the full runs' rows
+  for m in "500m hf:ragpost_exealm_500m_v2 ${T500:-01:30:00}" "3b runs/ragpost_exealm_3b_v2 ${T3B:-02:30:00}"; do
+    set -- $m
+    j=$(one textrag-topk-$1 "$3" "$RUN --per_set 400 --ckpts $2 --arms ce_top2,ce_top3 --reuse $E/text_rag_$1.jsonl \
+      --reuse_json results/expanse/text_rag_$1.json --out results/expanse/text_rag_$1_topk.json \
+      --rows_out $E/text_rag_$1_topk.jsonl")
+    echo "$1: $j"
+  done
+  ;;
 *)
-  echo "items, smoke or full"; exit 1
+  echo "items, smoke, full or topk"; exit 1
   ;;
 esac

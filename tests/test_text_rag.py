@@ -211,3 +211,18 @@ def test_run_end_to_end_on_a_tiny_model(tmp_path, monkeypatch):
     rows = [json.loads(line) for line in open(rows_out)]
     assert len(rows) == 3 + 3 + 4 + 2 + 2 and all("tiny" in r["runs"] for r in rows)
     assert {r["set"] for r in rows if r["id"] == "0"} == {"pubmedqa", "bigcodebench", "ds1000"}   # ids kept apart
+
+    # a second run of two arms only, the rest reused from the first run's rows: the same numbers for the reused arms
+    out2 = tmp_path / "out2.json"
+    text_rag.main(["run", "--pools", f"paper={paper}", f"hotpotqa={hot}", f"library={lib}", "--ckpts", "x",
+                   "--device", "cpu", "--window", "64", "--answer_room", "8", "--answer_tokens", "4", "--batch", "2",
+                   "--top", "6", "--arms", "ce_top2,ce_top3", "--reuse", str(rows_out), "--reuse_json", str(out),
+                   "--out", str(out2)])
+    res2 = json.load(open(out2))
+    assert res2["arms_run"] == ["ce_top2", "ce_top3"]
+    for s, r in res2["ckpts"]["tiny"].items():
+        for x in ("none", "e5_top3", "ce_top5", "ce_draft2"):
+            assert abs(r["arms"][x]["bpb"] - res[s]["arms"][x]["bpb"]) < 2e-4, (s, x)
+            assert r["arms"][x]["seconds"] == res[s]["arms"][x]["seconds"]
+        assert "ce_top2" in r["arms"] and "ce_top3" in r["arms"]
+        assert r["coverage"] == res[s]["coverage"] or s not in ("qasper_paper", "hotpotqa")

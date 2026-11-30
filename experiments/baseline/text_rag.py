@@ -73,7 +73,7 @@ sys.path.insert(0, os.path.join(HERE, "..", ".."))
 from evidence_loop import drafts, head_of, load_ckpt, paired, pick, rrf  # noqa: E402
 from exealm import MemoryContext  # noqa: E402
 
-ARMS = ("none", "e5_top3", "e5_top5", "e5_draft1", "ce_top5", "ce_draft1", "ce_draft2", "gold")
+ARMS = ("none", "e5_top3", "e5_top5", "e5_draft1", "ce_top2", "ce_top3", "ce_top5", "ce_draft1", "ce_draft2", "gold")
 SEARCHED = ARMS[1:-1]                       # the arms the baseline is chosen from
 SETS = ("qasper_paper", "hotpotqa", "musique", "qasper", "pubmedqa", "bigcodebench", "ds1000", "scicode")
 CODE = ("bigcodebench", "ds1000", "scicode")
@@ -81,7 +81,8 @@ CHOICES = ("Yes", "No", "Maybe")
 ONE_WINDOW = ("none", "e5_top3")            # generations timed apart from the longer two-window prompts
 # searches, re-rankings and generations each pipeline needs, and the arms whose generations they are
 COST = dict(none=(0, 0, ["none"]), e5_top3=(1, 0, ["e5_top3"]), e5_top5=(1, 0, ["e5_top5"]),
-            e5_draft1=(2, 0, ["e5_top5", "e5_draft1"]), ce_top5=(1, 1, ["ce_top5"]),
+            e5_draft1=(2, 0, ["e5_top5", "e5_draft1"]), ce_top2=(1, 1, ["ce_top2"]), ce_top3=(1, 1, ["ce_top3"]),
+            ce_top5=(1, 1, ["ce_top5"]),
             ce_draft1=(2, 2, ["ce_top5", "ce_draft1"]), ce_draft2=(3, 3, ["ce_top5", "ce_draft1", "ce_draft2"]))
 
 
@@ -391,8 +392,15 @@ def run(a):
         print(f"{s}: ranked; {t_e5 * 1000:.1f} ms a query to embed, {t_ce * 1000:.1f} ms to re-rank "
               f"({time.time() - t0:.0f}s)", flush=True)
 
+    want = set(a.arms.split(","))
+    old_rows = {}
+    if a.reuse:
+        for line in open(a.reuse, encoding="utf-8"):
+            row = json.loads(line)
+            old_rows[(row["set"], row["id"])] = row["runs"]
+    old_res = json.load(open(a.reuse_json)) if a.reuse_json else {}
     rng = np.random.default_rng(0)
-    res = dict(questions={s: len(by[s]) for s in sets}, dense=a.dense, reranker=a.reranker, top=a.top,
+    res = dict(arms_run=sorted(want, key=ARMS.index), reused_from=a.reuse, questions={s: len(by[s]) for s in sets}, dense=a.dense, reranker=a.reranker, top=a.top,
                window=a.window, answer_room=a.answer_room, answer_tokens=a.answer_tokens, ckpts={})
     out_rows = {(r["set"], r["id"]): dict(id=r["id"], set=r["set"], gold=sorted(r["gold"]), runs={}) for r in rows}
     for ck in a.ckpts:
@@ -406,6 +414,8 @@ def run(a):
             for r in rs:
                 ev = dict(none=[], e5_top3=[(i, None) for i in pick(r["paras"], r["order_e5"])],
                           e5_top5=pack(r["paras"], r["order_e5"], ntok, r["budget"]),
+                          ce_top2=pack(r["paras"], r["order_ce"], ntok, r["budget"], k=2),
+                          ce_top3=pack(r["paras"], r["order_ce"], ntok, r["budget"], k=3),
                           ce_top5=pack(r["paras"], r["order_ce"], ntok, r["budget"]))
                 for x, kept in ev.items():
                     given[x][r["id"]] = kept
@@ -416,6 +426,17 @@ def run(a):
                 elif r["gold_text"]:
                     given["gold"][r["id"]], heads["gold"][r["id"]] = [], r["gold_text"] + "\n\n"
             answers = {x: {} for x in ARMS}
+            score = {x: {} for x in ARMS}
+            for x in ARMS:                                    # arms not run now: an earlier run's rows (--reuse)
+                if x in want:
+                    continue
+                for r in rs:
+                    got = old_rows.get((s, r["id"]), {}).get(name)
+                    if got and x in got["score"]:
+                        given[x][r["id"]] = [(i, None) for i in got["given"].get(x, [])]
+                        answers[x][r["id"]] = got["answers"].get(x, "")
+                        score[x][r["id"]] = got["score"][x]
+                heads[x] = {}                                 # never compared with new evidence
             gen = dict(one=[0.0, 0], two=[0.0, 0])          # generation time and answers, one window or two
 
             def generate(x):
@@ -451,23 +472,26 @@ def run(a):
                     kept = pack(r["paras"], fused, ntok, r["budget"])
                     given[x_to][r["id"]], heads[x_to][r["id"]] = kept, head(kept)
 
-            for x in ("none", "e5_top3", "e5_top5", "ce_top5", "gold"):
-                generate(x)
-            again("e5_top5", "e5_draft1", "order_e5", False)
-            again("ce_top5", "ce_draft1", "order_ce", True)
-            generate("e5_draft1")
-            generate("ce_draft1")
-            again("ce_draft1", "ce_draft2", "order_ce", True)
-            generate("ce_draft2")
-            rate = {k: v[0] / max(1, v[1]) for k, v in gen.items()}   # seconds an answer, batched
+            for x in ("none", "e5_top3", "e5_top5", "ce_top2", "ce_top3", "ce_top5", "gold"):
+                if x in want:
+                    generate(x)
+            for x_from, x_to, base, rerank in (("e5_top5", "e5_draft1", "order_e5", False),
+                                               ("ce_top5", "ce_draft1", "order_ce", True),
+                                               ("ce_draft1", "ce_draft2", "order_ce", True)):
+                if x_to in want:
+                    again(x_from, x_to, base, rerank)
+                    generate(x_to)
+            old_secs = old_res.get("ckpts", {}).get(name, {}).get(s, {}).get("seconds", {})
+            rate = {k: v[0] / v[1] if v[1] else old_secs.get("answer_one_window" if k == "one" else
+                                                              "answer_two_windows", 0.0)
+                    for k, v in gen.items()}                  # seconds an answer, batched
             print(f"{name} {s}: answered ({time.time() - t0:.0f}s)", flush=True)
 
-            score = {x: {} for x in ARMS}
             with amp:
                 for r in rs:
                     seen = {}
                     for x in ARMS:
-                        if r["id"] not in heads[x]:
+                        if x not in want or r["id"] not in heads[x]:
                             continue
                         h = heads[x][r["id"]]
                         if h not in seen:
@@ -505,11 +529,14 @@ def run(a):
                     n_e5, n_ce, gens = COST[x]
                     m["seconds"] = round(n_e5 * secs[s]["e5_query"] + n_ce * secs[s]["rerank"] +
                                          sum(rate["one" if y in ONE_WINDOW else "two"] for y in gens), 4)
+                    old_arm = old_res.get("ckpts", {}).get(name, {}).get(s, {}).get("arms", {}).get(x, {})
+                    if x not in want and "seconds" in old_arm:          # timed when it ran
+                        m["seconds"] = old_arm["seconds"]
                 arms[x] = m
-            cov = {}
+            cov = dict(old_res.get("ckpts", {}).get(name, {}).get(s, {}).get("coverage", {}))
             g = [r for r in rs if r["gold"]]
             for o in ("order_e5", "order_ce", "order_e5_draft1", "order_ce_draft1", "order_ce_draft2"):
-                if g:
+                if g and o in g[0]:
                     c = [coverage(r[o], r["gold"]) for r in g]
                     cov[o[6:]] = {f"{k}": dict(any=round(float(np.mean([v[k][0] for v in c])), 4),
                                                all=round(float(np.mean([v[k][1] for v in c])), 4)) for k in c[0]}
@@ -518,9 +545,10 @@ def run(a):
             base = baseline_of(arms, code)
             cmp = {}
             for x, y in [(x, "e5_top3") for x in SEARCHED if x != "e5_top3"] + \
-                        [("ce_top5", "e5_top5"), ("ce_draft1", "ce_top5"), ("ce_draft2", "ce_draft1"),
+                        [("ce_top5", "e5_top5"), ("ce_top2", "ce_top5"), ("ce_top3", "ce_top5"),
+                         ("ce_draft1", "ce_top5"), ("ce_draft2", "ce_draft1"),
                          ("e5_draft1", "e5_top5"), ("gold", base)]:
-                if x not in arms or x == y:
+                if x not in arms or y not in arms or x == y:
                     continue
                 both = [r for r in rs if r["id"] in score[x] and r["id"] in score[y]]
                 gb = np.array([r["group"] for r in both])
@@ -588,6 +616,9 @@ def main(argv=None):
     rn.add_argument("--batch", type=int, default=32)
     rn.add_argument("--device", default="auto")
     rn.add_argument("--tokenizer", default="data/exealm-pretrain/slice-30b-r2/tokenizer")
+    rn.add_argument("--arms", default=",".join(ARMS), help="the arms to run now; the rest come from --reuse")
+    rn.add_argument("--reuse", default=None, help="an earlier run's --rows_out: the arms not run now, per question")
+    rn.add_argument("--reuse_json", default=None, help="that run's --out: its coverage and answer times")
     rn.add_argument("--out", required=True)
     rn.add_argument("--rows_out", default=None, help="every question's evidence, answers and scores (model text: "
                     "keep it outside the repository)")
