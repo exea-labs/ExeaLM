@@ -442,7 +442,7 @@ Its recall lead is 14\%, 12\%, 12\% and 10\% at 0.1B, 0.25B, 0.5B and 3B: it shr
 The Qwen3.5-style model also finds the pass key less often with nothing carried (0.30, 0.07 and 0.35 against 0.69, 0.68 and 0.80), so part of the gap is its three-in-four recurrent layers, not only the streams.
 No model finds the pass key two or more windows back.
 Trained five times longer at 0.5B, ExeaLM recalls 10\% more than the Qwen3.5-style model ($p = 4\times10^{-23}$) and finds the pass key one window back 27 of 64 times against none (\sect{32}, one seed each).
-The finished 3B ExeaLM finds the pass key one window back 94\% of the time, against never for the Qwen3.5-style 3B (0.938 against 0.000), and at 16 windows still 84\% (\sect{41}); in mid-training, before its stream phase, its recall and code next line had been even with the Qwen3.5-style model's, and the stream phase brought both leads, as at the smaller sizes.
+The finished 3B ExeaLM finds the pass key one window back 94\% of the time, against never for the Qwen3.5-style 3B (0.938 against 0.000), and in documents 16 windows long still 84\% (\sect{41}); in mid-training, before its stream phase, its recall and code next line had been even with the Qwen3.5-style model's, and the stream phase brought both leads, as at the smaller sizes.
 
 \begin{table}[t]
 \centering\small
@@ -754,6 +754,12 @@ Only 1,113 of 2,951 entries passed their own check; 1,071 remained after removin
 With the tier's top entries Qwen3.5-9B passes 19 to 21 SciCode steps: less of a loss than the general library, still below none.
 Entries about a related method do not give a step what it needs, and the background written for the step does.
 
+\paragraph{A research-code tier from the libraries' documentation.}
+We then built a tier with no writer model: 2,899 cards for numpy, scipy and sympy functions at the versions SciCode's tests run, each the function's signature, documented parameters and returns, and first example (\sect{44}).
+Given the cards for the functions the problem imports, or for those its own first draft of the step calls, Qwen3.5-9B passes 27 and 26 steps against 28 with none, each interval reaching zero; the cards nearest the step by meaning give 24.
+The cards remove most of the general library's cost and add nothing: with a function's documentation in hand the model writes the same code.
+What the scientists' background supplies, and no tier yet holds for an unseen step, is the step's science: the equation, its units and its conditions.
+
 \paragraph{Averaging weights.}
 Averaging the weights of a streamed and an unstreamed run was worse than either run on both readings (Section~\ref{sec:recipe}, \sect{21}).
 
@@ -762,7 +768,7 @@ In our training script, the gradient-accumulation loop's variable was overwritte
 On more than one GPU with more than two accumulation steps, every backward pass then ran without averaging gradients across GPUs.
 Each GPU trained on its own share of each batch, and the in-run check reset the drifting copies to the first GPU's weights.
 The 0.5B baselines scored worse than their 0.25B versions, 1.053 and 1.078 against 1.026 and 1.041.
-The bug voided the first 0.5B runs, the 0.5B and 3B learning-rate checks and the 3B pair's first 1,100 steps, about 190 GPU-hours.
+The bug voided the first 0.5B runs, the 0.5B and 3B learning-rate checks and the 3B pair's first 1,100 steps: 196 GPU-hours by Slurm's records, failed starts included (Appendix~\ref{app:compute}).
 A test now runs two processes and fails on the old code, and every void run was restarted.
 Runs on one GPU were not affected, which covers every 0.1B, 0.25B, long-run and library result.
 A smaller bug, fixed in the first job, made the in-run check score streamed runs on a different sample of windows (\sect{1}).
@@ -882,7 +888,7 @@ Library v2: 25.0B tokens, 36.8M passages, tier shares, 150,000 and 50,000 topics
 Retrieval circuit 0.06\% and 7.8\% (\texttt{search\_first}); 1.6741, 1.6742 & \sect{7} (which rounds 0.06\% to 0.1\%), \texttt{library\_100m.jsonl} \\
 Board 1.181, 1.096, 0.0035 & \sect{14}, \texttt{board\_100m.json} \\
 Teacher text 1.1592, 1.1549; 1.0986, 1.0939 & \sect{22}, \texttt{text\_mix20distill.json}, \texttt{stream8\_mix20distill.json} \\
-Multi-GPU bug: 1.053, 1.078; 1,100 steps; about 190 GPU-hours & \sect{17}, \texttt{docs/decisions.md} (26 November, 8:30 a.m.) \\
+Multi-GPU bug: 1.053, 1.078; 1,100 steps; 196 GPU-hours & \sect{17}, \texttt{docs/decisions.md} (26 November, 8:30 a.m.), \texttt{gpu\_hours.json} \\
 Data: 28.5B tokens, 7.3B research code & \texttt{docs/budget.md} (``The data'') \\
 Anneal weights & \texttt{experiments/recipe/}\allowbreak\texttt{exealm\_recipe\_v2.json} \\
 Learning-rate checks and picks & \sect{17}, \texttt{experiments/expanse/plan.py}, \texttt{experiments/expanse/lr\_choice.json} \\
@@ -985,29 +991,38 @@ At half speed for the last 20\% of steps, a run costs about 1.2 times what its s
 Four GPUs trained 3.68 times as fast as one (\sect{1}).
 The 9B ExeaLM's full training step ran at 206 effective TFLOP/s per GPU on one node of four H100s (\sect{16}).
 
-Table~\ref{tab:compute} gives the GPU-hours recorded for parts of the study.
-These are estimates and forecasts from the decision log, not a final accounting.
+Table~\ref{tab:compute} gives the GPU-hours the study used, from Slurm's own records: the number of GPUs times the elapsed time of every job charged to the allocation, finished, failed or cancelled, through 30 November 2026 (365 jobs; \texttt{experiments/expanse/gpu\_hours.py}, \texttt{gpu\_hours.json}).
+The study used 1,660 of its 2,000 GPU-hours, against a forecast of about 1,500 made after the 0.5B runs (\texttt{docs/decisions.md}, 27 November).
+The 3B pair took 710, or 43\%.
+The multi-GPU bug (\sect{17}) voided 196, or 12\% of what was used: every run on more than one GPU before the fix, failed starts included.
+Evaluation, the library and post-training together took 228.
+About 340 GPU-hours remain by Slurm's count; the NAIRR portal had not yet recorded any use on 28 November.
 
 \begin{table}[h]
 \centering\small
-\caption{GPU-hours recorded for parts of the study (\texttt{docs/decisions.md}, \texttt{docs/budget.md}, \sect{1}, \sect{17}).}
+\caption{GPU-hours used, by part of the study: GPUs times elapsed time for every job, from Slurm's records through 30 November 2026 (\texttt{gpu\_hours.json}). The 3B pair is 43\% of the total; the runs voided by the multi-GPU bug are 12\%.}
 \label{tab:compute}
-\begin{tabularx}{\linewidth}{@{}L r l@{}}
+\begin{tabularx}{\linewidth}{@{}L r r@{}}
 \toprule
-Item & GPU-hours & Source \\
+Part & Jobs & GPU-hours \\
 \midrule
-First job on the cluster (56 minutes on one node of four GPUs) & about 4 & \sect{1} \\
-Long runs, first seed of each model (planned) & 59 & \texttt{docs/decisions.md}, 25 November (evening) \\
-Long runs, second seed of each model & about 34 & \texttt{docs/decisions.md}, 26 November (5 a.m.) \\
-Attention-only controls at 0.1B, 0.25B and 110 tokens per parameter & about 31 & \texttt{docs/decisions.md}, 26 November (1 p.m.) \\
-Runs voided by the multi-GPU bug & about 190 & \sect{17} \\
-0.5B runs at 20 tokens per parameter (training; 2, 2 and 4 GPUs) & 230 & \sect{32} \\
-Forecast for the whole study after the 0.5B runs & about 1,500 of 2,000 & \texttt{docs/decisions.md}, 27 November (1:45 a.m.) \\
+3B pair, ExeaLM (seed 0, one node of four GPUs, 92 hours) & 2 & 368.7 \\
+3B pair, Qwen3.5-style (seed 0, one node of four GPUs, 85 hours) & 2 & 341.1 \\
+0.5B at 20 tokens per parameter, three designs & 5 & 231.2 \\
+0.5B at 4.1 tokens per parameter, three designs, two seeds & 10 & 88.1 \\
+0.1B at 111 tokens per parameter, two seeds, and the attention-only control & 8 & 89.2 \\
+0.1B and 0.25B curve, layouts, mixes and controls (one GPU each) & 41 & 55.0 \\
+Learning-rate checks (after the fix; 0.1B and 0.25B on one GPU) & 38 & 47.5 \\
+Library post-training, 0.1B to 3B & 35 & 101.2 \\
+Library writing, indexes and tiers & 41 & 55.3 \\
+Evaluation and scoring & 124 & 71.9 \\
+Speed and correctness checks, the 9B's speed on one node included & 16 & 14.9 \\
+Multi-GPU runs before the fix of 26 November (void, failed starts included) & 43 & 195.7 \\
+\midrule
+Total, of 2,000 & 365 & 1,659.8 \\
 \bottomrule
 \end{tabularx}
 \end{table}
-
-\pendbox{Final compute accounting from the allocation's records after the 3B pair and the evaluations finish: GPU-hours per run and in total.}
 
 \section{Every held-out set}
 \label{app:sets}

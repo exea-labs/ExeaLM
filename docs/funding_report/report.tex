@@ -92,7 +92,7 @@ We plan to release the weights, the code, the data and the library, each under i
 \paragraph{What is not shown yet.}
 Our largest finished models have 3B parameters, with one seed at that size, and ExeaLM's training took 8\% longer than the Qwen3.5-style model's (91.7 against 84.8 hours on four H100s); every comparison is at equal training steps and tokens.
 On windows read alone, ExeaLM's lead shrank with size from 2.8\% at 0.1B to 0.6\% at 0.5B, and stayed at 0.6\% at 3B; with training length it is 0.6\% at 0.1B trained for 110 tokens per parameter (2 seeds). On long documents read as a stream it is 3.6\% to 5.3\% at every size and length tested.
-The finished 3B pair's library scores arrive on 1 December; the library results so far are from 0.1B, 0.5B and a 3B checkpoint a third of the way through pretraining.
+The library results are from 0.1B, 0.5B and 3B, one seed at 3B, on held-out questions written by the same model that wrote the entries, and on four sets of questions written by people.
 No model we trained finds a pass key two or more windows back: exact retrieval from far back is not solved at these sizes.
 With no library, the released Qwen3.5-9B-Base is far ahead of our 0.25B model (0.674 against 1.011 bits per byte, seed 0).
 So the 9B claim is for the model with its library, and every benchmark will be reported with and without the library.
@@ -118,7 +118,7 @@ Each 512-token window is read with the attention keys and values of the window b
 Exact attention therefore reaches one window back, and older text reaches the model through the carried state.
 For facts it reads a library.
 A keyword search picks the best entry for the question and places it before the question, a method called retrieval-augmented generation (RAG).
-Library v2 will add the best real passage as well.
+Library v2 adds the best real passage as well.
 
 The model is mostly a standard transformer.
 Every layer but one is attention with four published changes: an output gate, normalized queries and keys (QK-norm), value residual (ResFormer) and exclusive self-attention (XSA).
@@ -319,7 +319,7 @@ Size & Model & Recall & Code next line & Pass key, same window & One window back
 \end{figure}
 
 Against the Qwen3.5-style model ExeaLM is ahead on every task at every size: 10\% to 14\% more recalls (p below $10^{-40}$ at each size from 0.1B to 0.5B), 7\% to 11\% more code lines, and the pass key more often at every size.
-The pass key one window back grows with size, from 0.08 at 0.1B to 0.27 at 0.25B and 0.5B and 0.94 at 3B, while the Qwen3.5-style model never finds it; at 16 windows the 3B ExeaLM still finds it 84\% of the time (\sect{41}).
+The pass key one window back grows with size, from 0.08 at 0.1B to 0.27 at 0.25B and 0.5B and 0.94 at 3B, while the Qwen3.5-style model never finds it; in documents 16 windows long the 3B ExeaLM still finds it one window back 84\% of the time (\sect{41}).
 The recall lead holds as the models grow, while the lead in bits per byte on windows alone shrinks.
 Against the attention-only control, recall and code are even. The pass key one window back is not: 0.281 against 0.094 (p = $3\times10^{-8}$). Read window by window with nothing carried, the gap is small and not significant, so what the TONN layer adds is carried across windows.
 The Qwen3.5-style model never trained on streams, by our choice of baseline; the attention-only control did, and shares ExeaLM's recall lead.
@@ -371,13 +371,13 @@ It was checked against every held-out set and 14 benchmarks.
 
 \begin{table}[!htb]
 \centering\small
-\caption{Library v2 (\texttt{docs/library.md}). The written tier is being written now. The human tier is built and is 25 billion tokens.}
+\caption{Library v2 (\texttt{docs/library.md}). Both tiers are built. The human tier is 25 billion tokens.}
 \label{tab:libv2}
 \begin{tabularx}{\linewidth}{@{}l L l L@{}}
 \toprule
 Tier & What & Size & State \\
 \midrule
-Written & entries by DeepSeek-V4-Flash on 150,000 research and 50,000 code topics, each with questions and adaptation tasks & about 200M tokens & writing on Expanse (job 56091937) \\
+Written & entries by DeepSeek-V4-Flash on 150,000 research and 50,000 code topics, each with questions and adaptation tasks & about 200M tokens & done: 145,376 research and 48,936 code entries \\
 Written & v1: 18,545 entries by Qwen3-30B-A3B & 8M tokens & done, public \\
 Human & passages of real text: 44\% research, 28\% Wikipedia, 21\% code from about 2M repositories, 4\% Q\&A, 2\% math (rounded) & 25.0B tokens, 36.8M passages & done; 18.8B tokens public \\
 \bottomrule
@@ -449,7 +449,7 @@ The library's next stage is therefore a gate that picks what the reader gets.
 Its first version, trained on the 0.5B reader's own hindsight, adds 4.2 F1 points on MuSiQue at 0.5B (19.3 against 15.0, at the same time per question) and 2.2 at 3B; ranked by the same hindsight with the answer known, the top two paragraphs beat the annotators' evidence on HotpotQA at both sizes (\sect{40}).
 On research code the general library does not help: with its paragraphs, Qwen3.5-9B-Base passes 15 of SciCode's 288 test steps against 28 with none, while the scientists' own background for each step raises it to 38 (\sect{39}).
 A first science-and-code tier (1,071 entries on methods, each with its equations and code that passed its own check, \sect{42}) costs half as much but still costs: 21 steps with its top entries against 28 with none.
-Entries about a related method do not give a step what it needs, and the background written for the step does; step-specific knowledge and a gate that can give nothing are the next versions.
+Entries about a related method do not give a step what it needs, and the background written for the step does. A second tier built from the documentation of numpy, scipy and sympy (2,899 function cards, matched to what a step imports or what the model's own draft calls) removes most of the cost, 26 to 27 steps against 28, and adds nothing (\sect{44}). The 9B lacks the step's science, not the libraries' interfaces; short derivations per sub-method and a gate that can give nothing are the next versions.
 
 With the paper in hand, the finished 3B ExeaLM after library post-training answers QASPER at 0.738 bits per byte from E5's paragraphs and 0.686 after three rounds of drafting an answer and searching again, against 0.771 and 0.729 for the Qwen3.5-style 3B: 4\% to 6\% lower at every stage, and 22\% below Qwen3.5-9B without the paper (0.945; the 9B given E5's paragraphs reaches 0.640; \sect{43}).
 
@@ -492,7 +492,7 @@ This section lists those, and the fixes we had to make.
 \paragraph{A multi-GPU bug (\sect{17}).}
 In the training script, a loop variable was overwritten, so runs on several GPUs with gradient accumulation did not average their gradients.
 The in-run check recorded the GPUs' copies drifting apart, and the 0.5B baselines scored worse than their 0.25B versions.
-The bug voided the first 0.5B runs, the 0.5B and 3B learning-rate checks and the 3B pair's first 1,100 steps, about 190 GPU-hours.
+The bug voided the first 0.5B runs, the 0.5B and 3B learning-rate checks and the 3B pair's first 1,100 steps: 196 GPU-hours by Slurm's records, failed starts included.
 A test now fails on the old code, and every void run was restarted with the fix.
 Runs on one GPU, which include every 0.1B, 0.25B and library result, were not affected.
 
@@ -602,7 +602,7 @@ They are not part of the funded 9B run.
 
 Table~\ref{tab:tiers} prices two tiers at the prices of Section~2.6.
 The reserve is 30\%, the low end of the 30 to 50\% that \texttt{docs/budget.md} adds to rented runs for restarts, evaluation and data loading.
-The study itself lost about 190 of its 2,000 GPU-hours, about 10\%, to one bug.
+The study itself lost 196 of its 2,000 GPU-hours, about 10\%, to one bug, and used 1,660 in all (Slurm's records, \texttt{gpu\_hours.json}).
 
 \begin{table}[H]
 \centering\small
@@ -643,7 +643,7 @@ When & Milestone & Paid by \\
 28 November 2026 & Done: the 0.5B run at 20 tokens per parameter (ExeaLM, its attention-only control, the Qwen3.5-style model; \sect{32}) & NAIRR \\
 30 November 2026 & Done: the 3B pair, ahead on 17 of 18 sets and on all 18 long-document sets, above the lead predicted for it; the scaling fit and 9B projection (\sect{41}) & NAIRR \\
 30 November 2026 & Done: the science-and-code tier, first version (\sect{42}); not adopted & NAIRR \\
-1 December 2026 & The 3B pair with library post-training & NAIRR \\
+30 November 2026 & Done: the 3B pair with library post-training, 10\% lower than the Qwen3.5-style 3B with the same library (\sect{43}) & NAIRR \\
 Next, before funding & The gate's second version; evaluation and 0.5B experiments on the lab's Mac Studio & NAIRR, own hardware \\
 Month 1 & The 1T-token data build; weight splitting in the training code; a speed test at full cluster size & Tier 1 \\
 Months 2 and 3 & Pretraining, about 25 days on 128 H100s & Tier 1 \\
@@ -667,8 +667,8 @@ The 9B trains on far fewer tokens than Qwen3.5-9B (\sect{18}, \texttt{docs/post\
 The claim is the system with its library. Every benchmark is reported with and without the library, side by side. Every baseline gets the same library and search. Passages that share a 13-token window with any of 14 benchmarks are never given (10 of v1's 18,545 entries). Results with the library are claimed only on benchmarks checked this way. \\
 The lead on windows alone shrinks with size and with training length: 0.6\% at 0.5B, 0.35\% at 0.5B trained to 20 tokens per parameter (one seed), and 0.6\% at 0.1B trained to 110 (2 seeds). &
 The 3B result is in: the lead on windows alone stopped shrinking (0.6\% at 0.5B and at 3B), the long-document lead held (3.7\% at 3B) above what the fit to the smaller runs predicted, and the pass key one window back rose to 0.94. The refitted long-document lead is 2.2\% to 2.6\% at the 9B run. \\
-ExeaLM's edge in using the library is measured at 0.1B, 0.5B and a 3B checkpoint. &
-The finished 3B pair with the same library post-training is scored on 1 December. If the edge fades, the library still helps any model and ships as an open data set. \\
+ExeaLM's edge in using the library is measured at 0.1B, 0.5B and 3B, one seed at 3B. &
+The finished 3B pair kept the edge (0.199 against 0.221, one seed, \sect{43}). If it fades at 9B, the library still helps any model and ships as an open data set. \\
 The library's questions come from the model that wrote its entries, which suits retrieval. &
 External benchmarks (QASPER, BigCodeBench, DS-1000), and a new test on held-out documents that no entry was written from. \\
 A 9B trained on the full recipe will have read much of the human tier, which is the recipe's text outside the study's slice. &
@@ -752,7 +752,7 @@ DeepSeek-V4-Flash, 13B used per token & \texttt{docs/post\_training.md}, section
 Stream phase at 1.2 times the cost & \sect{2} \\
 All rows of Appendix C & \texttt{nine\_b.json} \\
 H100 prices \$2.69 and \$3.99; reserve of 30 to 50\% & \texttt{docs/budget.md}, ``What it costs to rent'' \\
-Multi-GPU bug, about 190 GPU-hours & \sect{17} \\
+Multi-GPU bug, 196 GPU-hours; 1,660 used in all & \sect{17}, \sect{37}, \texttt{gpu\_hours.json} \\
 TONN layer against attention: 1.1566, 1.1574 & \sect{19}, \texttt{text\_100m\_strong.json} \\
 \phantom{TONN layer against attention: }1.0955, 1.0968 and 1.0726, 1.0737 & \sect{19}, \texttt{stream8\_100m\_strong.json}, \texttt{stream32\_100m.json} \\
 \phantom{TONN layer against attention: }long run 1.0316, 1.0348 & \sect{19} \\

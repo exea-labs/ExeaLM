@@ -1550,17 +1550,32 @@ nothing (0.4191 against 0.4178). The retrieved tasks share the question's reason
 library helps through its facts (the entry, section 28), not through other questions' worked answers. The bet is
 dropped.
 
-## 37. GPU-hours
+## 37. GPU-hours (`experiments/expanse/gpu_hours.py`, `gpu_hours.json`)
 
-Slurm counts 1,316 GPU-hours used by 28 November, 16:05 (`sacct -A fli100 -X`, GPUs times elapsed time); the NAIRR
-portal still shows none. Committed: about 240 for the rest of the 3B pair, about 50 for its scoring
-(`experiments/expanse/after_3b.sh`), a few for the jobs running. That leaves about 390 of the 2,000 by Slurm's count.
-Expanse's submit check counts every running and queued job's whole time limit against the balance, and with the 3B
-pair running it accepted only 16 to 30 GPU-hours of new requests (four GPUs for 4 hours yes, for 8 hours no; one GPU
-for 12 hours no), so its balance may be lower: 100 to 200 after the 3B pair. The 3B scoring is queued as two
-15-minute launchers that submit the real jobs once training ends. Probing the balance with held jobs is avoided:
-cancelled probes may hold balance until SDSC reconciles. Another 3B pair (about 400) or the 9B (about 68,000) needs
-the NAIRR supplement.
+Slurm's records through 30 November 2026, 20:57 (`sacct -A fli100 -X`, GPUs times elapsed time, every job charged:
+279 finished, 53 failed, 33 cancelled): **1,659.8 of 2,000 GPU-hours used in 365 jobs, 340 left.** The forecast after
+the 0.5B runs was about 1,500. The NAIRR portal showed none on 28 November.
+
+| Part | Jobs | GPU-hours |
+|---|---|---|
+| 3B pair, ExeaLM (seed 0, one node of four GPUs, 92 hours) | 2 | 368.7 |
+| 3B pair, Qwen3.5-style (seed 0, one node of four GPUs, 85 hours) | 2 | 341.1 |
+| 0.5B at 20 tokens per parameter, three designs | 5 | 231.2 |
+| 0.5B at 4.1 tokens per parameter, three designs, two seeds | 10 | 88.1 |
+| 0.1B at 111 tokens per parameter, two seeds, and the attention-only control | 8 | 89.2 |
+| 0.1B and 0.25B curve, layouts, mixes and controls (one GPU each) | 41 | 55.0 |
+| Learning-rate checks (after the fix; 0.1B and 0.25B on one GPU) | 38 | 47.5 |
+| Library post-training, 0.1B to 3B | 35 | 101.2 |
+| Library writing, indexes and tiers | 41 | 55.3 |
+| Evaluation and scoring | 124 | 71.9 |
+| Speed and correctness checks, the 9B's speed on one node included | 16 | 14.9 |
+| Multi-GPU runs before the fix of 26 November (void, failed starts included; section 17) | 43 | 195.7 |
+| **Total** | **365** | **1,659.8** |
+
+The 3B pair is 43% of the total. The bug cost 196 (section 17 estimated about 190), 12% of what was used. By GPU
+count: 1,260 GPU-hours ran on four-GPU nodes, 272 on one GPU, 123 on two. Expanse's submit check counts queued and
+running jobs' whole time limits against the balance, so its own figure may be lower than 340. Another 3B pair (about
+710) or the 9B (about 75,000) needs the NAIRR supplement or other compute.
 
 ## 38. Next
 
@@ -1850,3 +1865,45 @@ ExeaLM is lower on 14 of 16 rows, most on code (4.3% to 8.6%) and with the evide
 only with no help on PubMedQA and QASPER (1.2%). On equal terms Qwen3.5-9B, trained on about 36T tokens against our
 11.2B, is well ahead on every set (its bits per byte are 0.65 to 0.87 of ours); the 3B ExeaLM given the paper's
 paragraphs (0.851) is below the 9B given nothing (0.945).
+
+## 44. A research-code tier from the libraries' own documentation (job 56171714; `scicode_qwen35_9b_api.json`)
+
+`experiments/library/api_tier.py`, built on the Mac Studio in 11 seconds with no model writing anything: a card for each
+public function of numpy 1.26.4, scipy 1.13.1 and sympy 1.14 (with math, cmath and itertools), the versions SciCode's
+tests run. A card is the function's full name and signature, its docstring's summary, parameters and returns, and its
+first example (median 630 characters). 2,910 cards; 11 that share a 13-word window with SciCode text are dropped,
+leaving 2,899. A step's cards are found by what the step asks, three ways:
+
+- **deps**: the cards for the functions the problem imports by name (`from scipy.linalg import expm`), for the 73 of
+  288 steps whose problem imports any; nothing for the rest.
+- **draft**: deps, then the cards for the numpy, scipy and sympy functions that the 9B's own code for the step calls,
+  from its run with no evidence (section 39), with common ones such as `np.array` left out (draft and search). 120
+  steps get cards.
+- **api**: deps, then E5-large-v2's nearest cards to the step's description and function header, up to 4 cards in
+  4,000 characters, for every step.
+
+Qwen3.5-9B-Base, SciCode's 288 test steps, the protocol of section 39; none and background are section 39's
+generations, tested again in the same run:
+
+| Evidence | Steps passed | Against none | Gained, lost |
+|---|---|---|---|
+| None | 28 (9.7%) | | |
+| deps | 27 (9.4%) | -0.3 (-1.2 to 0.0) | 0, 1 |
+| draft | 26 (9.0%) | -0.7 (-1.8 to 0.0) | 0, 2 |
+| api | 24 (8.3%) | -1.4 (-3.5 to +0.4) | 2, 6 |
+| The scientists' background for the step | 37 (12.8%) | +3.1 (-0.3 to +6.9) | 14, 5 |
+
+- **The cards remove most of the cost and add nothing.** The general library cost 4.5 to 4.9 points (section 39) and
+  the science tier 2.4 to 3.1 (section 42); the cards for the functions a step uses cost 0.3 to 0.7, with intervals
+  reaching zero. The draft arm changed the prompt of 120 steps and the outcome of 2 (both lost). Given the
+  documentation of the functions it calls, the 9B writes the same code: what it lacks on SciCode is not the
+  libraries' interfaces.
+- **The nearest cards by meaning are often unrelated** (a molecular-dynamics step drew Legendre grids and an ODE
+  stepper), and cost more.
+- **What helps is the step's science.** The background gains 14 steps and loses 5: it names the equation, the units
+  and the boundary conditions a step needs. No tier so far holds that for a step it was not written for.
+- **Test noise**: background's code is the same generation as in section 39, and one step (14.2) passed there and
+  failed here, so one step either way is the runner's noise.
+- Not adopted. Next: short derivations per sub-method (an equation, its units, its conditions), found with the
+  model's draft as the query, and the gate deciding when to give nothing (section 40). The job took 0.6 GPU-hours,
+  after section 37's accounting.

@@ -1,0 +1,19 @@
+% Shared layout for Exea Labs reports, after the NAIRR Pilot request of 15 November 2026 (ExeaLM_nairr/preamble.tex).
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage{graphicx,booktabs,tabularx,enumitem,titlesec,xcolor,array,caption}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=1.4em}
+\setlength{\parskip}{4pt}\setlength{\parindent}{0pt}
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{8pt}{3pt}\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\doctitle}[2]{{\Large\bfseries #1\par}\vspace{2pt}{\normalsize #2\par}\vspace{2pt}\hrule\vspace{6pt}}
+\newcommand{\proj}{ExeaLM: an open language model for research and code}
+\newcommand{\fillin}[1]{\textcolor{red}{[#1]}}
+\newcommand{\sect}[1]{\S#1}
+\input{results}

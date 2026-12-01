@@ -1,0 +1,3019 @@
+{
+ "source": "sacct -A fli100 -X, GPUs (AllocTRES gres/gpu) times ElapsedRaw",
+ "fix": "2026-11-26T08:15:00",
+ "through": "2026-11-30T20:56:44",
+ "jobs": 365,
+ "states": {
+  "COMPLETED": 279,
+  "FAILED": 53,
+  "CANCELLED": 33
+ },
+ "total": 1659.8,
+ "allocation": 2000,
+ "left": 340.2,
+ "by_gpus": {
+  "0": 0.0,
+  "1": 271.9,
+  "2": 122.9,
+  "3": 1.6,
+  "4": 1260.3,
+  "8": 1.0,
+  "16": 2.1
+ },
+ "categories": [
+  {
+   "key": "3b_exealm",
+   "label": "3B pair, ExeaLM (seed 0, one node of four GPUs)",
+   "hours": 368.7,
+   "jobs": 2
+  },
+  {
+   "key": "3b_qwen",
+   "label": "3B pair, Qwen3.5-style (seed 0, one node of four GPUs)",
+   "hours": 341.1,
+   "jobs": 2
+  },
+  {
+   "key": "500m_20x",
+   "label": "0.5B at 20 tokens per parameter, three designs",
+   "hours": 231.2,
+   "jobs": 5
+  },
+  {
+   "key": "500m_4x",
+   "label": "0.5B at 4.1 tokens per parameter, three designs, two seeds",
+   "hours": 88.1,
+   "jobs": 10
+  },
+  {
+   "key": "100m_111x",
+   "label": "0.1B at 111 tokens per parameter, two seeds, and the attention-only control",
+   "hours": 89.2,
+   "jobs": 8
+  },
+  {
+   "key": "curve_small",
+   "label": "0.1B and 0.25B curve, layouts, mixes and controls (one GPU each)",
+   "hours": 55.0,
+   "jobs": 41
+  },
+  {
+   "key": "lr",
+   "label": "Learning-rate checks (after the fix; 0.1B and 0.25B on one GPU)",
+   "hours": 47.5,
+   "jobs": 38
+  },
+  {
+   "key": "post",
+   "label": "Library post-training, 0.1B to 3B",
+   "hours": 101.2,
+   "jobs": 35
+  },
+  {
+   "key": "library",
+   "label": "Library writing, indexes and tiers",
+   "hours": 55.3,
+   "jobs": 41
+  },
+  {
+   "key": "eval",
+   "label": "Evaluation and scoring",
+   "hours": 71.9,
+   "jobs": 124
+  },
+  {
+   "key": "checks",
+   "label": "Speed and correctness checks, the 9B's speed on one node included",
+   "hours": 14.9,
+   "jobs": 16
+  },
+  {
+   "key": "void",
+   "label": "Multi-GPU runs before the fix of 26 November (void, failed starts included)",
+   "hours": 195.7,
+   "jobs": 43
+  }
+ ],
+ "per_job": [
+  {
+   "id": "56074172",
+   "name": "exealm-first",
+   "gpus": 4,
+   "hours": 3.76,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56074612",
+   "name": "exealm-compile",
+   "gpus": 4,
+   "hours": 1.4,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56074735",
+   "name": "exealm-ablate",
+   "gpus": 4,
+   "hours": 2.7,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56074736",
+   "name": "exealm-lr_exealm_100m_0.0003",
+   "gpus": 1,
+   "hours": 0.61,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074737",
+   "name": "exealm-lr_llama_100m_0.0003",
+   "gpus": 1,
+   "hours": 0.34,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074738",
+   "name": "exealm-lr_qwen_100m_0.0003",
+   "gpus": 1,
+   "hours": 0.95,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074739",
+   "name": "exealm-lr_exealm_100m_0.0006",
+   "gpus": 1,
+   "hours": 0.61,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074740",
+   "name": "exealm-lr_llama_100m_0.0006",
+   "gpus": 1,
+   "hours": 0.34,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074741",
+   "name": "exealm-lr_qwen_100m_0.0006",
+   "gpus": 1,
+   "hours": 0.96,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074742",
+   "name": "exealm-lr_exealm_100m_0.001",
+   "gpus": 1,
+   "hours": 0.61,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074743",
+   "name": "exealm-lr_llama_100m_0.001",
+   "gpus": 1,
+   "hours": 0.33,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074744",
+   "name": "exealm-lr_qwen_100m_0.001",
+   "gpus": 1,
+   "hours": 0.95,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074745",
+   "name": "exealm-lr_exealm_250m_0.0003",
+   "gpus": 1,
+   "hours": 1.14,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074840",
+   "name": "exealm-lr_llama_250m_0.0003",
+   "gpus": 1,
+   "hours": 0.59,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074841",
+   "name": "exealm-lr_qwen_250m_0.0003",
+   "gpus": 1,
+   "hours": 1.71,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074842",
+   "name": "exealm-lr_exealm_250m_0.0006",
+   "gpus": 1,
+   "hours": 1.12,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074843",
+   "name": "exealm-lr_llama_250m_0.0006",
+   "gpus": 1,
+   "hours": 0.56,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074844",
+   "name": "exealm-lr_qwen_250m_0.0006",
+   "gpus": 1,
+   "hours": 1.67,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074845",
+   "name": "exealm-lr_exealm_250m_0.001",
+   "gpus": 1,
+   "hours": 1.12,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56074846",
+   "name": "exealm-lr_exealm_500m_0.0003",
+   "gpus": 4,
+   "hours": 2.12,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56074847",
+   "name": "exealm-lr_llama_500m_0.0003",
+   "gpus": 4,
+   "hours": 0.34,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56074848",
+   "name": "exealm-lr_qwen_500m_0.0003",
+   "gpus": 4,
+   "hours": 0.54,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56074849",
+   "name": "exealm-lr_exealm_500m_0.0006",
+   "gpus": 4,
+   "hours": 2.12,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56074850",
+   "name": "exealm-lr_llama_500m_0.0006",
+   "gpus": 4,
+   "hours": 0.34,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56074851",
+   "name": "exealm-lr_qwen_500m_0.0006",
+   "gpus": 4,
+   "hours": 0.54,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56074964",
+   "name": "exealm-lr_exealm_500m_0.001",
+   "gpus": 4,
+   "hours": 2.11,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56075088",
+   "name": "exealm-lr_llama_250m_0.001",
+   "gpus": 1,
+   "hours": 0.43,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56075089",
+   "name": "exealm-lr_qwen_250m_0.001",
+   "gpus": 1,
+   "hours": 0.76,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56075258",
+   "name": "exealm-lr_llama_500m_0.0003",
+   "gpus": 4,
+   "hours": 0.25,
+   "state": "CANCELLED",
+   "cat": "void"
+  },
+  {
+   "id": "56075260",
+   "name": "exealm-lr_qwen_500m_0.0003",
+   "gpus": 4,
+   "hours": 0.19,
+   "state": "CANCELLED",
+   "cat": "void"
+  },
+  {
+   "id": "56075262",
+   "name": "exealm-lr_llama_500m_0.0006",
+   "gpus": 0,
+   "hours": 0.0,
+   "state": "CANCELLED",
+   "cat": "lr"
+  },
+  {
+   "id": "56075479",
+   "name": "exealm-lr_qwen_500m_0.0006",
+   "gpus": 0,
+   "hours": 0.0,
+   "state": "CANCELLED",
+   "cat": "lr"
+  },
+  {
+   "id": "56075480",
+   "name": "exealm-lr_llama_500m_0.001",
+   "gpus": 0,
+   "hours": 0.0,
+   "state": "CANCELLED",
+   "cat": "lr"
+  },
+  {
+   "id": "56075482",
+   "name": "exealm-lr_qwen_500m_0.001",
+   "gpus": 0,
+   "hours": 0.0,
+   "state": "CANCELLED",
+   "cat": "lr"
+  },
+  {
+   "id": "56075530",
+   "name": "exealm-lr_llama_500m_0.0003",
+   "gpus": 4,
+   "hours": 1.14,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56075531",
+   "name": "exealm-lr_qwen_500m_0.0003",
+   "gpus": 4,
+   "hours": 3.1,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56075532",
+   "name": "exealm-lr_llama_500m_0.0006",
+   "gpus": 4,
+   "hours": 1.15,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56075533",
+   "name": "exealm-lr_qwen_500m_0.0006",
+   "gpus": 4,
+   "hours": 3.09,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56075534",
+   "name": "exealm-lr_llama_500m_0.001",
+   "gpus": 4,
+   "hours": 1.14,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56075535",
+   "name": "exealm-lr_qwen_500m_0.001",
+   "gpus": 4,
+   "hours": 3.1,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56075772",
+   "name": "exealm-lr_exealm_3b_0.0003",
+   "gpus": 4,
+   "hours": 0.28,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56075989",
+   "name": "exealm-lr_qwen_3b_0.0003",
+   "gpus": 4,
+   "hours": 0.29,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56076078",
+   "name": "exealm-lr_exealm_3b_0.0006",
+   "gpus": 4,
+   "hours": 0.28,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56076079",
+   "name": "exealm-lr_qwen_3b_0.0006",
+   "gpus": 4,
+   "hours": 0.28,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56076313",
+   "name": "exealm-lr_exealm_3b_0.0003",
+   "gpus": 0,
+   "hours": 0.0,
+   "state": "CANCELLED",
+   "cat": "lr"
+  },
+  {
+   "id": "56076314",
+   "name": "exealm-lr_qwen_3b_0.0003",
+   "gpus": 0,
+   "hours": 0.0,
+   "state": "CANCELLED",
+   "cat": "lr"
+  },
+  {
+   "id": "56076315",
+   "name": "exealm-lr_qwen_3b_0.0006",
+   "gpus": 0,
+   "hours": 0.0,
+   "state": "CANCELLED",
+   "cat": "lr"
+  },
+  {
+   "id": "56076348",
+   "name": "exealm-lr_exealm_3b_0.0003",
+   "gpus": 4,
+   "hours": 6.69,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56076349",
+   "name": "exealm-lr_qwen_3b_0.0003",
+   "gpus": 4,
+   "hours": 8.4,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56076350",
+   "name": "exealm-lr_exealm_3b_0.0006",
+   "gpus": 4,
+   "hours": 6.74,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56076351",
+   "name": "exealm-lr_qwen_3b_0.0006",
+   "gpus": 4,
+   "hours": 8.44,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56076934",
+   "name": "exealm-exealm_100m_4.1x_s0",
+   "gpus": 1,
+   "hours": 0.86,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56076935",
+   "name": "exealm-llama_100m_4.1x_s0",
+   "gpus": 1,
+   "hours": 0.32,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56076936",
+   "name": "exealm-qwen_100m_4.1x_s0",
+   "gpus": 1,
+   "hours": 0.6,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56076937",
+   "name": "exealm-exealm_100m_4.1x_s1",
+   "gpus": 1,
+   "hours": 0.89,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56076938",
+   "name": "exealm-llama_100m_4.1x_s1",
+   "gpus": 1,
+   "hours": 0.34,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56076939",
+   "name": "exealm-qwen_100m_4.1x_s1",
+   "gpus": 1,
+   "hours": 0.62,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56076940",
+   "name": "exealm-exealm_100m_4.1x_s2",
+   "gpus": 1,
+   "hours": 0.89,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56076941",
+   "name": "exealm-llama_100m_4.1x_s2",
+   "gpus": 1,
+   "hours": 0.37,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56076942",
+   "name": "exealm-qwen_100m_4.1x_s2",
+   "gpus": 1,
+   "hours": 0.61,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56076946",
+   "name": "exealm-llama_250m_4.1x_s0",
+   "gpus": 1,
+   "hours": 1.43,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56076948",
+   "name": "exealm-llama_250m_4.1x_s1",
+   "gpus": 1,
+   "hours": 1.43,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56076950",
+   "name": "exealm-llama_250m_4.1x_s2",
+   "gpus": 1,
+   "hours": 1.43,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56076952",
+   "name": "exealm-llama_500m_4.1x_s0",
+   "gpus": 4,
+   "hours": 7.12,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56076953",
+   "name": "exealm-qwen_500m_4.1x_s0",
+   "gpus": 4,
+   "hours": 13.76,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56077085",
+   "name": "exealm-qwen_250m_4.1x_s0",
+   "gpus": 1,
+   "hours": 2.71,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56077551",
+   "name": "exealm-layout",
+   "gpus": 4,
+   "hours": 1.36,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56077552",
+   "name": "exealm-qwen_250m_4.1x_s1",
+   "gpus": 1,
+   "hours": 2.66,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56077556",
+   "name": "exealm-qwen_250m_4.1x_s2",
+   "gpus": 1,
+   "hours": 2.66,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56077557",
+   "name": "exealm-llama_500m_4.1x_s1",
+   "gpus": 4,
+   "hours": 7.11,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56077558",
+   "name": "exealm-qwen_100m_111x_s0",
+   "gpus": 1,
+   "hours": 3.99,
+   "state": "FAILED",
+   "cat": "100m_111x"
+  },
+  {
+   "id": "56080502",
+   "name": "exealm-library",
+   "gpus": 1,
+   "hours": 0.37,
+   "state": "CANCELLED",
+   "cat": "library"
+  },
+  {
+   "id": "56080881",
+   "name": "exealm-qwen_500m_4.1x_s1",
+   "gpus": 4,
+   "hours": 13.34,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56080975",
+   "name": "exealm-library",
+   "gpus": 1,
+   "hours": 0.17,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56081004",
+   "name": "exealm-layout2",
+   "gpus": 4,
+   "hours": 0.23,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56081126",
+   "name": "exealm-layout2",
+   "gpus": 4,
+   "hours": 1.4,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56081223",
+   "name": "exealm-library",
+   "gpus": 1,
+   "hours": 0.25,
+   "state": "CANCELLED",
+   "cat": "library"
+  },
+  {
+   "id": "56081231",
+   "name": "exealm-qwen_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 0.24,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56081282",
+   "name": "exealm-library",
+   "gpus": 1,
+   "hours": 0.12,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56081439",
+   "name": "exealm-library",
+   "gpus": 1,
+   "hours": 1.49,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56081618",
+   "name": "exealm-qwen_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 1.78,
+   "state": "CANCELLED",
+   "cat": "void"
+  },
+  {
+   "id": "56081770",
+   "name": "exealm-fla",
+   "gpus": 1,
+   "hours": 0.05,
+   "state": "FAILED",
+   "cat": "checks"
+  },
+  {
+   "id": "56081833",
+   "name": "exealm-fla",
+   "gpus": 1,
+   "hours": 0.09,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56081885",
+   "name": "exealm-qwen_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 4.9,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56082022",
+   "name": "exealm-exealm_mid_100m_4.1x_s0",
+   "gpus": 1,
+   "hours": 0.81,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082023",
+   "name": "exealm-exealm_midstream_100m_4.1x_s0",
+   "gpus": 1,
+   "hours": 0.84,
+   "state": "FAILED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082024",
+   "name": "exealm-exealm_mid_100m_4.1x_s1",
+   "gpus": 1,
+   "hours": 0.8,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082026",
+   "name": "exealm-exealm_midstream_100m_4.1x_s1",
+   "gpus": 1,
+   "hours": 0.83,
+   "state": "FAILED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082027",
+   "name": "exealm-exealm_mid_100m_4.1x_s2",
+   "gpus": 1,
+   "hours": 0.8,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082028",
+   "name": "exealm-exealm_midstream_100m_4.1x_s2",
+   "gpus": 1,
+   "hours": 0.83,
+   "state": "FAILED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082103",
+   "name": "exealm-exealm_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 2.27,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56082104",
+   "name": "exealm-exealm_250m_4.1x_s0",
+   "gpus": 1,
+   "hours": 0.56,
+   "state": "FAILED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082105",
+   "name": "exealm-exealm_250m_4.1x_s1",
+   "gpus": 1,
+   "hours": 0.06,
+   "state": "FAILED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082106",
+   "name": "exealm-exealm_250m_4.1x_s2",
+   "gpus": 1,
+   "hours": 0.06,
+   "state": "FAILED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082107",
+   "name": "exealm-exealm_500m_4.1x_s0",
+   "gpus": 4,
+   "hours": 0.0,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56082108",
+   "name": "exealm-exealm_500m_4.1x_s1",
+   "gpus": 4,
+   "hours": 0.0,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56082109",
+   "name": "exealm-exealm_100m_111x_s0",
+   "gpus": 1,
+   "hours": 0.06,
+   "state": "FAILED",
+   "cat": "100m_111x"
+  },
+  {
+   "id": "56082571",
+   "name": "exealm-qwen_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 5.77,
+   "state": "CANCELLED",
+   "cat": "void"
+  },
+  {
+   "id": "56082572",
+   "name": "exealm-exealm_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 5.77,
+   "state": "CANCELLED",
+   "cat": "void"
+  },
+  {
+   "id": "56082573",
+   "name": "exealm-qwen_500m_4.1x_s0",
+   "gpus": 4,
+   "hours": 22.36,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56082574",
+   "name": "exealm-qwen_500m_4.1x_s1",
+   "gpus": 4,
+   "hours": 22.3,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56082575",
+   "name": "exealm-exealm_500m_4.1x_s0",
+   "gpus": 4,
+   "hours": 13.4,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56082576",
+   "name": "exealm-exealm_500m_4.1x_s1",
+   "gpus": 4,
+   "hours": 13.44,
+   "state": "COMPLETED",
+   "cat": "void"
+  },
+  {
+   "id": "56082577",
+   "name": "exealm-qwen_100m_111x_s0",
+   "gpus": 1,
+   "hours": 10.85,
+   "state": "COMPLETED",
+   "cat": "100m_111x"
+  },
+  {
+   "id": "56082578",
+   "name": "exealm-exealm_250m_4.1x_s0",
+   "gpus": 1,
+   "hours": 3.83,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082579",
+   "name": "exealm-exealm_midstream_100m_4.1x_s0",
+   "gpus": 1,
+   "hours": 0.84,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082580",
+   "name": "exealm-exealm_midstream_100m_4.1x_s1",
+   "gpus": 1,
+   "hours": 0.82,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082581",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 0.83,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56082586",
+   "name": "exealm-graft-100m",
+   "gpus": 1,
+   "hours": 0.0,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56082587",
+   "name": "exealm-libpost_rg_100m",
+   "gpus": 1,
+   "hours": 0.14,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56082588",
+   "name": "exealm-libpost_exealm_100m",
+   "gpus": 1,
+   "hours": 0.15,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56082589",
+   "name": "exealm-libpost_qwen_100m",
+   "gpus": 1,
+   "hours": 0.21,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56082590",
+   "name": "exealm-libscore-100m",
+   "gpus": 1,
+   "hours": 0.14,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56082591",
+   "name": "exealm-exealm_250m_4.1x_s1",
+   "gpus": 1,
+   "hours": 3.82,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082592",
+   "name": "exealm-exealm_250m_4.1x_s2",
+   "gpus": 1,
+   "hours": 3.82,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56082593",
+   "name": "exealm-exealm_100m_111x_s0",
+   "gpus": 1,
+   "hours": 20.61,
+   "state": "COMPLETED",
+   "cat": "100m_111x"
+  },
+  {
+   "id": "56082717",
+   "name": "exealm-libbm25-100m",
+   "gpus": 0,
+   "hours": 0.0,
+   "state": "CANCELLED",
+   "cat": "eval"
+  },
+  {
+   "id": "56082719",
+   "name": "exealm-libbm25-100m",
+   "gpus": 1,
+   "hours": 0.17,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56082787",
+   "name": "exealm-ragpack",
+   "gpus": 1,
+   "hours": 0.01,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56082788",
+   "name": "exealm-ragpost_exealm_100m",
+   "gpus": 1,
+   "hours": 0.13,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56082789",
+   "name": "exealm-ragpost_qwen_100m",
+   "gpus": 1,
+   "hours": 0.18,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56082790",
+   "name": "exealm-ragscore-100m",
+   "gpus": 1,
+   "hours": 0.1,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56082967",
+   "name": "exealm-qwen_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 0.57,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56082968",
+   "name": "exealm-exealm_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 0.48,
+   "state": "FAILED",
+   "cat": "void"
+  },
+  {
+   "id": "56083183",
+   "name": "exealm-ragpost_exealm_100m_s0",
+   "gpus": 1,
+   "hours": 0.15,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56083184",
+   "name": "exealm-ragpost_qwen_100m_s0",
+   "gpus": 1,
+   "hours": 0.19,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56083185",
+   "name": "exealm-ragscore-100m_s0",
+   "gpus": 1,
+   "hours": 0.1,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56083186",
+   "name": "exealm-ragpost_exealm_100m_s1",
+   "gpus": 1,
+   "hours": 0.13,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56083187",
+   "name": "exealm-ragpost_qwen_100m_s1",
+   "gpus": 1,
+   "hours": 0.18,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56083188",
+   "name": "exealm-ragscore-100m_s1",
+   "gpus": 1,
+   "hours": 0.1,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56083377",
+   "name": "exealm-exealm_100m_111x_s1",
+   "gpus": 1,
+   "hours": 13.89,
+   "state": "COMPLETED",
+   "cat": "100m_111x"
+  },
+  {
+   "id": "56083378",
+   "name": "exealm-qwen_100m_111x_s1",
+   "gpus": 1,
+   "hours": 13.75,
+   "state": "COMPLETED",
+   "cat": "100m_111x"
+  },
+  {
+   "id": "56083853",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 0.79,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56083871",
+   "name": "exealm-graft-100m",
+   "gpus": 1,
+   "hours": 0.0,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56083872",
+   "name": "exealm-boardpost_ag_100m",
+   "gpus": 1,
+   "hours": 0.14,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56083873",
+   "name": "exealm-boardpost_solo_100m",
+   "gpus": 1,
+   "hours": 0.17,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56083874",
+   "name": "exealm-boardpost_exealm_big",
+   "gpus": 1,
+   "hours": 0.23,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56083875",
+   "name": "exealm-boardpost_qwen_big",
+   "gpus": 1,
+   "hours": 0.09,
+   "state": "FAILED",
+   "cat": "post"
+  },
+  {
+   "id": "56084006",
+   "name": "exealm-boardpost_qwen_big",
+   "gpus": 1,
+   "hours": 0.3,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56084007",
+   "name": "exealm-boardscore-100m",
+   "gpus": 1,
+   "hours": 0.16,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56084393",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 0.49,
+   "state": "CANCELLED",
+   "cat": "eval"
+  },
+  {
+   "id": "56084410",
+   "name": "exealm-9b",
+   "gpus": 4,
+   "hours": 0.12,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56084411",
+   "name": "exealm-9b",
+   "gpus": 8,
+   "hours": 0.05,
+   "state": "CANCELLED",
+   "cat": "checks"
+  },
+  {
+   "id": "56084412",
+   "name": "exealm-9b",
+   "gpus": 16,
+   "hours": 0.1,
+   "state": "CANCELLED",
+   "cat": "checks"
+  },
+  {
+   "id": "56084519",
+   "name": "exealm-resumecheck",
+   "gpus": 2,
+   "hours": 0.05,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56084539",
+   "name": "exealm-qwen_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 4.23,
+   "state": "CANCELLED",
+   "cat": "void"
+  },
+  {
+   "id": "56084540",
+   "name": "exealm-exealm_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 4.23,
+   "state": "CANCELLED",
+   "cat": "void"
+  },
+  {
+   "id": "56084546",
+   "name": "exealm-9b",
+   "gpus": 4,
+   "hours": 0.13,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56084547",
+   "name": "exealm-9b",
+   "gpus": 8,
+   "hours": 0.91,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56084548",
+   "name": "exealm-9b",
+   "gpus": 16,
+   "hours": 1.98,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56084938",
+   "name": "exealm-lr_exealm_3b_0.0003",
+   "gpus": 4,
+   "hours": 5.83,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56084939",
+   "name": "exealm-lr_qwen_3b_0.0003",
+   "gpus": 4,
+   "hours": 4.95,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56084940",
+   "name": "exealm-lr_exealm_3b_0.0006",
+   "gpus": 4,
+   "hours": 5.81,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56084941",
+   "name": "exealm-lr_qwen_3b_0.0006",
+   "gpus": 4,
+   "hours": 4.97,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56084942",
+   "name": "exealm-lr_exealm_500m_0.0003",
+   "gpus": 1,
+   "hours": 1.69,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56084943",
+   "name": "exealm-lr_llama_500m_0.0003",
+   "gpus": 1,
+   "hours": 0.74,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56084944",
+   "name": "exealm-lr_qwen_500m_0.0003",
+   "gpus": 1,
+   "hours": 1.31,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56084945",
+   "name": "exealm-lr_exealm_500m_0.0006",
+   "gpus": 1,
+   "hours": 1.7,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56084946",
+   "name": "exealm-lr_llama_500m_0.0006",
+   "gpus": 1,
+   "hours": 0.71,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56084947",
+   "name": "exealm-lr_qwen_500m_0.0006",
+   "gpus": 1,
+   "hours": 1.29,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56084948",
+   "name": "exealm-lr_exealm_500m_0.001",
+   "gpus": 1,
+   "hours": 1.71,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56084949",
+   "name": "exealm-lr_llama_500m_0.001",
+   "gpus": 1,
+   "hours": 0.71,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56084950",
+   "name": "exealm-lr_qwen_500m_0.001",
+   "gpus": 1,
+   "hours": 1.27,
+   "state": "COMPLETED",
+   "cat": "lr"
+  },
+  {
+   "id": "56085824",
+   "name": "exealm-qwen_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 189.4,
+   "state": "COMPLETED",
+   "cat": "3b_qwen"
+  },
+  {
+   "id": "56085825",
+   "name": "exealm-exealm_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 189.4,
+   "state": "COMPLETED",
+   "cat": "3b_exealm"
+  },
+  {
+   "id": "56086585",
+   "name": "exealm-exealm_500m_4.1x_s0",
+   "gpus": 4,
+   "hours": 13.46,
+   "state": "COMPLETED",
+   "cat": "500m_4x"
+  },
+  {
+   "id": "56086586",
+   "name": "exealm-qwen_500m_4.1x_s0",
+   "gpus": 4,
+   "hours": 22.45,
+   "state": "COMPLETED",
+   "cat": "500m_4x"
+  },
+  {
+   "id": "56086587",
+   "name": "exealm-llama_500m_4.1x_s0",
+   "gpus": 4,
+   "hours": 7.26,
+   "state": "COMPLETED",
+   "cat": "500m_4x"
+  },
+  {
+   "id": "56086588",
+   "name": "exealm-exealm_500m_4.1x_s1",
+   "gpus": 4,
+   "hours": 13.47,
+   "state": "COMPLETED",
+   "cat": "500m_4x"
+  },
+  {
+   "id": "56086589",
+   "name": "exealm-qwen_500m_4.1x_s1",
+   "gpus": 4,
+   "hours": 22.47,
+   "state": "COMPLETED",
+   "cat": "500m_4x"
+  },
+  {
+   "id": "56087492",
+   "name": "exealm-external",
+   "gpus": 1,
+   "hours": 0.35,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56087562",
+   "name": "exealm-strongllama_100m_4.1x_s0",
+   "gpus": 1,
+   "hours": 0.83,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56087564",
+   "name": "exealm-strongllama_100m_4.1x_s1",
+   "gpus": 1,
+   "hours": 0.82,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56087565",
+   "name": "exealm-strongllama_100m_4.1x_s2",
+   "gpus": 1,
+   "hours": 0.83,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56087566",
+   "name": "exealm-strongllama_250m_4.1x_s0",
+   "gpus": 1,
+   "hours": 3.68,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56087567",
+   "name": "exealm-strongllama_250m_4.1x_s1",
+   "gpus": 1,
+   "hours": 3.69,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56087568",
+   "name": "exealm-strongllama_250m_4.1x_s2",
+   "gpus": 1,
+   "hours": 3.68,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56087569",
+   "name": "exealm-strongllama_100m_111x_s0",
+   "gpus": 1,
+   "hours": 19.95,
+   "state": "COMPLETED",
+   "cat": "100m_111x"
+  },
+  {
+   "id": "56087570",
+   "name": "exealm-demo",
+   "gpus": 1,
+   "hours": 0.03,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56088182",
+   "name": "exealm-speed",
+   "gpus": 1,
+   "hours": 0.53,
+   "state": "COMPLETED",
+   "cat": "checks"
+  },
+  {
+   "id": "56088276",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 0.32,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56088365",
+   "name": "exealm-long16k",
+   "gpus": 1,
+   "hours": 0.98,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56088614",
+   "name": "exealm-distill_exealm_100m_s0",
+   "gpus": 1,
+   "hours": 0.81,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56088829",
+   "name": "exealm-release",
+   "gpus": 1,
+   "hours": 0.0,
+   "state": "FAILED",
+   "cat": "library"
+  },
+  {
+   "id": "56088987",
+   "name": "exealm-library2",
+   "gpus": 4,
+   "hours": 0.29,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56089139",
+   "name": "exealm-release",
+   "gpus": 1,
+   "hours": 0.09,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56089181",
+   "name": "exealm-llama_500m_4.1x_s1",
+   "gpus": 4,
+   "hours": 3.25,
+   "state": "FAILED",
+   "cat": "500m_4x"
+  },
+  {
+   "id": "56089192",
+   "name": "exealm-asktest",
+   "gpus": 1,
+   "hours": 0.03,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56089353",
+   "name": "exealm-library2",
+   "gpus": 4,
+   "hours": 0.29,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56090409",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 0.33,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56090436",
+   "name": "exealm-merge",
+   "gpus": 1,
+   "hours": 0.01,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56090437",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 0.16,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56090438",
+   "name": "exealm-exealm_mix40_100m_4.1x_s0",
+   "gpus": 1,
+   "hours": 0.81,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56090439",
+   "name": "exealm-exealm_mix40_100m_4.1x_s1",
+   "gpus": 1,
+   "hours": 0.83,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56090440",
+   "name": "exealm-exealm_mix40_100m_4.1x_s2",
+   "gpus": 1,
+   "hours": 0.83,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56090441",
+   "name": "exealm-exealm_mix20_100m_4.1x_s0",
+   "gpus": 1,
+   "hours": 0.79,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56090516",
+   "name": "exealm-dgcheck",
+   "gpus": 1,
+   "hours": 0.0,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56088613",
+   "name": "exealm-distill",
+   "gpus": 3,
+   "hours": 1.56,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56090620",
+   "name": "exealm-library2",
+   "gpus": 4,
+   "hours": 0.28,
+   "state": "FAILED",
+   "cat": "library"
+  },
+  {
+   "id": "56091050",
+   "name": "exealm-humanpool",
+   "gpus": 1,
+   "hours": 0.67,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56091069",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 0.22,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56091091",
+   "name": "exealm-library2",
+   "gpus": 4,
+   "hours": 0.3,
+   "state": "FAILED",
+   "cat": "library"
+  },
+  {
+   "id": "56091200",
+   "name": "exealm-exealm_mix20_100m_4.1x_s1",
+   "gpus": 1,
+   "hours": 0.78,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56091201",
+   "name": "exealm-exealm_mix20_100m_4.1x_s2",
+   "gpus": 1,
+   "hours": 0.85,
+   "state": "COMPLETED",
+   "cat": "curve_small"
+  },
+  {
+   "id": "56091206",
+   "name": "exealm-exealm_100m_111x_s1",
+   "gpus": 1,
+   "hours": 6.12,
+   "state": "COMPLETED",
+   "cat": "100m_111x"
+  },
+  {
+   "id": "56091250",
+   "name": "exealm-humanpool",
+   "gpus": 1,
+   "hours": 0.06,
+   "state": "CANCELLED",
+   "cat": "eval"
+  },
+  {
+   "id": "56091360",
+   "name": "exealm-library2",
+   "gpus": 4,
+   "hours": 0.43,
+   "state": "FAILED",
+   "cat": "library"
+  },
+  {
+   "id": "56091361",
+   "name": "exealm-llama_500m_4.1x_s1",
+   "gpus": 4,
+   "hours": 0.05,
+   "state": "CANCELLED",
+   "cat": "500m_4x"
+  },
+  {
+   "id": "56091376",
+   "name": "exealm-humanpool",
+   "gpus": 1,
+   "hours": 0.88,
+   "state": "FAILED",
+   "cat": "eval"
+  },
+  {
+   "id": "56091411",
+   "name": "exealm-library2",
+   "gpus": 4,
+   "hours": 0.94,
+   "state": "FAILED",
+   "cat": "library"
+  },
+  {
+   "id": "56091412",
+   "name": "exealm-llama_500m_4.1x_s1",
+   "gpus": 4,
+   "hours": 0.07,
+   "state": "CANCELLED",
+   "cat": "500m_4x"
+  },
+  {
+   "id": "56091552",
+   "name": "exealm-library2",
+   "gpus": 4,
+   "hours": 0.75,
+   "state": "FAILED",
+   "cat": "library"
+  },
+  {
+   "id": "56091553",
+   "name": "exealm-llama_500m_4.1x_s1",
+   "gpus": 4,
+   "hours": 0.12,
+   "state": "CANCELLED",
+   "cat": "500m_4x"
+  },
+  {
+   "id": "56091648",
+   "name": "exealm-library2",
+   "gpus": 4,
+   "hours": 0.93,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56091649",
+   "name": "exealm-llama_500m_4.1x_s1",
+   "gpus": 4,
+   "hours": 5.46,
+   "state": "COMPLETED",
+   "cat": "500m_4x"
+  },
+  {
+   "id": "56091716",
+   "name": "exealm-index",
+   "gpus": 1,
+   "hours": 0.15,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56091717",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 0.22,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56091729",
+   "name": "exealm-bench",
+   "gpus": 1,
+   "hours": 0.87,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56091931",
+   "name": "exealm-humanpool",
+   "gpus": 1,
+   "hours": 1.34,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56091937",
+   "name": "exealm-library2",
+   "gpus": 4,
+   "hours": 37.6,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56091952",
+   "name": "exealm-index",
+   "gpus": 1,
+   "hours": 0.2,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56093024",
+   "name": "exealm-index",
+   "gpus": 1,
+   "hours": 0.61,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56093255",
+   "name": "exealm-tiers",
+   "gpus": 1,
+   "hours": 0.84,
+   "state": "CANCELLED",
+   "cat": "library"
+  },
+  {
+   "id": "56093563",
+   "name": "exealm-compact",
+   "gpus": 1,
+   "hours": 0.25,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56093951",
+   "name": "exealm-tantivy",
+   "gpus": 1,
+   "hours": 0.06,
+   "state": "FAILED",
+   "cat": "library"
+  },
+  {
+   "id": "56093954",
+   "name": "exealm-gpubench",
+   "gpus": 1,
+   "hours": 0.01,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56093995",
+   "name": "exealm-gpubench",
+   "gpus": 1,
+   "hours": 0.03,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56093996",
+   "name": "exealm-tantivy",
+   "gpus": 1,
+   "hours": 0.12,
+   "state": "CANCELLED",
+   "cat": "library"
+  },
+  {
+   "id": "56094023",
+   "name": "exealm-prune",
+   "gpus": 1,
+   "hours": 0.3,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56094024",
+   "name": "exealm-tantivy",
+   "gpus": 1,
+   "hours": 0.2,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56094149",
+   "name": "exealm-release",
+   "gpus": 1,
+   "hours": 0.19,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56094222",
+   "name": "exealm-public",
+   "gpus": 1,
+   "hours": 1.85,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56094243",
+   "name": "exealm-openbook",
+   "gpus": 1,
+   "hours": 0.19,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56094538",
+   "name": "exealm-openbook",
+   "gpus": 1,
+   "hours": 5.18,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56094541",
+   "name": "exealm-merged",
+   "gpus": 1,
+   "hours": 0.05,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56094554",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 2.13,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56094555",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 0.24,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56095208",
+   "name": "exealm-qwen_500m_20x_s0",
+   "gpus": 4,
+   "hours": 108.29,
+   "state": "COMPLETED",
+   "cat": "500m_20x"
+  },
+  {
+   "id": "56095210",
+   "name": "exealm-exealm_500m_20x_s0",
+   "gpus": 2,
+   "hours": 0.13,
+   "state": "FAILED",
+   "cat": "500m_20x"
+  },
+  {
+   "id": "56095211",
+   "name": "exealm-strongllama_500m_20x_s0",
+   "gpus": 2,
+   "hours": 0.13,
+   "state": "FAILED",
+   "cat": "500m_20x"
+  },
+  {
+   "id": "56095280",
+   "name": "exealm-openbook2",
+   "gpus": 1,
+   "hours": 3.86,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56095305",
+   "name": "exealm-exealm_500m_20x_s0",
+   "gpus": 2,
+   "hours": 62.06,
+   "state": "COMPLETED",
+   "cat": "500m_20x"
+  },
+  {
+   "id": "56095306",
+   "name": "exealm-strongllama_500m_20x_s0",
+   "gpus": 2,
+   "hours": 60.57,
+   "state": "COMPLETED",
+   "cat": "500m_20x"
+  },
+  {
+   "id": "56104634",
+   "name": "exealm-v2check",
+   "gpus": 1,
+   "hours": 0.06,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56104635",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 0.18,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56104636",
+   "name": "exealm-ragpack",
+   "gpus": 1,
+   "hours": 1.0,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56104637",
+   "name": "exealm-ragpost_exealm_500m_v2",
+   "gpus": 1,
+   "hours": 0.11,
+   "state": "FAILED",
+   "cat": "post"
+  },
+  {
+   "id": "56104638",
+   "name": "exealm-ragpost_qwen_500m_v2",
+   "gpus": 1,
+   "hours": 0.13,
+   "state": "FAILED",
+   "cat": "post"
+  },
+  {
+   "id": "56104720",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 0.52,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56105158",
+   "name": "exealm-codes-smoke",
+   "gpus": 1,
+   "hours": 0.04,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56105159",
+   "name": "exealm-t0compress",
+   "gpus": 1,
+   "hours": 0.12,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56105167",
+   "name": "exealm-codes4",
+   "gpus": 4,
+   "hours": 2.47,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56105168",
+   "name": "exealm-codes-k16nq",
+   "gpus": 1,
+   "hours": 0.56,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56105274",
+   "name": "exealm-ragpost_exealm_500m_v2",
+   "gpus": 1,
+   "hours": 1.4,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56105276",
+   "name": "exealm-ragpost_qwen_500m_v2",
+   "gpus": 1,
+   "hours": 2.78,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56105346",
+   "name": "exealm-longctx",
+   "gpus": 1,
+   "hours": 0.0,
+   "state": "FAILED",
+   "cat": "eval"
+  },
+  {
+   "id": "56105350",
+   "name": "exealm-longctx",
+   "gpus": 1,
+   "hours": 1.0,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56105379",
+   "name": "exealm-ragpost_exealm_3b_v2",
+   "gpus": 4,
+   "hours": 0.29,
+   "state": "FAILED",
+   "cat": "post"
+  },
+  {
+   "id": "56105380",
+   "name": "exealm-ragpost_qwen_3b_v2",
+   "gpus": 4,
+   "hours": 0.12,
+   "state": "CANCELLED",
+   "cat": "post"
+  },
+  {
+   "id": "56105382",
+   "name": "exealm-ragscore-500m_v2",
+   "gpus": 1,
+   "hours": 0.08,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56105392",
+   "name": "exealm-openbook-exealm-500m",
+   "gpus": 1,
+   "hours": 0.11,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56105443",
+   "name": "exealm-ragpost_exealm_3b_v2",
+   "gpus": 4,
+   "hours": 10.78,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56105444",
+   "name": "exealm-ragpost_qwen_3b_v2",
+   "gpus": 4,
+   "hours": 21.6,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56105445",
+   "name": "exealm-ragscore-3b_v2",
+   "gpus": 1,
+   "hours": 0.28,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56105889",
+   "name": "exealm-openbook-exealm-500m",
+   "gpus": 1,
+   "hours": 2.95,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56105890",
+   "name": "exealm-openbook-qwen-500m",
+   "gpus": 1,
+   "hours": 5.05,
+   "state": "CANCELLED",
+   "cat": "eval"
+  },
+  {
+   "id": "56105899",
+   "name": "exealm-longctx16",
+   "gpus": 1,
+   "hours": 1.28,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56105900",
+   "name": "exealm-longctx-3bmid",
+   "gpus": 1,
+   "hours": 0.84,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56106520",
+   "name": "exealm-external-v2",
+   "gpus": 1,
+   "hours": 0.15,
+   "state": "FAILED",
+   "cat": "eval"
+  },
+  {
+   "id": "56106542",
+   "name": "exealm-external-v2",
+   "gpus": 1,
+   "hours": 0.12,
+   "state": "FAILED",
+   "cat": "eval"
+  },
+  {
+   "id": "56106685",
+   "name": "exealm-ragscore-3b-exealm",
+   "gpus": 1,
+   "hours": 0.11,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56107246",
+   "name": "exealm-obsamples-exealm",
+   "gpus": 1,
+   "hours": 0.74,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56107247",
+   "name": "exealm-obsamples-qwen",
+   "gpus": 1,
+   "hours": 1.25,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56107606",
+   "name": "exealm-public-bench",
+   "gpus": 1,
+   "hours": 0.28,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56107699",
+   "name": "exealm-public-bench",
+   "gpus": 1,
+   "hours": 0.54,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108236",
+   "name": "exealm-indep-smoke",
+   "gpus": 1,
+   "hours": 0.03,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108238",
+   "name": "exealm-qwen9b-3shot",
+   "gpus": 1,
+   "hours": 0.34,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108250",
+   "name": "exealm-indep-build",
+   "gpus": 1,
+   "hours": 0.16,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108251",
+   "name": "exealm-indep-q500",
+   "gpus": 1,
+   "hours": 0.26,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108252",
+   "name": "exealm-indep-e3b",
+   "gpus": 1,
+   "hours": 0.21,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108253",
+   "name": "exealm-indep-base500",
+   "gpus": 1,
+   "hours": 0.4,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108254",
+   "name": "exealm-indep-qwen9b",
+   "gpus": 1,
+   "hours": 0.09,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108256",
+   "name": "exealm-public-ckpts",
+   "gpus": 1,
+   "hours": 0.58,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56108258",
+   "name": "exealm-qasper-search",
+   "gpus": 1,
+   "hours": 0.05,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108301",
+   "name": "exealm-qpaper-ours",
+   "gpus": 1,
+   "hours": 0.2,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108302",
+   "name": "exealm-qpaper-qwen9b",
+   "gpus": 1,
+   "hours": 0.05,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108303",
+   "name": "exealm-qlib2-ours",
+   "gpus": 1,
+   "hours": 0.22,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108304",
+   "name": "exealm-qlib2-qwen9b",
+   "gpus": 1,
+   "hours": 0.05,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56108385",
+   "name": "exealm-release",
+   "gpus": 1,
+   "hours": 0.09,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56108615",
+   "name": "exealm-ragpost_qwen_3b_v2",
+   "gpus": 4,
+   "hours": 8.44,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56109126",
+   "name": "exealm-q3b-final",
+   "gpus": 1,
+   "hours": 0.74,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56109237",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 1.59,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56109238",
+   "name": "exealm-longctx-20x",
+   "gpus": 1,
+   "hours": 0.62,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56109239",
+   "name": "exealm-indep-20x",
+   "gpus": 1,
+   "hours": 0.5,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56109339",
+   "name": "exealm-release",
+   "gpus": 1,
+   "hours": 0.0,
+   "state": "CANCELLED",
+   "cat": "library"
+  },
+  {
+   "id": "56109340",
+   "name": "exealm-release",
+   "gpus": 1,
+   "hours": 0.08,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56109411",
+   "name": "exealm-qsel-ours",
+   "gpus": 1,
+   "hours": 0.19,
+   "state": "FAILED",
+   "cat": "eval"
+  },
+  {
+   "id": "56109412",
+   "name": "exealm-qsel-qwen9b",
+   "gpus": 1,
+   "hours": 0.1,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56109423",
+   "name": "exealm-qsel-ours",
+   "gpus": 1,
+   "hours": 0.51,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56110766",
+   "name": "exealm-qlib2e5-cands",
+   "gpus": 1,
+   "hours": 0.03,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56110767",
+   "name": "exealm-qlib2e5-9b",
+   "gpus": 1,
+   "hours": 0.0,
+   "state": "FAILED",
+   "cat": "eval"
+  },
+  {
+   "id": "56110801",
+   "name": "exealm-qlib2e5-9b",
+   "gpus": 1,
+   "hours": 0.06,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56110802",
+   "name": "exealm-qlib2e5-ours",
+   "gpus": 1,
+   "hours": 0.34,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56110866",
+   "name": "exealm-qlib2t-cands",
+   "gpus": 1,
+   "hours": 0.01,
+   "state": "FAILED",
+   "cat": "eval"
+  },
+  {
+   "id": "56110909",
+   "name": "exealm-qlib2t-cands",
+   "gpus": 1,
+   "hours": 0.11,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56110910",
+   "name": "exealm-qlib2t-9b",
+   "gpus": 1,
+   "hours": 0.11,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56110911",
+   "name": "exealm-qlib2t-ours",
+   "gpus": 1,
+   "hours": 0.64,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56111081",
+   "name": "exealm-exealm_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 179.3,
+   "state": "COMPLETED",
+   "cat": "3b_exealm"
+  },
+  {
+   "id": "56111082",
+   "name": "exealm-qwen_3b_4.1x_s0",
+   "gpus": 4,
+   "hours": 151.71,
+   "state": "COMPLETED",
+   "cat": "3b_qwen"
+  },
+  {
+   "id": "56111643",
+   "name": "exealm-release-20x",
+   "gpus": 1,
+   "hours": 0.05,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56111719",
+   "name": "exealm-qlib2tp-9b",
+   "gpus": 1,
+   "hours": 0.08,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56111720",
+   "name": "exealm-qlib2tp-ours",
+   "gpus": 1,
+   "hours": 0.3,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56111721",
+   "name": "exealm-qlib2x-cands",
+   "gpus": 1,
+   "hours": 0.2,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56111722",
+   "name": "exealm-qlib2xp-9b",
+   "gpus": 1,
+   "hours": 0.08,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56111723",
+   "name": "exealm-qlib2xp-ours",
+   "gpus": 1,
+   "hours": 0.27,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56111849",
+   "name": "exealm-gsearch-cands",
+   "gpus": 1,
+   "hours": 0.1,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56111850",
+   "name": "exealm-gsearch-9b",
+   "gpus": 1,
+   "hours": 0.29,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56111851",
+   "name": "exealm-gsearch-ours",
+   "gpus": 1,
+   "hours": 1.15,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56114621",
+   "name": "exealm-ragpost_exealm_500m_v2_ctrl",
+   "gpus": 1,
+   "hours": 1.41,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56114622",
+   "name": "exealm-ragpost_exealm_500m_v2_loopblock",
+   "gpus": 1,
+   "hours": 1.71,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56114623",
+   "name": "exealm-ragpost_exealm_500m_v2_looptonn",
+   "gpus": 1,
+   "hours": 1.58,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56114624",
+   "name": "exealm-loop-score",
+   "gpus": 1,
+   "hours": 0.58,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56116060",
+   "name": "exealm-after3b-exealm",
+   "gpus": 1,
+   "hours": 0.0,
+   "state": "FAILED",
+   "cat": "eval"
+  },
+  {
+   "id": "56116061",
+   "name": "exealm-after3b-rest",
+   "gpus": 1,
+   "hours": 0.0,
+   "state": "FAILED",
+   "cat": "eval"
+  },
+  {
+   "id": "56118254",
+   "name": "exealm-ragpost_exealm_500m_v2_ctrl3700",
+   "gpus": 1,
+   "hours": 1.72,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56118255",
+   "name": "exealm-ragpost_exealm_500m_v2_ctrl_s1",
+   "gpus": 1,
+   "hours": 1.4,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56118256",
+   "name": "exealm-ragpost_exealm_500m_v2_loopblock_s1",
+   "gpus": 1,
+   "hours": 1.72,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56118257",
+   "name": "exealm-loop2-score",
+   "gpus": 1,
+   "hours": 0.55,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56118375",
+   "name": "exealm-trm-evidence",
+   "gpus": 1,
+   "hours": 0.0,
+   "state": "FAILED",
+   "cat": "eval"
+  },
+  {
+   "id": "56118385",
+   "name": "exealm-trm-evidence",
+   "gpus": 1,
+   "hours": 0.53,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56118464",
+   "name": "exealm-broad-probe",
+   "gpus": 1,
+   "hours": 0.05,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56119217",
+   "name": "exealm-reason-gate",
+   "gpus": 1,
+   "hours": 0.31,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56119240",
+   "name": "exealm-trm-r5",
+   "gpus": 1,
+   "hours": 0.4,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56119523",
+   "name": "exealm-condenser",
+   "gpus": 1,
+   "hours": 0.0,
+   "state": "CANCELLED",
+   "cat": "eval"
+  },
+  {
+   "id": "56119525",
+   "name": "exealm-condenser",
+   "gpus": 1,
+   "hours": 0.39,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56120736",
+   "name": "exealm-reason-gate2",
+   "gpus": 1,
+   "hours": 0.39,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56125330",
+   "name": "exealm-search-loop",
+   "gpus": 1,
+   "hours": 0.91,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56153609",
+   "name": "exealm-textrag-smoke",
+   "gpus": 1,
+   "hours": 0.18,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56154146",
+   "name": "exealm-textrag-500m",
+   "gpus": 1,
+   "hours": 1.38,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56154147",
+   "name": "exealm-textrag-3b",
+   "gpus": 1,
+   "hours": 3.45,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56157193",
+   "name": "exealm-scicode-cands",
+   "gpus": 1,
+   "hours": 0.05,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56157194",
+   "name": "exealm-scicode-qwen9b",
+   "gpus": 1,
+   "hours": 0.03,
+   "state": "FAILED",
+   "cat": "eval"
+  },
+  {
+   "id": "56157195",
+   "name": "exealm-scicode-bits",
+   "gpus": 1,
+   "hours": 0.09,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56157293",
+   "name": "exealm-scicode-qwen9b",
+   "gpus": 1,
+   "hours": 0.65,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56157330",
+   "name": "exealm-textrag-topk-500m",
+   "gpus": 1,
+   "hours": 0.52,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56157331",
+   "name": "exealm-textrag-topk-3b",
+   "gpus": 1,
+   "hours": 1.18,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56157534",
+   "name": "exealm-gate-label",
+   "gpus": 1,
+   "hours": 1.01,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56158160",
+   "name": "exealm-gate-train",
+   "gpus": 1,
+   "hours": 0.03,
+   "state": "CANCELLED",
+   "cat": "eval"
+  },
+  {
+   "id": "56158258",
+   "name": "exealm-gate-train",
+   "gpus": 1,
+   "hours": 0.79,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56158259",
+   "name": "exealm-gate-eval-500m",
+   "gpus": 1,
+   "hours": 0.42,
+   "state": "CANCELLED",
+   "cat": "eval"
+  },
+  {
+   "id": "56158260",
+   "name": "exealm-gate-eval-3b",
+   "gpus": 1,
+   "hours": 0.42,
+   "state": "CANCELLED",
+   "cat": "eval"
+  },
+  {
+   "id": "56159260",
+   "name": "exealm-gate-eval-500m",
+   "gpus": 1,
+   "hours": 0.48,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56159261",
+   "name": "exealm-gate-eval-3b",
+   "gpus": 1,
+   "hours": 1.2,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56165226",
+   "name": "exealm-ragpost_exealm_3b_final",
+   "gpus": 4,
+   "hours": 11.22,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56165227",
+   "name": "exealm-eval",
+   "gpus": 1,
+   "hours": 2.32,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56165228",
+   "name": "exealm-longctx-3b",
+   "gpus": 1,
+   "hours": 0.42,
+   "state": "FAILED",
+   "cat": "eval"
+  },
+  {
+   "id": "56165229",
+   "name": "exealm-indep-3b",
+   "gpus": 1,
+   "hours": 1.18,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56165230",
+   "name": "exealm-ragpost_qwen_3b_final",
+   "gpus": 4,
+   "hours": 29.04,
+   "state": "COMPLETED",
+   "cat": "post"
+  },
+  {
+   "id": "56165231",
+   "name": "exealm-ragscore-3b-final",
+   "gpus": 1,
+   "hours": 1.63,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56165232",
+   "name": "exealm-trm-3b-final",
+   "gpus": 1,
+   "hours": 0.82,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56165598",
+   "name": "exealm-longctx-3b",
+   "gpus": 1,
+   "hours": 2.05,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56166160",
+   "name": "exealm-stream8-3b",
+   "gpus": 1,
+   "hours": 0.9,
+   "state": "COMPLETED",
+   "cat": "eval"
+  },
+  {
+   "id": "56166310",
+   "name": "exealm-sci-tier",
+   "gpus": 1,
+   "hours": 0.2,
+   "state": "FAILED",
+   "cat": "library"
+  },
+  {
+   "id": "56169480",
+   "name": "exealm-sci-tier",
+   "gpus": 1,
+   "hours": 1.77,
+   "state": "COMPLETED",
+   "cat": "library"
+  },
+  {
+   "id": "56170850",
+   "name": "exealm-release-3b",
+   "gpus": 1,
+   "hours": 0.17,
+   "state": "COMPLETED",
+   "cat": "library"
+  }
+ ]
+}

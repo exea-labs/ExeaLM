@@ -1,0 +1,159 @@
+\input{preamble}
+\begin{document}
+\doctitle{Funding ExeaLM-9B, an open model for research and code}{Exea Labs, a U.S.\ 501(c)(3) nonprofit research lab run by high school students. 30 November 2026. Project lead: Avneh Bhatia.}
+
+\section*{A. The model and the ask}
+\textbf{The claim.} A model that helps with research and code has to read long papers and large codebases. It also needs more facts than its weights can hold.
+ExeaLM is built for both.
+It reads a long document as a \emph{stream}: windows of 512 tokens, with what it computed for each window carried into the next.
+Before it answers, it searches a \emph{library} of reference entries and real passages and reads the best match.
+We are seeking the compute to train ExeaLM at 9 billion parameters (9B) on one trillion (1T) tokens and to release it openly with its library.
+The aim is the best open-weight 9B system for research and code, measured on a benchmark suite frozen before the 9B is scored, with every score reported with and without the library.
+
+\textbf{The ask.} Tier~1 is about 112,000 H100 GPU-hours, or \$301,000 to \$447,000 at public on-demand prices of \$2.69 to \$3.99 per GPU-hour.
+It pays for pretraining, post-training for research and code, evaluation and a 30\% reserve.
+Tier~2 adds a year of the library's public search service on one GPU (8,760 GPU-hours) and paid time for the team (\fillin{amount set by the lead}), for \$325,000 to \$482,000 plus team support.
+Most of either tier is GPU time, so we can take it in three forms: grants, donated or discounted H100 time, and a compute partnership that lends a cluster of about 128 H100s for a month.
+Gifts and grants go to Exea Labs, a 501(c)(3) nonprofit.
+The model, code, data and library will be released openly, under the licenses of their sources.
+
+\textbf{Why now.} A National AI Research Resource (NAIRR) Pilot award gave us 2,000 H100 GPU-hours at the San Diego Supercomputer Center.
+With them we trained ExeaLM and a same-size baseline from 0.1B to 3B parameters, predicted the 3B result before it finished, and measured the 9B's training speed on real hardware.
+The 3B came in above its prediction (Section~B).
+The next step is the 9B. Its pretraining alone needs about 38 times the study's allocation.
+
+\section*{B. Evidence from the NAIRR study}
+\textbf{How the models were compared.} The baseline is our implementation of the design of Alibaba's Qwen3.5 models, the \emph{Qwen3.5-style model}: Gated DeltaNet layers in three of every four layers and gated attention in the fourth.
+ExeaLM is mostly attention with four published changes (an output gate, normalized queries and keys, value residual and exclusive self-attention) and one \emph{TONN layer}, the lab's own layer type, in the middle.
+Both models get the same size within 1\%, the same 28.5B-token public data set (7.3B tokens of research code), the same tokenizer and the same number of training steps.
+ExeaLM reads streams of four windows in its last 20\% of training; the baseline reads every window alone.
+Scores are \emph{bits per byte}: the information a model needs to predict each byte of held-out text, on 18 sets of research Python, code, papers, math, web text and Japanese. Lower is better.
+Each number below has a section in the study's results page (\texttt{results/expanse/README.md}, cited as \sect{N}).
+
+\begin{table}[h]
+\centering\small
+\caption{Bits per byte on held-out text at equal data and training steps (lower is better). ``Windows alone'' reads each 512-token window by itself, mean of 18 sets. ``Long documents'' reads the first 4,096 tokens of each long held-out document as a stream of 8 windows. ExeaLM is ahead in every row.}
+\label{tab:main}
+\begin{tabular}{@{}l c ccc ccc@{}}
+\toprule
+& & \multicolumn{3}{c}{Windows alone} & \multicolumn{3}{c}{Long documents} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Size & Seeds & ExeaLM & Qwen3.5-style & Lead & ExeaLM & Qwen3.5-style & Lead \\
+\midrule
+0.1B & 3 & \textbf{1.157} & 1.190 & 2.8\% & \textbf{1.096} & 1.157 & 5.3\% \\
+0.25B & 3 & \textbf{1.014} & 1.026 & 1.1\% & \textbf{0.955} & 0.997 & 4.2\% \\
+0.5B & 2 & \textbf{0.933} & 0.939 & 0.6\% & \textbf{0.873} & 0.906 & 3.6\% \\
+0.5B, 5$\times$ the tokens & 1 & \textbf{0.850} & 0.853 & 0.35\% & \textbf{0.791} & 0.817 & 3.2\% \\
+3B (11.2B tokens) & 1 & \textbf{0.773} & 0.778 & 0.6\% & \textbf{0.711} & 0.738 & 3.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{ExeaLM leads at every size.} It is ahead on all 54 set-and-seed pairs at 0.1B and at 0.25B, and on all 36 at 0.5B (\sect{9}, \sect{13}, \sect{20}).
+The finished 3B is lower on 17 of 18 sets read in windows (StarCoder is level) and on all 18 read as long documents (\sect{41}).
+Its training took 8\% longer than the baseline's, 91.7 against 84.8 hours on four H100s; every comparison is at equal steps and tokens.
+
+\textbf{The 3B beat its prediction.} On 28 November, before the 3B pair finished, a fit to the 0.1B, 0.25B and 0.5B pairs predicted a long-document lead of 1.8\% to 2.4\% at 3B (\texttt{prediction\_3b/}).
+The 3B measured 3.7\%.
+Refitted with the 3B, the fit projects 2.2\% to 2.6\% for the 9B run.
+That is four sizes and one seed at 3B, extrapolated over 2.4 decades of compute, so it is a guide.
+
+\textbf{Exact recall across windows.} The finished 3B ExeaLM finds a 5-digit pass key placed one window back 94\% of the time, against never for the Qwen3.5-style 3B. In documents 16 windows long it still finds the key one window back 84\% of the time (\sect{41}).
+It recalls 10\% to 14\% more of the text it saw more than a window earlier, at every size from 0.1B to 3B (\sect{26}).
+
+\textbf{The library.} After the same library post-training, the finished 3B ExeaLM scores 0.199 bits per byte on held-out research questions with the entry a keyword search picks, against 0.221 for the Qwen3.5-style 3B given the same library (one seed, \sect{43}).
+The released Qwen3.5-9B-Base without a library, shown worked examples of the format, scores 0.700, so our 3B with its library is 72\% lower with a third of the parameters.
+Given the same library, the 9B is still ahead at 0.171, but its score is now 0.86 of ours, against 0.61 at 0.5B, so the gap closes as ExeaLM grows.
+Library v2 is built. It holds 145,376 research and 48,936 code entries written by the open model DeepSeek-V4-Flash and 36.8M passages (25.0B tokens) of real text, searched in 2.0 ms per query on one H100.
+
+\textbf{Questions people wrote.} The library's own questions come from the model that wrote its entries, so we also score questions written by people: QASPER (questions researchers asked about NLP papers), PubMedQA, BigCodeBench and DS-1000.
+After library post-training, the 3B ExeaLM is lower than the Qwen3.5-style 3B on 14 of 16 set-and-condition rows, by 4.3\% to 8.6\% on BigCodeBench and DS-1000 (\sect{43}).
+With the paper in hand, it answers QASPER at 0.738 bits per byte from the search's paragraphs and 0.686 after three rounds of drafting and searching again, 22\% below Qwen3.5-9B-Base without the paper (0.945).
+
+\textbf{Benchmarks.} On 7 zero-shot benchmarks the 3B ExeaLM's mean, normalized where the task has it, is 0.523 against 0.506 for the Qwen3.5-style 3B, ahead on 6 of 7 (one seed; PIQA is the exception, \sect{41}).
+After 1.4 H100-hours of library post-training, the 0.5B ExeaLM with its library beats Pythia-410M on SciQ and ARC (0.495 against 0.455, $p = 10^{-8}$) with about a hundredth of Pythia-410M's training compute, plus 38 H100-hours to write the library once (\sect{29}). Models trained on trillions of tokens, such as Qwen2.5-0.5B (0.588), are still ahead.
+
+\section*{C. What is not shown yet}
+\begin{itemize}
+\item \textbf{One seed at 3B.} The smaller sizes have two or three seeds; the 3B pair has one.
+\item \textbf{A small lead on windows read alone.} It shrank from 2.8\% at 0.1B to 0.6\% at 0.5B and stayed at 0.6\% at 3B. The long-document lead, 3.2\% to 5.3\% at every size and training length, carries the claim.
+\item \textbf{The TONN layer alone adds about 0.1\% on text.} Most of the lead comes from the published attention changes and the stream phase (\sect{19}). Trained to 110 tokens per parameter at 0.1B, ExeaLM with attention in place of the TONN layer is slightly ahead (0.958 against 0.960). What the TONN layer adds is carried across windows. At 0.25B, ExeaLM finds the pass key one window back 0.281 of the time against 0.094 for that control.
+\item \textbf{Model to model, the released 9B is far ahead.} Qwen3.5-9B was trained on about 36T tokens against our 11.2B at 3B. On equal terms it leads on every set. Our claim is for the model with its library.
+\item \textbf{Research code.} On SciCode, research problems written by scientists, the general library lowered Qwen3.5-9B-Base from 28 to 15 passed steps of 288, while the scientists' background for each step raised it to 38 (\sect{39}). A first science-and-code tier cost less, 21 steps against 28 (\sect{42}). \SciCodeTier
+\item \textbf{Exact retrieval from far back.} No model we trained, the 3B included, finds a pass key two or more windows back (\sect{41}). Exact attention reaches one window; the carried state does not yet hold an exact number longer.
+\end{itemize}
+
+\section*{D. What the 9B costs}
+\textbf{Priced from measured speed.} We built the 9B ExeaLM (9,276.8M parameters, 42 layers of width 4,096, one TONN layer at layer 21) and timed its full training step on one node of four H100s (\sect{16}).
+It runs at 206 effective TFLOP/s per GPU and uses 40 of 80 GB of memory.
+Training on 1T tokens then takes about 75,000 GPU-hours, or \$202,000 to \$299,000 at RunPod's on-demand list prices of 11 November 2026.
+The stream phase adds about 3,000.
+On four nodes the 9B ran at up to 228 effective TFLOP/s per GPU; nothing above 16 GPUs has been timed.
+
+\begin{table}[h]
+\centering\small
+\caption{Funding tiers in H100 GPU-hours. The reserve is 30\%, for restarts, data loading and evaluation. Serving the 9B itself to users is not priced here.}
+\label{tab:tiers}
+\begin{tabularx}{\linewidth}{@{}L r r@{}}
+\toprule
+Item & Tier 1: train the 9B & Tier 2: Tier 1 and service \\
+\midrule
+Pretraining on 1T tokens, with the stream phase & 78,000 & 78,000 \\
+Post-training for research and code, and evaluation & 5,500 & 5,500 \\
+Teacher data: DeepSeek-V4-Flash writes entries, tasks and code problems with tests & 2,700 & 2,700 \\
+Reserve, 30\% & 25,860 & 25,860 \\
+Library search service on one H100 for a year & & 8,760 \\
+\midrule
+\textbf{H100 GPU-hours} & \textbf{112,060} & \textbf{120,820} \\
+Dollars at \$2.69 and \$3.99 per GPU-hour & \$301,000 to \$447,000 & \$325,000 to \$482,000 \\
+Team support & & \fillin{amount set by the lead} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{The plan.} The 9B trains on 108 tokens per parameter, close to the long 0.1B pair's 110, where ExeaLM stayed ahead in both seeds (\sect{24}).
+Post-training has five stages, each tested first at 0.5B or 3B with a control: long context (about 2,700 GPU-hours), library mid-training (1,100), supervised fine-tuning on research and code requests with entries given (600), reinforcement learning on unit tests and exact answers (500 to 1,000), and retrieval as a tool the model calls with its own queries.
+Evaluation, library building and 0.5B experiments run on the lab's own Mac Studio (Apple M3 Ultra, 512 GB) at no cost to any grant.
+
+\begin{table}[h]
+\centering\small
+\caption{Milestones, in months from the start of funding.}
+\label{tab:milestones}
+\begin{tabularx}{\linewidth}{@{}l L@{}}
+\toprule
+When & Milestone \\
+\midrule
+Month 1 & The 1T-token data build; weights split across GPUs in the training code; a speed test at full cluster size \\
+Months 2 and 3 & Pretraining, about 25 days on 128 H100s if the per-GPU speed holds at that scale \\
+Month 4 & Post-training, stages A to E \\
+Month 5 & Scores on the frozen suite, with and without the library; open release of weights, code, data, logs and library \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Risks.} The largest is that the 9B trains on far fewer tokens than Qwen3.5-9B. Our response is to claim the system with its library, give every compared model the same library and search, and report every benchmark with and without it.
+Library passages that share a 13-token window with any of 14 benchmarks are never given.
+The second is that the lead shrinks with scale; the 3B result above is our evidence so far that the long-document lead holds.
+The third is that this is the team's first multi-node, multi-week run. The study's record is our answer: correctness checked against the CPU, exact resume from checkpoints, and the one serious bug found and fixed with a test.
+
+\section*{E. Team and record}
+\textbf{Team.} Avneh Bhatia leads ExeaLM and wrote its model, training and evaluation code.
+Joshua Selvaraj maintains the code base. Devom Brahmbhatt is the third member of the NAIRR team.
+Contributors with merged work include Aaron Chu, Jasraj Tulsi and Eknoor Ahluwalia.
+The code has more than 300 automated tests. Every decision in the study is dated in \texttt{docs/decisions.md}.
+
+\textbf{What we did with 2,000 GPU-hours.} Slurm's records show \GPUhUsed{} GPU-hours used in \GPUhJobs{} jobs from 25 to 30 November 2026, with \GPUhLeft{} left.
+The 3B pair took \GPUhThreeB{}.
+One bug in multi-GPU training cost \GPUhVoid{} (\sect{17}). Gradients were not averaged across GPUs. The in-run check caught the GPUs drifting apart. Every affected run was restarted with the fix, which a test now checks.
+In those six days the study trained four model sizes and three designs at 0.5B, built library v2, and released the finished 3B pair with its library post-trained versions.
+
+\section*{F. Open science and contact}
+Everything behind this report is public. The 9B will be released the same way.
+\begin{itemize}
+\item Code, results and dated decisions: \url{https://github.com/exea-labs/ExeaLM/tree/nairr}
+\item The study's models (Apache-2.0): \url{https://huggingface.co/exea-labs/exealm-nairr}
+\item Library v1: \url{https://huggingface.co/datasets/exea-labs/exealm-library}; pretraining data: \url{https://huggingface.co/datasets/exea-labs/exealm-pretrain}
+\item Lab notes: \url{https://blog.exealabs.org}; the full 20-page funding report and the research paper are in the repository.
+\end{itemize}
+Contact: Avneh Bhatia, Exea Labs, \fillin{contact email}.
+\end{document}
