@@ -760,6 +760,12 @@ Given the cards for the functions the problem imports, or for those its own firs
 The cards remove most of the general library's cost and add nothing: with a function's documentation in hand the model writes the same code.
 What the scientists' background supplies, and no tier yet holds for an unseen step, is the step's science: the equation, its units and its conditions.
 
+\paragraph{A derivations tier.}
+One level finer again, the writer listed formulas within each of the science tier's methods and wrote a card for each (the equation, each symbol with its units, the conditions); 4,423 cards passed their own code check and the overlap filter (\sect{45}).
+With a re-ranker's top two cards above each step Qwen3.5-9B passes 20 to 21 steps, and with a gate that gives cards only when the re-ranker judges them relevant, 24, against 28 with none: the gate halves the cost and does not make it a gain.
+Where the background helps, the tier has no card for the step's formula and the gate gives nothing; where the cards hurt, they are on topic with a different convention (the minimum image where the step wraps coordinates into the box), and the model follows the card over the step.
+A library helps research code only when it holds the step's formula in the step's convention, so the 9B's post-training must teach it to follow the task over a retrieved card when the two disagree.
+
 \paragraph{Averaging weights.}
 Averaging the weights of a streamed and an unstreamed run was worse than either run on both readings (Section~\ref{sec:recipe}, \sect{21}).
 

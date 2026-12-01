@@ -1907,3 +1907,44 @@ generations, tested again in the same run:
 - Not adopted. Next: short derivations per sub-method (an equation, its units, its conditions), found with the
   model's draft as the query, and the gate deciding when to give nothing (section 40). The job took 0.6 GPU-hours,
   after section 37's accounting.
+
+## 45. A derivations tier: one checked card per formula (job 56172762; `scicode_qwen35_9b_deriv.json`)
+
+`experiments/library/deriv_tier.py`, one level finer than the science tier (section 42), whose 3,769 methods were
+listed without looking at SciCode. For each method the writer (Qwen3-30B-A3B-Instruct-2507) listed up to 3 formulas
+that code for it evaluates: 7,170 formulas from 2,692 methods (1,077 replies did not parse). It wrote a card for each:
+WHAT it computes, the EQUATION in plain text, each SYMBOL with its meaning and units, the CONDITIONS (assumptions,
+boundary conditions, conventions that differ between textbooks), and CODE with a check. 6,893 cards parsed, **4,483
+passed their own check** (1,617 failed an assertion, 304 a ValueError), and 60 shared a 13-word window with SciCode
+text, leaving 4,423: physics 1,166, mathematics 1,149, biology 831, chemistry 676, materials science 601. The model
+reads a card without its code, as it reads the scientists' background.
+
+A step's cards: E5-large-v2 shortlists 30, bge-reranker-v2-m3 scores them, at most 2 in 3,000 characters.
+`deriv` queries with the step (description and header); `derivd` with the step and the 9B's own code for it from its
+run with no evidence (section 39); `derivg`, the main arm chosen before the run, is `derivd` keeping only cards the
+re-ranker scores above 0, and gives nothing otherwise (165 of 288 steps got cards). Qwen3.5-9B-Base, SciCode's 288
+test steps, the protocol of section 39:
+
+| Evidence | Steps passed | Against none | Gained, lost |
+|---|---|---|---|
+| None | 28 (9.7%) | | |
+| deriv, the step's top 2 | 20 (6.9%) | -2.8 (-5.7 to 0.0) | 4, 12 |
+| derivd, the step and the draft's top 2 | 21 (7.3%) | -2.4 (-4.6 to -0.6) | 2, 9 |
+| **derivg, gated (main arm)** | **24 (8.3%)** | **-1.4 (-2.8 to -0.3)** | 1, 5 |
+| The scientists' background for the step | 38 (13.2%) | +3.5 (0.0 to +7.5) | 15, 5 |
+
+- **Not adopted: the cards cost steps, and the gate halves the cost without making it a gain.** Across sections 39,
+  42, 44 and 45, five libraries (general, science tier, documentation, derivations, gated derivations) have cost the
+  9B 1 to 14 steps, and none has gained.
+- **Two reasons, from the steps that moved.** Coverage: where the background helps (generalized amplitude damping's
+  Kraus operators, a hydrogen-like Schroedinger equation, a depletion width, a Bragg mirror, an option-pricing
+  recursion), the tier has no card for that formula, the re-ranker scores the nearest cards below 0, and the gate
+  correctly gives nothing. Conventions: where the cards hurt, they are on topic and the convention differs. Steps 64.1
+  and 77.1 ask to wrap coordinates into the box and the card gives the minimum-image convention; 23.1 asks for a KL
+  divergence and gets cards for it; 72.3 asks for an Ising model's total energy and gets `total_energy`. The model
+  follows the card over the step.
+- So a library helps research code only when it holds the step's own formula in the step's own convention, which the
+  scientists' background does by construction. For the 9B this points at two things: post-training that teaches the
+  model to follow the task's statement over a retrieved card when they disagree (stage B of `docs/post_training.md`,
+  "ignore wrong entries"), and cards that state the alternative conventions next to each other.
+- The job took 1.2 GPU-hours, after section 37's accounting (with section 44's 0.6, about 1,661.6 used in all).
