@@ -1,0 +1,259 @@
+\input{preamble}
+\usepackage{amsmath}
+\graphicspath{{figs/}{../funding_report/figs/}{../../paper/figs/}}
+\begin{document}
+\doctitle{How we build and test ExeaLM}{A white paper on Exea Labs' research methods. Exea Labs, a U.S.\ 501(c)(3) nonprofit research lab run by high school students. 1 December 2026. Project lead: Avneh Bhatia.}
+
+%========================================================================================================== 1
+\section{Summary}
+ExeaLM is a language model for research and code. It reads a long document as a \emph{stream}: 512-token windows read in order, with what the model computed for each window carried into the next. Before it answers, it can read entries from a \emph{library} it ships with. On a National AI Research Resource (NAIRR) Pilot Start-Up allocation of 2,000 NVIDIA H100 GPU-hours at the San Diego Supercomputer Center (18 November 2026 to 17 February 2027), we trained ExeaLM and a same-size model built on the layer design of Alibaba's Qwen3.5 \cite{qwen35} at 0.1B, 0.25B, 0.5B and 3B parameters (B for billion). Both models read the same data for the same number of steps.
+
+We score models in \emph{bits per byte}: the information a model needs to predict each byte of text it never trained on. Lower bits per byte is better. ExeaLM has lower bits per byte at every size. On long held-out documents it is 3.7\% lower at 3B, above the 1.8\% to 2.4\% that a fit to the smaller sizes predicted two days before the 3B finished. The 3B ExeaLM finds a number placed one window back 94\% of the time. The Qwen3.5-style 3B never does. On held-out research questions the 3B ExeaLM with its library scores 0.199 bits per byte, 72\% lower than the released Qwen3.5-9B-Base with no library (0.700). Given the same library, Qwen3.5-9B-Base scores 0.171 and stays ahead. With no library on either side, Qwen3.5-9B-Base is far ahead of every model we trained.
+
+This paper explains how those numbers were made, so others can judge them. The work follows four rules.
+\begin{itemize}
+\item \textbf{Equal steps.} Every comparison gives each model the same data, tokenizer and training steps.
+\item \textbf{Controls.} Each claim has a model that differs in one part. The attention-only control, for example, is ExeaLM with its one new layer swapped for attention.
+\item \textbf{Predictions before results.} The 3B's expected lead was fitted and saved before the 3B finished. Each new method gets a \emph{kill rule} before its run: the margin it must clear over the best existing method, or it is not adopted.
+\item \textbf{Everything public.} Code, results, job numbers, dated decisions, trained models and data are online. Every number here has a section in the results record, \texttt{results/expanse/README.md}, cited as \sect{N}.
+\end{itemize}
+
+\textbf{Terms used throughout.} A \emph{window} is 512 consecutive tokens. A \emph{row} is one training example, a window or a stream of windows. The \emph{stream phase} is the part of ExeaLM's training that reads streams. ExeaLM's \emph{lead} is how much lower its bits per byte are than the Qwen3.5-style model's, as a percentage of the Qwen3.5-style model's. An \emph{entry} is one text in the library's written part, and a \emph{tier} is one part of the library, searched on its own. A \emph{card} is a short entry in one of the tiers built for research code. An \emph{arm} is one condition of a test, such as ``no evidence'' or ``the library's top two entries''.
+
+%========================================================================================================== 2
+\section{The model}
+\textbf{The base is a transformer.} Every layer of ExeaLM but one is attention \cite{vaswani}, followed by a gated feed-forward block. Its attention has four published changes. An \emph{output gate} scales each attention output channel by a learned function of the layer's input \cite{qiu}. \emph{QK-norm} normalizes each head's queries and keys before they are compared \cite{henry}. \emph{Value residual} mixes the first attention layer's values into each later layer's values \cite{zhou}. \emph{Exclusive self-attention} (XSA) removes from each head's output the part that points along the token's own value \cite{zhai}.
+
+\textbf{One layer is our own.} The middle layer is a \emph{TONN layer}, layer 17 of 34 at 3B. TONN is the lab's earlier architecture-search method, which builds networks from a menu of small circuits; the layer takes its circuits from that menu. It splits its input into slots of 32 channels and runs one small fixed circuit in each slot. The circuits are short convolutions, delays, products of two inputs, running sums, pooling over the past, and two state-space memories of the kinds in Mamba \cite{mamba} and S4D \cite{s4d}. A second projection adds the slots' outputs back to the input. The two projections cost as many parameters as attention's four.
+
+\textbf{It reads streams.} For the first 80\% of training steps every model reads one window per row. ExeaLM's last 20\% is its stream phase. In the 3B run, half of each step's gradient-accumulation micro-batches in that phase are rows of four consecutive windows of one document, read in order. Each window sees the attention keys and values of the window before, as in Transformer-XL \cite{dai}, and the TONN layer's state. Exact attention therefore reaches one window back. Older text reaches the model only through the TONN layer's state. The finished 0.1B to 0.5B runs used an earlier version of the phase in which every row was a stream (\sect{21}). Table~\ref{tab:sizes} lists what each run used.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{fig_model.pdf}
+\caption{The models and how they read. (a) The layers at 0.1B, layer 0 at the bottom. ExeaLM is attention except for one TONN layer at the middle. The attention-only control has attention there too. The Qwen3.5-style model has Gated DeltaNet, a recurrent layer, in three of every four layers. (b) Every model reads one 512-token window per row for its first 80\% of steps. In its last 20\%, ExeaLM also reads rows of four consecutive windows of one document, each window carrying in the attention keys and values and the TONN layer's state of the window before.}
+\label{fig:model}
+\end{figure}
+
+%========================================================================================================== 3
+\section{How we compare designs}
+\textbf{The Qwen3.5-style model} follows Qwen3.5's layer pattern: Gated DeltaNet \cite{gdn} in three of every four layers, and attention with the output gate and QK-norm in the fourth. Gated DeltaNet keeps a matrix memory for each head and updates it at every token. The Qwen3.5-style model is our implementation, trained on our data. It matches ExeaLM's size within 1\%. Up to 0.5B, a plain Llama \cite{llama} with none of the four attention changes trains beside them as a reference.
+
+\textbf{The attention-only control} is ExeaLM with its TONN layer replaced by attention with the same four changes. It trains with ExeaLM's full recipe, stream phase included, so the difference between the two is what the TONN layer adds.
+
+\textbf{Same data, same steps.} Every run reads \texttt{slice-30b-r2} of our public pretraining set: 28.5B tokens after removing duplicates and text that overlaps test benchmarks, 7.3B of them research code. All models share one 32,768-token tokenizer. At each size every model takes the same number of steps on the same 262,144 tokens per step (Table~\ref{tab:sizes}). No run reads any text twice. Each model gets its own peak learning rate at each size from short checks.
+
+\begin{table}[h]
+\centering\small
+\caption{What changes with size. Every model at a size reads the same tokens. ``All streams'': every row of the stream phase is a stream of four windows. ``Mixed'': half of each step's micro-batches are streams, half single windows (\sect{21}, \sect{24}, \sect{32}, \sect{41}).}
+\label{tab:sizes}
+\begin{tabular}{@{}l r c c l@{}}
+\toprule
+Run & Tokens (per parameter) & Seeds & ExeaLM's stream phase & Learning-rate checks \\
+\midrule
+0.1B & 0.38B (4) & 3 & all streams & 3e-4, 6e-4, 1e-3 (1,000 steps) \\
+0.25B & 1.0B (4) & 3 & all streams & same \\
+0.5B & 2.1B (4) & 2 & all streams & same \\
+3B & 12.0B (4) & 1 & mixed & 3e-4, 6e-4 (500 steps) \\
+0.1B, long runs & 10.4B (110) & 2 & seed 0 all, seed 1 mixed & as at 0.1B \\
+0.5B, long run & 10.0B (20) & 1 & mixed & 1e-3, from the 0.5B checks \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The measure.} Bits per byte is a model's loss on held-out text in bits, divided by the number of bytes. Counting per byte lets models with different tokenizers be compared, including released ones. Every model reads the same 512 windows from each of 18 held-out sets, one per source of the training mix, from research Python and worked code to papers, math, web text and Japanese.
+
+\textbf{Two readings.} \emph{Windows alone} reads each 512-token window by itself. \emph{Long documents} reads the first 4,096 tokens of every held-out document at least that long as a stream of 8 windows. Each window carries in what the model kept from the window before; for the Qwen3.5-style model that is its keys, values and Gated DeltaNet memory. We report the mean of windows 1 to 7, since window 0 has nothing before it.
+
+\textbf{Seeds and tests.} A \emph{seed} fixes a run's random choices: its starting weights, its starting circuits and its data order. A \emph{set-and-seed pair} compares the two models trained with the same seed on one held-out set, so 3 seeds give 54 of them; we report how many favour ExeaLM. Tasks scored target by target as exact match use McNemar's test on the targets both models answered. Answer quality and bits per byte on question sets carry 95\% bootstrap intervals over questions, or over papers and problems where questions share one.
+
+\textbf{Predictions on record.} On 28 November, before the two 3B models finished, \texttt{report.py} fitted ExeaLM's lead against training compute for the three smaller sizes, as a straight line in log compute and as a power law. It saved its prediction for the 3B in \texttt{results/expanse/prediction\_3b/} (\sect{41}). Section~\ref{sec:glance} compares it with the result.
+
+\textbf{Kill rules.} Retrieval methods are scored by \emph{answer F1}, the word overlap between the model's answer and the reference answer. A new retrieval stage must beat the \emph{retrieval baseline}, the cheapest search with a re-ranker (Section~\ref{sec:answers}), by 3 F1 points at no more than twice its time per question. The bar was set from the retrieval baseline's numbers before the stage ran, and each test's main arm is fixed before its run (\sect{39}). Section~\ref{sec:answers} shows the rule rejecting a method of ours.
+
+%========================================================================================================== 4
+\section{Training at scale}
+\textbf{Hardware.} Expanse is the San Diego Supercomputer Center's cluster. Each of its GPU nodes holds four H100s, and each large run used one node. Four GPUs trained 3.68 times as fast as one (\sect{1}). We measure speed as \emph{effective TFLOP/s}: 6 times parameters times tokens per second, in trillions of operations. On one H100, without \texttt{torch.compile}, ExeaLM trains at 142.3 effective TFLOP/s at 0.5B and 165.6 at 3B, against 145.0 and 167.6 for the attention-only control and 133.6 and 160.3 for the Qwen3.5-style model. Compiled, they run at 254 to 302 effective TFLOP/s at 0.5B and 301 to 328 at 3B. The two 3B models took 92 and 85 hours on four GPUs each. Training resumes exactly from a checkpoint, so runs split cleanly across job time limits. At 3B each GPU writes its own part of the optimizer state, which cut a checkpoint from 14.5 minutes to about one (\sect{17}).
+
+\textbf{A bug, how we found it, and the test that guards it.} In multi-GPU training a loop variable was overwritten. When a step added up more than two gradient-accumulation micro-batches, the GPUs never averaged their gradients, so each GPU trained on its own quarter of the batch. Two signals exposed it: the in-run check recorded the GPUs' copies drifting apart, and the 0.5B Qwen3.5-style and Llama models scored worse than their 0.25B versions (\sect{17}). The fix came with a test that runs two processes and fails on the old code. Every affected run restarted from scratch. Slurm's records put the loss at \GPUhVoid{} GPU-hours, failed starts included. Runs on one GPU, which include every 0.1B and 0.25B result, were not affected.
+
+\textbf{Accounting.} Slurm counts every job's GPUs times its elapsed time, finished, failed or cancelled. Through 30 November the study used \GPUhUsed{} of its 2,000 GPU-hours in \GPUhJobs{} jobs (Figure~\ref{fig:compute}). With the two research-code tests that followed, the count is about 1,662. The NAIRR portal showed 590 on 1 December. It lags Slurm, so we report Slurm's count. The lab's own Mac Studio (Apple M3 Ultra, 512 GB) ran evaluation, library building and small experiments outside the allocation.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{compute_used.pdf}
+\caption{Where the allocation went, in H100 GPU-hours from Slurm's records through 30 November 2026. Blue is training and checks, orange is the library and evaluation, gray is the runs a multi-GPU bug voided. The two 3B models took 710 of the 1,660 used (\texttt{results/expanse/gpu\_hours.json}).}
+\label{fig:compute}
+\end{figure}
+
+\textbf{ExeaLM-9B, timed.} We built ExeaLM-9B: 9,276.8M parameters in 42 layers of width 4,096, with the TONN layer at layer 21. We timed its full training step on one node with its weights split across the four GPUs (\sect{16}). It runs at 206 effective TFLOP/s per GPU and uses 40 of 80 GB. For one trillion tokens:
+\[ \frac{6 \times 9.28\times10^{9}\ \text{parameters} \times 10^{12}\ \text{tokens}}{206\times10^{12}\ \text{operations per second} \times 3{,}600\ \text{seconds per hour}} \approx 75{,}000\ \text{GPU-hours}. \]
+On four nodes ExeaLM-9B reached 228 effective TFLOP/s per GPU at larger batches. Nothing above 16 GPUs has been timed.
+
+%========================================================================================================== 5
+\section{The library}
+\textbf{Two tiers.} The \emph{written tier} holds entries that a larger open model wrote. Library v1 is 18,545 entries (13,548 research, 4,997 code) by Qwen3-30B-A3B-Instruct-2507 \cite{qwen3}. Library v2 adds 145,376 research and 48,936 code entries by DeepSeek-V4-Flash, with 733,756 questions and tasks. The \emph{human tier} is real text: 36.8M passages, 25.0B tokens, from research papers, Wikipedia, code from about 2M repositories, question-and-answer sites and math. 18.8B of those tokens are public, each passage with its source and license (\texttt{docs/library.md}).
+
+\textbf{Held-out topics.} A hash of each topic puts it on the training side or the held-out side. Training reads only training-side questions and tasks. Every library score in this paper is on held-out topics.
+
+\textbf{Decontamination.} Any passage that shares a 13-token window with any of 14 benchmarks is never given to a model. In v1 this removed 10 of 18,545 entries.
+
+\textbf{Search.} A keyword search, BM25 \cite{bm25}, finds a question's own entry first for 86.2\% of v1's held-out questions (\sect{8}). For passages we use a released embedding model, E5-large-v2 \cite{e5}, and a cross-encoder that re-scores E5's top 50, bge-reranker-v2-m3 \cite{bge}. The two tiers are searched in separate rankings. In one merged ranking the human passages crowd the entries out: the answer was in the top passage for 0.44 of v1's questions merged, against 0.72 in separate rankings. A compressed index on one GPU answers a query in 2.0 ms (median) over all 36.8M passages, in 25.0 GB of GPU memory.
+
+\textbf{Reading.} The model reads the searched entry as the window before the question, through the same path that carries a stream. \emph{Library post-training} teaches the format: 3,000 steps on pretraining text and training-side questions, half with the searched entry placed first. Both models get the same library post-training, library and search.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{library_gap.pdf}
+\caption{The library at 3B. Left: bits per byte on held-out research questions (lower is better), each 3B after the same library post-training, against Qwen3.5-9B-Base shown worked examples of the format, with and without the same library (\sect{43}). Right: Qwen3.5-9B-Base's bits per byte divided by ExeaLM's when both read the same library, at 0.5B, at the 3B a third of the way through pretraining, and at the finished 3B. Below 1.0, Qwen3.5-9B-Base is ahead; at 1.0 they would be even.}
+\label{fig:library}
+\end{figure}
+
+\textbf{What it does.} The finished 3B ExeaLM scores 0.199 bits per byte with the entry the keyword search picks, against 0.221 for the Qwen3.5-style 3B given the same library and library post-training (Figure~\ref{fig:library}). Qwen3.5-9B-Base scores 0.700 with no library. With no library the two 3Bs are level (0.838 against 0.836). Given the same library Qwen3.5-9B-Base leads at 0.171. Its bits per byte were 0.61 of ExeaLM's at 0.5B and are 0.86 of ExeaLM's at 3B, so the gap narrows with size. ExeaLM had 3,000 steps of library post-training in this question format and Qwen3.5-9B-Base only three examples, so part of the gain is that training.
+
+%========================================================================================================== 6
+\section{Measuring answers}
+\label{sec:answers}
+Bits per byte on the reference answer can move a lot while the answer itself does not change. So the retrieval work is also scored by answer F1 on question sets people wrote: QASPER (questions researchers asked about NLP papers) \cite{qasper}, HotpotQA \cite{hotpot} and MuSiQue \cite{musique} (questions that need two or more paragraphs).
+
+\textbf{The gap is in selection.} In the retrieval baseline, E5 ranks the candidate paragraphs, the cross-encoder re-orders the top 50, and the top few fill two windows (\sect{39}). Better search put every needed paragraph in the top 5 more often (MuSiQue 39.1\% to 52.4\%), yet answers barely moved. At 3B, two paragraphs answer HotpotQA 4.5 F1 points better than five (40.4 against 35.9). The annotators' own paragraphs reach 47.9. The model loses the answer among extra paragraphs.
+
+\textbf{A paragraph selector.} We trained a model to choose which shortlisted paragraphs the model reads. Its labels come from the reading model itself, in hindsight: the known answer's bits given each paragraph alone, and beside the best one. The selector is the cross-encoder fine-tuned to match those labels. Every list includes an empty paragraph, so the selector can learn to give nothing (\sect{40}). Its top 2 was fixed beforehand as the main arm. It cleared the bar once: MuSiQue at 0.5B, 19.3 F1 against 15.0, at the same time per question. At 3B the MuSiQue gain is 2.2 points, under the bar. HotpotQA and QASPER do not move. By the kill rule this version is not adopted.
+
+\textbf{Draft and search.} The model drafts an answer, searches again with it, then answers. On QASPER with the paper in hand, the finished 3B ExeaLM after library post-training scores 0.738 bits per byte on the reference answer from E5's paragraphs and 0.686 after three rounds. The Qwen3.5-style 3B scores 0.771 and 0.729. Qwen3.5-9B-Base without the paper scores 0.945 (\sect{43}).
+
+\textbf{Questions people wrote.} QASPER, PubMedQA \cite{pubmedqa}, BigCodeBench \cite{bigcode} and DS-1000 \cite{ds1000} are scored in bits per byte on the reference answer under four conditions each: no help, a keyword search, a general search and the evidence pasted. Of these 16 rows, the 3B ExeaLM after library post-training is lower than the Qwen3.5-style 3B on 14, by 4.3\% to 8.6\% on the two code sets. On equal terms Qwen3.5-9B-Base, trained on about 36T tokens, is ahead on every set (\sect{43}).
+
+%========================================================================================================== 7
+\section{Research code}
+\label{sec:code}
+This test measures what library evidence does for Qwen3.5-9B-Base writing research code; ExeaLM itself is not scored here. SciCode \cite{scicode} is 80 research problems written by scientists, split into steps. Each SciCode step asks for one function. Later steps call earlier ones. Its test split (65 problems, 288 scored steps) never published reference solutions, so no library can hold the answers. We follow SciCode's protocol with a base model continuing a Python file: the evidence in a module docstring, the problem, the model's own earlier functions, then the step and its header. SciCode's own tests score each step (\sect{39}). With SciCode's reference code our runner passes 48 of the 50 development steps. The two failures come from the published expected outputs.
+
+\textbf{Four kinds of library evidence, one reference} (Figure~\ref{fig:scicode}). With no evidence Qwen3.5-9B-Base passes 28 SciCode steps. With the scientists' background for each step, which SciCode ships, it passes 38 (37 when the same code was tested again).
+\begin{itemize}
+\item The general library: 14 to 15 SciCode steps (\sect{39}).
+\item A science tier of 1,071 entries on methods, each with equations and code that passed its own check: 19 to 21 SciCode steps (\sect{42}).
+\item Cards from the documentation of numpy, scipy and sympy at the versions SciCode's tests run, matched to the functions a step imports or the model's own first draft calls: 24 to 27 SciCode steps (\sect{44}).
+\item 4,423 cards for single formulas, each of which passed its own code check. With a relevance threshold on the cross-encoder's score, the model gets cards only when one clears it: 24 SciCode steps. Without the threshold it passes 20 to 21 (\sect{45}).
+\end{itemize}
+Each of the three tiers built for research code dropped every entry sharing a 13-word window with SciCode's text before its run.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{scicode_evidence.pdf}
+\caption{SciCode test steps passed by Qwen3.5-9B-Base with different evidence above each step. Each bar is the best variant of its kind and the label gives the range over variants. The dashed line is no evidence. Only the background, written by SciCode's authors for each step, helps (\sect{39}, \sect{42}, \sect{44}, \sect{45}).}
+\label{fig:scicode}
+\end{figure}
+
+\textbf{What the test taught.} No library has helped yet. The finer, checked tiers lost fewer SciCode steps: the general library lost 13 to 14, the formula cards with the threshold 4. Two causes show in the steps that moved. Where the background helps, as for the Kraus operators of a damping channel or a hydrogen-like Schr\"odinger equation, no card holds that step's formula, so the threshold gives nothing. Where cards hurt, they hold the step's formula in another convention. Two steps ask to wrap coordinates into a periodic box, and the card gives the minimum-image convention. The model follows the card over the task. ExeaLM-9B therefore needs libraries that state alternative conventions side by side, and post-training that teaches it to follow the task when a retrieved card disagrees.
+
+%========================================================================================================== 8
+\section{Results at a glance}
+\label{sec:glance}
+\begin{table}[h]
+\centering\small
+\caption{The study's main results, at equal data and training steps. Bits per byte are means of 18 held-out sets (lower is better). Pass key: exact-match rate for a 5-digit number placed one window back in a held-out document; at 0.1B it was scored on the long runs, 0.078 against 0.000 (\sect{9}, \sect{10}, \sect{13}, \sect{15}, \sect{20}, \sect{26}, \sect{41}).}
+\label{tab:glance}
+\begin{tabular}{@{}l c cc cc cc@{}}
+\toprule
+& & \multicolumn{2}{c}{Windows alone} & \multicolumn{2}{c}{Long documents} & \multicolumn{2}{c}{Pass key, one window back} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Size & Seeds & ExeaLM & Qwen3.5-style & ExeaLM & Qwen3.5-style & ExeaLM & Qwen3.5-style \\
+\midrule
+0.1B & 3 & \textbf{1.157} & 1.190 & \textbf{1.096} & 1.157 & & \\
+0.25B & 3 & \textbf{1.014} & 1.026 & \textbf{0.955} & 0.997 & \textbf{0.281} & 0.000 \\
+0.5B & 2 & \textbf{0.933} & 0.939 & \textbf{0.873} & 0.906 & \textbf{0.266} & 0.000 \\
+3B & 1 & \textbf{0.773} & 0.778 & \textbf{0.711} & 0.738 & \textbf{0.938} & 0.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+ExeaLM has lower bits per byte on all 54 set-and-seed pairs at 0.1B and 0.25B and all 36 at 0.5B. At 3B it is lower on 17 of 18 sets read alone and all 18 read as long documents (Table~\ref{tab:glance}). The 18th set read alone, drawn from StarCoder's code data, is level.
+
+\textbf{The prediction.} The fit saved on 28 November predicted a long-document lead of 1.8\% (line) to 2.4\% (power law) at 3B. The 3B measured 3.7\%. On windows alone it predicted $-2.0$\% to $+0.1$\%, and the 3B measured $+0.6$\%. Refitted with the 3B, the long-document lead for ExeaLM-9B trained on 1T tokens is 2.2\% to 2.6\% (Figure~\ref{fig:size}). The projection rests on four sizes and one 3B seed and carries no error bar.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.72\linewidth]{lead_by_size.pdf}
+\caption{ExeaLM's lead over the Qwen3.5-style model by size, as a percentage of the Qwen3.5-style model's bits per byte. Blue: long documents read as a stream. Orange: 512-token windows read alone. Shaded at 3B: the range the fit to 0.1B to 0.5B predicted on 28 November. Right: ExeaLM-9B as projected by the fit through 3B (\sect{41}).}
+\label{fig:size}
+\end{figure}
+
+\textbf{Long-context tasks.} We also score exact tasks on held-out documents read as a stream (\sect{26}). \emph{Recall} asks for a 4-token run last seen more than a window back. ExeaLM gets 10\% to 14\% more of these targets right than the Qwen3.5-style model at every size, counted relative to the Qwen3.5-style model's total. \emph{Code next line} asks for a line that uses an identifier last seen more than a window back; ExeaLM gets 7\% to 11\% more right, counted the same way. The \emph{pass key} is a 5-digit number planted in text and asked for at the end (Figure~\ref{fig:longctx}). In documents 16 windows long the 3B ExeaLM still finds it one window back 84\% of the time. No model we trained finds it two or more windows back.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{longctx_tasks.pdf}
+\caption{Exact-match rates on held-out documents of 4,096 tokens read as a stream, mean over seeds. Left: recalling a 4-token run last seen more than 512 tokens back. Right: a 5-digit pass key placed in the window before the question. The Qwen3.5-style model and the plain Llama never find it one window back (\sect{26}, \sect{41}).}
+\label{fig:longctx}
+\end{figure}
+
+On 7 zero-shot benchmarks the 3B ExeaLM's mean is 0.523 against 0.506, ahead on 6; PIQA is the exception (one seed, \sect{41}). Gaps of one or two points are within one seed's noise on these sets.
+
+\textbf{Learning per token.} At 0.1B trained to about 110 tokens per parameter, close to ExeaLM-9B's planned 108, the Qwen3.5-style model needs 1.34 times ExeaLM's steps in seed 0, and 1.41 times in seed 1, to reach ExeaLM's score at step 20,000 (\sect{24}). Neither finished Qwen3.5-style run reaches ExeaLM's final score.
+
+%========================================================================================================== 9
+\section{What did not work}
+\begin{itemize}
+\item \textbf{The TONN layer adds little on text.} The attention-only control is within 0.1\% of ExeaLM at 0.1B and 0.25B (1.1574 against 1.1566 at 0.1B, 3 seeds). At 0.1B trained to 110 tokens per parameter the control is ahead: 0.958 against 0.960 on windows alone, one seed each (\sect{19}, \sect{24}). The TONN layer's gain shows across windows. At 0.25B ExeaLM finds the pass key one window back 0.281 of the time, against 0.094 for the control ($p = 3\times10^{-8}$).
+\item \textbf{The short-window lead shrinks.} It fell from 2.8\% at 0.1B to 0.6\% at 0.5B and held at 0.6\% at 3B. Most of ExeaLM's lead comes from the published attention changes and the stream phase.
+\item \textbf{Agents sharing a message board.} We gave three 0.1B ExeaLM copies a board they could post learned messages to, each copy reading one window of a document. Together they scored 1.181 against 1.096 for one model reading the same windows as a stream (\sect{14}). We dropped it.
+\item \textbf{Teacher text in pretraining.} With 30\% of its tokens written by Qwen3.5-9B-Base, the 0.1B ExeaLM scored 1.1592 against 1.1549 trained normally (\sect{22}). The larger model's knowledge goes into the library instead.
+\item \textbf{A retrieval circuit inside the model.} It found the right entry for 0.1\% of questions. Given keyword-search candidates it found it for 89\%. Reading them still changed nothing (\sect{7}, \sect{27}).
+\item \textbf{Averaging weights} of a streamed and an unstreamed run was worse than either (1.2085, \sect{21}).
+\item \textbf{Libraries on research code} have not helped yet (Section~\ref{sec:code}).
+\end{itemize}
+
+%========================================================================================================== 10
+\section{Openness and reproducibility}
+\begin{itemize}
+\item \textbf{Code and results}: \url{https://github.com/exea-labs/ExeaLM/tree/nairr}, Apache-2.0. More than 350 automated tests cover the model, training, multi-GPU averaging, the library and the evaluation runners.
+\item \textbf{The record}: \texttt{results/expanse/README.md} gives each result with its job numbers, seeds and caveats. \texttt{docs/decisions.md} dates every change of plan with its reason.
+\item \textbf{Models}: the study's finished checkpoints from 0.1B to 3B, the library post-trained versions included, at \url{https://huggingface.co/exea-labs/exealm-nairr}.
+\item \textbf{Data}: three Hugging Face datasets under \texttt{exea-labs}. \texttt{exealm-pretrain} is the pretraining slice, \texttt{exealm-library} the library, and \texttt{exealm-post} the post-training data.
+\item \textbf{Rerunning a number}: each section of the record names its script, its jobs and its result file. The evaluation scripts load released checkpoints by name, so anyone can score our models without retraining them.
+\end{itemize}
+
+%========================================================================================================== 11
+\section{Methods for ExeaLM-9B}
+\textbf{A frozen suite.} The benchmark suite is fixed before ExeaLM-9B is scored: code (HumanEval+, MBPP+, LiveCodeBench, BigCodeBench, DS-1000), science (GPQA Diamond, SciCode), paper reading (QASPER) and math. Every score is reported with and without the library. Every compared model gets the same library and search.
+
+\textbf{Two claims, stated in advance.} System to system, ExeaLM-9B with its library scores at least as well as each compared model given the same library and search. Model to model, with no library, the scores are reported in full, whatever they show.
+
+\textbf{Post-training in five stages} (\texttt{docs/post\_training.md}), each tested first at 0.5B or 3B against a control, with a kill rule set before the run:
+\begin{itemize}
+\item A, long context: papers and code longer than today's 1,024 tokens of exact attention.
+\item B, library mid-training: the library post-training of Section 5, run at 9B before supervised fine-tuning. It adds entries in a convention the task does not use, so the model learns to follow the task (Section~\ref{sec:code}).
+\item C, supervised fine-tuning: research and code requests answered with entries given.
+\item D, reinforcement learning: rewards from unit tests and exact answers.
+\item E, retrieval as a tool: the model writes its own search queries, as in draft and search.
+\end{itemize}
+
+\section*{Team}
+Avneh Bhatia leads ExeaLM and wrote its model, training and evaluation code. Joshua Selvaraj maintains the code base. Devom Brahmbhatt is the third member of the NAIRR team. Contributors with merged work include Aaron Chu, Jasraj Tulsi and Eknoor Ahluwalia.
+
+\begin{thebibliography}{99}\small\setlength{\itemsep}{0pt}
+\bibitem{vaswani} A. Vaswani et al. Attention is all you need. NeurIPS, 2017.
+\bibitem{qiu} Z. Qiu et al. Gated attention for large language models: non-linearity, sparsity, and attention-sink-free. arXiv:2505.06708, 2025.
+\bibitem{henry} A. Henry, P. R. Dachapally, S. Pawar and Y. Chen. Query-key normalization for transformers. Findings of EMNLP, 2020.
+\bibitem{zhou} Z. Zhou et al. Value residual learning. arXiv:2410.17897, 2024.
+\bibitem{zhai} S. Zhai. Exclusive self attention. arXiv:2603.09078, 2026.
+\bibitem{mamba} A. Gu and T. Dao. Mamba: linear-time sequence modeling with selective state spaces. arXiv:2312.00752, 2023.
+\bibitem{s4d} A. Gu, A. Gupta, K. Goel and C. R\'e. On the parameterization and initialization of diagonal state space models. NeurIPS, 2022.
+\bibitem{dai} Z. Dai et al. Transformer-XL: attentive language models beyond a fixed-length context. ACL, 2019.
+\bibitem{qwen35} Qwen Team. Qwen3.5: towards native multimodal agents. 2026.
+\bibitem{gdn} S. Yang, J. Kautz and A. Hatamizadeh. Gated delta networks: improving Mamba2 with delta rule. ICLR, 2025.
+\bibitem{llama} H. Touvron et al. LLaMA: open and efficient foundation language models. arXiv:2302.13971, 2023.
+\bibitem{qwen3} Qwen Team. Qwen3 technical report. arXiv:2505.09388, 2025.
+\bibitem{bm25} S. Robertson and H. Zaragoza. The probabilistic relevance framework: BM25 and beyond. Foundations and Trends in Information Retrieval, 2009.
+\bibitem{e5} L. Wang et al. Text embeddings by weakly-supervised contrastive pre-training. arXiv:2212.03533, 2022.
+\bibitem{bge} BAAI. bge-reranker-v2-m3. \url{https://huggingface.co/BAAI/bge-reranker-v2-m3}, 2024.
+\bibitem{qasper} P. Dasigi et al. A dataset of information-seeking questions and answers anchored in research papers. NAACL, 2021.
+\bibitem{hotpot} Z. Yang et al. HotpotQA: a dataset for diverse, explainable multi-hop question answering. EMNLP, 2018.
+\bibitem{musique} H. Trivedi et al. MuSiQue: multihop questions via single-hop question composition. TACL, 2022.
+\bibitem{pubmedqa} Q. Jin et al. PubMedQA: a dataset for biomedical research question answering. EMNLP-IJCNLP, 2019.
+\bibitem{bigcode} T. Y. Zhuo et al. BigCodeBench: benchmarking code generation with diverse function calls and complex instructions. arXiv:2406.15877, 2024.
+\bibitem{ds1000} Y. Lai et al. DS-1000: a natural and reliable benchmark for data science code generation. ICML, 2023.
+\bibitem{scicode} M. Tian et al. SciCode: a research coding benchmark curated by scientists. NeurIPS Datasets and Benchmarks, 2024.
+\end{thebibliography}
+\end{document}
