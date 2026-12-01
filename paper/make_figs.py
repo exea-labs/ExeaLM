@@ -119,6 +119,7 @@ SIZES = [
     ("0.1B", "text_100m.json", "exealm_midstream_100m_4.1x", "qwen_100m_4.1x", "llama_100m_4.1x", "stream8_100m.json"),
     ("0.25B", "text_250m.json", "exealm_250m_4.1x", "qwen_250m_4.1x", "llama_250m_4.1x", "stream8_250m.json"),
     ("0.5B", "text_500m_all.json", "exealm_500m_4.1x", "qwen_500m_4.1x", "llama_500m_4.1x", "stream8_500m_all.json"),
+    ("3B", "text_3b.json", "exealm_3b_4.1x", "qwen_3b_4.1x", None, "stream8_3b.json"),
 ]
 LONG = ("110", "text_111x.json", "exealm_100m_111x", "qwen_100m_111x", None, "stream8_111x.json")
 
@@ -300,13 +301,24 @@ def trend(ax, xs, labels_):
                         fontsize=7.5)
 
 
-trend(ax1, [0, 1, 2], ["0.1B", "0.25B", "0.5B"])
-ax1.axvspan(2.55, 3.45, color=PEND, zorder=0)
-ax1.text(3.0, 3.2, "3B pair\nin training;\nfinishes\n29 Nov", ha="center", va="center", color=INK2, fontsize=7)
-ax1.set_xticks([0, 1, 2, 3])
-ax1.set_xticklabels(["0.1B\n3 seeds", "0.25B\n3 seeds", "0.5B\n2 seeds", "3B\n1 seed"])
-ax1.set_xlim(-0.4, 3.5)
-ax1.set_ylim(0, 6.9)
+trend(ax1, [0, 1, 2, 3], ["0.1B", "0.25B", "0.5B", "3B"])
+pred = load("prediction_3b/report.json")["lead_fit"]     # fitted to 0.1B to 0.5B on 28 November, before the 3B ended
+now = load("report.json")["lead_fit"]                     # fitted to 0.1B to 3B
+for kind, key, color, dx in (("long", "long", BLUE, -0.15), ("short", "alone", ORANGE, 0.15)):
+    lo, hi = sorted([pred[kind]["at_3b"], pred[kind]["power_at_3b"]])
+    ax1.plot([3 + dx, 3 + dx], [lo, hi], color=color, linewidth=4.5, alpha=0.3, solid_capstyle="butt")
+    lo9, hi9 = sorted([now[kind]["at_nine_b"], now[kind]["power_at_nine_b"]])
+    ax1.plot([4, 4], [lo9, hi9], color=color, linewidth=4.5, alpha=0.55, solid_capstyle="butt")
+    ax1.plot([3, 4], [pct(*rows["3B"][key]), (lo9 + hi9) / 2], color=color, linewidth=1, linestyle=(0, (3, 2)))
+    print(f"lead fit, {kind}: predicted at 3B {lo:+.2f} to {hi:+.2f}; measured {pct(*rows['3B'][key]):+.2f}; "
+          f"9B run, refitted {lo9:+.2f} to {hi9:+.2f}")
+ax1.text(3.0, 6.1, "shaded: predicted\nfor the 3B (28 Nov)", ha="center", color=INK2, fontsize=6.5)
+ax1.text(4.0, 4.6, "9B run,\nprojected", ha="center", color=INK2, fontsize=6.5)
+ax1.axhline(0, color=INK2, linewidth=0.6)
+ax1.set_xticks([0, 1, 2, 3, 4])
+ax1.set_xticklabels(["0.1B\n3 seeds", "0.25B\n3 seeds", "0.5B\n2 seeds", "3B\n1 seed", "9B\n1T tokens"])
+ax1.set_xlim(-0.4, 4.45)
+ax1.set_ylim(-2.3, 6.9)
 ax1.set_ylabel("ExeaLM's lead over the\nQwen3.5-style model (%)")
 ax1.set_title("(a) By model size, 4 tokens per parameter", fontsize=8, color=INK, loc="left")
 ax1.legend(loc="upper right", fontsize=7, handlelength=2.6)
