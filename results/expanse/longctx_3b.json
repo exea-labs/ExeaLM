@@ -1,0 +1,240 @@
+{
+ "args": {
+  "runs": [
+   "runs/exealm_3b_4.1x_s0",
+   "runs/qwen_3b_4.1x_s0"
+  ],
+  "mix": "data/mix_pretrain_val.json",
+  "tokenizer": "data/exealm-pretrain/slice-30b-r2/tokenizer",
+  "windows": 8,
+  "seq": 512,
+  "docs": 64,
+  "passkey": 64,
+  "batch": 8,
+  "device": "auto",
+  "seed": 0,
+  "out": "results/expanse/longctx_3b.json",
+  "save_targets": "results/expanse/longctx_3b.npz"
+ },
+ "tasks": {
+  "code_line/research_python": 3178,
+  "recall/research_python": 2645,
+  "code_line/code_reasoning": 5143,
+  "recall/code_reasoning": 1369,
+  "code_line/algebraic_stack": 2105,
+  "recall/algebraic_stack": 1210,
+  "code_line/starcoder": 1666,
+  "recall/starcoder": 1759,
+  "recall/pes2o": 1125,
+  "recall/arxiv": 1393,
+  "recall/wikipedia_en": 772,
+  "recall/dclm": 322,
+  "recall/txt360_web": 1019,
+  "passkey": 512
+ },
+ "runs": [
+  {
+   "run": "exealm_3b_4.1x_s0",
+   "model": "tonn",
+   "step": 45688,
+   "tasks": {
+    "code_line/research_python": {
+     "streamed": 0.0673,
+     "alone": 0.0516,
+     "targets": 3178
+    },
+    "recall/research_python": {
+     "streamed": 0.4095,
+     "alone": 0.3093,
+     "targets": 2645
+    },
+    "code_line/code_reasoning": {
+     "streamed": 0.0848,
+     "alone": 0.0661,
+     "targets": 5143
+    },
+    "recall/code_reasoning": {
+     "streamed": 0.6267,
+     "alone": 0.5164,
+     "targets": 1369
+    },
+    "code_line/algebraic_stack": {
+     "streamed": 0.0879,
+     "alone": 0.0751,
+     "targets": 2105
+    },
+    "recall/algebraic_stack": {
+     "streamed": 0.5132,
+     "alone": 0.4521,
+     "targets": 1210
+    },
+    "code_line/starcoder": {
+     "streamed": 0.0366,
+     "alone": 0.0336,
+     "targets": 1666
+    },
+    "recall/starcoder": {
+     "streamed": 0.3303,
+     "alone": 0.2581,
+     "targets": 1759
+    },
+    "recall/pes2o": {
+     "streamed": 0.264,
+     "alone": 0.2018,
+     "targets": 1125
+    },
+    "recall/arxiv": {
+     "streamed": 0.2383,
+     "alone": 0.2003,
+     "targets": 1393
+    },
+    "recall/wikipedia_en": {
+     "streamed": 0.2966,
+     "alone": 0.2552,
+     "targets": 772
+    },
+    "recall/dclm": {
+     "streamed": 0.2205,
+     "alone": 0.1553,
+     "targets": 322
+    },
+    "recall/txt360_web": {
+     "streamed": 0.2385,
+     "alone": 0.1953,
+     "targets": 1019
+    },
+    "passkey": {
+     "streamed": 0.2324,
+     "streamed_by_distance": {
+      "7": 0.0,
+      "6": 0.0,
+      "5": 0.0,
+      "4": 0.0,
+      "3": 0.0,
+      "2": 0.0,
+      "1": 0.9375,
+      "0": 0.9219
+     },
+     "alone": 0.1152,
+     "alone_by_distance": {
+      "7": 0.0,
+      "6": 0.0,
+      "5": 0.0,
+      "4": 0.0,
+      "3": 0.0,
+      "2": 0.0,
+      "1": 0.0,
+      "0": 0.9219
+     },
+     "targets": 512
+    }
+   },
+   "code_line_streamed": 0.0741,
+   "code_line_alone": 0.0594,
+   "recall_streamed": 0.3715,
+   "recall_alone": 0.2995
+  },
+  {
+   "run": "qwen_3b_4.1x_s0",
+   "model": "llama",
+   "step": 45688,
+   "tasks": {
+    "code_line/research_python": {
+     "streamed": 0.0566,
+     "alone": 0.0481,
+     "targets": 3178
+    },
+    "recall/research_python": {
+     "streamed": 0.3599,
+     "alone": 0.3085,
+     "targets": 2645
+    },
+    "code_line/code_reasoning": {
+     "streamed": 0.0741,
+     "alone": 0.0616,
+     "targets": 5143
+    },
+    "recall/code_reasoning": {
+     "streamed": 0.5961,
+     "alone": 0.5164,
+     "targets": 1369
+    },
+    "code_line/algebraic_stack": {
+     "streamed": 0.0827,
+     "alone": 0.0755,
+     "targets": 2105
+    },
+    "recall/algebraic_stack": {
+     "streamed": 0.4818,
+     "alone": 0.4405,
+     "targets": 1210
+    },
+    "code_line/starcoder": {
+     "streamed": 0.042,
+     "alone": 0.0372,
+     "targets": 1666
+    },
+    "recall/starcoder": {
+     "streamed": 0.3036,
+     "alone": 0.2604,
+     "targets": 1759
+    },
+    "recall/pes2o": {
+     "streamed": 0.2098,
+     "alone": 0.1929,
+     "targets": 1125
+    },
+    "recall/arxiv": {
+     "streamed": 0.2182,
+     "alone": 0.1967,
+     "targets": 1393
+    },
+    "recall/wikipedia_en": {
+     "streamed": 0.2863,
+     "alone": 0.2591,
+     "targets": 772
+    },
+    "recall/dclm": {
+     "streamed": 0.1677,
+     "alone": 0.1491,
+     "targets": 322
+    },
+    "recall/txt360_web": {
+     "streamed": 0.2228,
+     "alone": 0.2002,
+     "targets": 1019
+    },
+    "passkey": {
+     "streamed": 0.0645,
+     "streamed_by_distance": {
+      "7": 0.0,
+      "6": 0.0,
+      "5": 0.0,
+      "4": 0.0,
+      "3": 0.0,
+      "2": 0.0,
+      "1": 0.0,
+      "0": 0.5156
+     },
+     "alone": 0.1055,
+     "alone_by_distance": {
+      "7": 0.0,
+      "6": 0.0,
+      "5": 0.0,
+      "4": 0.0,
+      "3": 0.0,
+      "2": 0.0,
+      "1": 0.0,
+      "0": 0.8438
+     },
+     "targets": 512
+    }
+   },
+   "code_line_streamed": 0.0666,
+   "code_line_alone": 0.0571,
+   "recall_streamed": 0.3381,
+   "recall_alone": 0.2977
+  }
+ ],
+ "seconds": 2703.6
+}

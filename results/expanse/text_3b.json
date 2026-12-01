@@ -1,0 +1,64 @@
+{
+ "runs": [
+  {
+   "run": "/home/abhatia7/ExeaLM/runs/exealm_3b_4.1x_s0",
+   "file": "model.pt",
+   "model": "tonn",
+   "step": 45688,
+   "params_M": 2973.52,
+   "bits_per_byte": {
+    "research_python": 0.5027,
+    "code_reasoning": 0.3452,
+    "algebraic_stack": 0.7131,
+    "pretrain_behaviors": 0.6277,
+    "starcoder": 0.652,
+    "stackexchange": 0.7294,
+    "pes2o": 0.7827,
+    "arxiv": 0.8601,
+    "wikipedia_en": 0.9374,
+    "megamath": 0.8156,
+    "open_web_math": 0.8964,
+    "math_reasoning": 0.5196,
+    "dclm": 1.0792,
+    "txt360_web": 1.0523,
+    "fineweb2_ja": 0.8784,
+    "wikipedia_ja": 1.0033,
+    "txt360_qa": 0.8716,
+    "sft_pretrain": 0.6431
+   },
+   "mean": 0.7728
+  },
+  {
+   "run": "/home/abhatia7/ExeaLM/runs/qwen_3b_4.1x_s0",
+   "file": "model.pt",
+   "model": "llama",
+   "step": 45688,
+   "params_M": 2986.19,
+   "bits_per_byte": {
+    "research_python": 0.5067,
+    "code_reasoning": 0.3505,
+    "algebraic_stack": 0.7155,
+    "pretrain_behaviors": 0.6347,
+    "starcoder": 0.6518,
+    "stackexchange": 0.7357,
+    "pes2o": 0.7878,
+    "arxiv": 0.8647,
+    "wikipedia_en": 0.9403,
+    "megamath": 0.8194,
+    "open_web_math": 0.9004,
+    "math_reasoning": 0.5312,
+    "dclm": 1.0833,
+    "txt360_web": 1.0557,
+    "fineweb2_ja": 0.8826,
+    "wikipedia_ja": 1.0102,
+    "txt360_qa": 0.8758,
+    "sft_pretrain": 0.6542
+   },
+   "mean": 0.7778
+  }
+ ],
+ "means": {
+  "exealm_3b_4.1x": 0.7728,
+  "qwen_3b_4.1x": 0.7778
+ }
+}

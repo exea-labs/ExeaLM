@@ -1708,3 +1708,50 @@ paper, section 39), intervals over papers or questions:
   to 3 questions a set, and 2% to 3% of the code questions.
 - Next for the gate: QASPER's train split in training (the paper sets), the 3B reader's own labels for the 3B, and
   more of the training budget spent moving toward the oracle (the held-out agreement had stopped rising at 74%).
+
+## 41. The finished 3B pair (seed 0; jobs 56111081-2, eval 56165227, 56166160, 56165598, 56165229)
+
+ExeaLM 3B and the Qwen3.5-style 3B (section 23), each 45,688 steps (11.2B tokens, 4.1 tokens per parameter), at the
+learning rate its own check chose. ExeaLM ran its last 20% streaming (section 21). Training took 91.7 hours for
+ExeaLM and 84.8 for the Qwen3.5-style model: ExeaLM is 8% slower, so every comparison below is at equal steps, not
+equal compute. One seed each. Scored after 30 November's fixes (two evaluation scripts held a whole checkpoint on the
+GPU and ran out of memory loading the second model; `longctx_tasks.py`, `stream_eval.py`).
+
+**Held-out text, windows read alone** (`text_3b.json`): ExeaLM is lower on 17 of 18 sets, 0.7728 against 0.7778 bits
+per byte (-0.65%). The largest leads are on reasoning text: math reasoning -2.2%, instruction-style text -1.7%, code
+reasoning -1.5%; StarCoder is level (+0.03%). The in-run check ended 0.7155 against 0.7175: the Qwen3.5-style model led
+from step 26,000 to 44,000 and ExeaLM passed it again in the final decay.
+
+**Long documents** (`stream8_3b.json`, 64 documents a set, 8 windows of 512): read as a stream, ExeaLM's windows 2 to 8
+average 0.7111 against 0.7383, **3.7% lower, on all 18 sets**. Reading each window alone, the two differ by 0.7%; the
+gap is what each keeps from earlier windows (ExeaLM 0.085 bits per byte, the Qwen3.5-style model 0.064). At 0.1B to
+0.5B the long-document lead was 3.6% to 5.4% (section 24); it holds at 3B.
+
+**Long-context tasks, exact match** (`longctx_3b.json`, `longctx16_3b.json`; section 26's tasks):
+
+| Task | 8 windows: ExeaLM / Qwen3.5-style | Alone: ExeaLM / Qwen3.5-style | 16 windows: ExeaLM / Qwen3.5-style |
+|---|---|---|---|
+| Recall a span read earlier | **0.372** / 0.338 | 0.300 / 0.298 | **0.372** / 0.344 |
+| Pass key from earlier windows | **0.232** / 0.065 | 0.115 / 0.106 | **0.113** / 0.031 |
+| Next line of code | **0.074** / 0.067 | 0.059 / 0.057 | **0.107** / 0.103 |
+
+Read alone the two are level; given the document, ExeaLM finds a pass key 3.6 times as often. The Qwen3.5-style
+model's pass key is worse with the document than without it.
+
+**Benchmarks, zero-shot** (`bench_*_3b_4.1x_s0.json`, lm-eval): ExeaLM is higher on 10 of 12 scores:
+
+| | ARC-C | ARC-E | HellaSwag | LAMBADA | PIQA | SciQ | Winogrande |
+|---|---|---|---|---|---|---|---|
+| ExeaLM 3B (acc / acc_norm) | 28.0 / 29.4 | 58.0 / 54.0 | 34.2 / 41.4 | 43.0 | 64.7 / 64.1 | 88.1 / 80.7 | 53.8 |
+| Qwen3.5-style 3B | 25.2 / 28.6 | 57.1 / 51.7 | 33.7 / 39.9 | 40.7 | 65.8 / 65.9 | 85.5 / 76.1 | 51.5 |
+
+Differences of one or two points are within one seed's noise on these sets (ARC-Challenge has 1,172 questions, about
+1.3 points of standard error); the direction is consistent but each single gap is not established.
+
+**Questions written by people, no library** (`$E/indep_3b.jsonl`, bits per byte on the reference answer): ExeaLM is
+lower on every set, most on code: BigCodeBench 0.2226 against 0.2353 (-5.4%, 1,140 tasks), DS-1000 0.4578 against
+0.4797 (-4.6%), PubMedQA -1.3%, QASPER -1.2%.
+
+What this does not show: equal compute (ExeaLM trained 8% longer); more than one seed; code pass@1 (the code numbers
+are bits on the reference solution); the library post-trained pair, whose scoring waits for the Qwen3.5-style model's
+library post-training (job 56165230, about 7 hours).
