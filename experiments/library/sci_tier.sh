@@ -5,7 +5,8 @@
 #     bash experiments/library/sci_tier.sh
 #
 # Writer: Qwen3-30B-A3B-Instruct-2507 (Apache-2.0), on one H100 with vLLM. The library's other entries were written
-# by DeepSeek-V4-Flash, no longer on Expanse. Entries' code runs in the SciCode test environment ($TENV: numpy 1.26,
+# by DeepSeek-V4-Flash, no longer on Expanse. vLLM takes 80% of the GPU and writes 256 entries a batch: at its
+# default 90% and 512, the first run (job 56166310) ran out of memory in attention at 334 of the second batch. Entries' code runs in the SciCode test environment ($TENV: numpy 1.26,
 # scipy 1.13). Then SciCode's test split with Qwen3.5-9B-Base, as in section 39 (experiments/synth/scicode.py):
 # the e5 and ce arms now search this tier (whole entries, top 3 within 9,000 characters); none and background are
 # the earlier run's own generations (greedy, so the same), linked in so every arm is tested together. And our 0.5B and
@@ -29,8 +30,8 @@ for x in none background; do [ -e $GEN/$x ] || ln -s $S/gen/qwen35_9b_base/$x $G
 J="python experiments/library/sci_tier.py"
 sbatch --parsable -A "${SBATCH_ACCOUNT:-fli100}" -p nairr-gpu-shared -N 1 --ntasks-per-node=1 --gpus=h100:1 \
   --cpus-per-task=16 --mem=120G -t 04:00:00 -J exealm-sci-tier -o "logs/expanse/%x-%j.out" --wrap "$VLLM; \
-  $J topics --model $WRITER --out $T/topics.jsonl && \
-  $J write --topics $T/topics.jsonl --model $WRITER --out $T/entries.jsonl && \
+  VLLM_GPU_MEM=0.8 $J topics --model $WRITER --out $T/topics.jsonl && \
+  VLLM_GPU_MEM=0.8 $J write --topics $T/topics.jsonl --model $WRITER --batch 256 --out $T/entries.jsonl && \
   $J verify --entries $T/entries.jsonl --python $TENV/bin/python --timeout 30 --workers 16 --out $T/verified.jsonl && \
   $J decon --entries $T/verified.jsonl --scicode $S --out $T/tier.jsonl && \
   $J cands --tier $T/tier.jsonl --items $S/test_items.jsonl --unit entry --out $T/scicode_test_cands.jsonl && \

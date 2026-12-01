@@ -965,7 +965,9 @@ class VLLMBackend:
     def __init__(self, model, max_new_tokens, temperature, top_p, seed, tensor_parallel, max_model_len):
         from vllm import LLM, SamplingParams
         self.llm = LLM(model=model, dtype="bfloat16", tensor_parallel_size=tensor_parallel, seed=seed,
-                       max_model_len=max_model_len)
+                       max_model_len=max_model_len,                  # VLLM_GPU_MEM: the share of the GPU vLLM takes;
+                       gpu_memory_utilization=float(os.environ.get("VLLM_GPU_MEM", "0.9")))   # leave room for
+                                                                    # attention's workspace on long replies
         self.tok = self.llm.get_tokenizer()
         self.params = SamplingParams(temperature=temperature, top_p=top_p if temperature > 0 else 1.0,
                                      max_tokens=max_new_tokens)
