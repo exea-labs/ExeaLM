@@ -1,0 +1,210 @@
+{
+ "indep_texts/bigcodebench/bm25": {
+  "n": 1140,
+  "exealm": 0.2248,
+  "qwen": 0.2459,
+  "lead_pct": 8.58,
+  "qwen35_9b": null,
+  "n9": 0
+ },
+ "indep_texts/bigcodebench/none": {
+  "n": 1140,
+  "exealm": 0.2175,
+  "qwen": 0.234,
+  "lead_pct": 7.08,
+  "qwen35_9b": null,
+  "n9": 0
+ },
+ "indep_texts/ds1000/bm25": {
+  "n": 1000,
+  "exealm": 0.4583,
+  "qwen": 0.4825,
+  "lead_pct": 5.02,
+  "qwen35_9b": null,
+  "n9": 0
+ },
+ "indep_texts/ds1000/none": {
+  "n": 1000,
+  "exealm": 0.4563,
+  "qwen": 0.4769,
+  "lead_pct": 4.31,
+  "qwen35_9b": null,
+  "n9": 0
+ },
+ "indep_texts/pubmedqa/bm25": {
+  "n": 1000,
+  "exealm": 0.8009,
+  "qwen": 0.8101,
+  "lead_pct": 1.14,
+  "qwen35_9b": null,
+  "n9": 0
+ },
+ "indep_texts/pubmedqa/none": {
+  "n": 1000,
+  "exealm": 0.8246,
+  "qwen": 0.8145,
+  "lead_pct": -1.25,
+  "qwen35_9b": null,
+  "n9": 0
+ },
+ "indep_texts/pubmedqa/pasted": {
+  "n": 1000,
+  "exealm": 0.6126,
+  "qwen": 0.65,
+  "lead_pct": 5.74,
+  "qwen35_9b": null,
+  "n9": 0
+ },
+ "indep_texts/qasper/bm25": {
+  "n": 1372,
+  "exealm": 1.1162,
+  "qwen": 1.1399,
+  "lead_pct": 2.08,
+  "qwen35_9b": null,
+  "n9": 0
+ },
+ "indep_texts/qasper/none": {
+  "n": 1372,
+  "exealm": 1.1832,
+  "qwen": 1.1686,
+  "lead_pct": -1.24,
+  "qwen35_9b": null,
+  "n9": 0
+ },
+ "indep_texts/qasper/pasted": {
+  "n": 1241,
+  "exealm": 0.4178,
+  "qwen": 0.4418,
+  "lead_pct": 5.44,
+  "qwen35_9b": null,
+  "n9": 0
+ },
+ "indep_qasper_paper/qasper_paper/bm25": {
+  "n": 1372,
+  "exealm": 0.8507,
+  "qwen": 0.8814,
+  "lead_pct": 3.48,
+  "qwen35_9b": 0.738,
+  "n9": 1372
+ },
+ "indep_qasper_paper/qasper_paper/none": {
+  "n": 1372,
+  "exealm": 1.1832,
+  "qwen": 1.1686,
+  "lead_pct": -1.24,
+  "qwen35_9b": 0.9446,
+  "n9": 1372
+ },
+ "indep_qasper_paper/qasper_paper/pasted": {
+  "n": 1241,
+  "exealm": 0.4178,
+  "qwen": 0.4418,
+  "lead_pct": 5.44,
+  "qwen35_9b": 0.3225,
+  "n9": 1241
+ },
+ "indep_qasper_lib2xp/qasper_lib2xp/bm25": {
+  "n": 1372,
+  "exealm": 0.9132,
+  "qwen": 0.9498,
+  "lead_pct": 3.86,
+  "qwen35_9b": 0.7616,
+  "n9": 1372
+ },
+ "indep_qasper_lib2xp/qasper_lib2xp/none": {
+  "n": 1372,
+  "exealm": 1.1832,
+  "qwen": 1.1686,
+  "lead_pct": -1.24,
+  "qwen35_9b": 0.9446,
+  "n9": 1372
+ },
+ "indep_qasper_lib2xp/qasper_lib2xp/pasted": {
+  "n": 1241,
+  "exealm": 0.4178,
+  "qwen": 0.4418,
+  "lead_pct": 5.44,
+  "qwen35_9b": 0.3225,
+  "n9": 1241
+ },
+ "indep_general/bigcodebench_gs/bm25": {
+  "n": 1140,
+  "exealm": 0.2257,
+  "qwen": 0.2424,
+  "lead_pct": 6.9,
+  "qwen35_9b": 0.1466,
+  "n9": 1140
+ },
+ "indep_general/bigcodebench_gs/none": {
+  "n": 1140,
+  "exealm": 0.2175,
+  "qwen": 0.234,
+  "lead_pct": 7.08,
+  "qwen35_9b": 0.1418,
+  "n9": 1140
+ },
+ "indep_general/ds1000_gs/bm25": {
+  "n": 1000,
+  "exealm": 0.4598,
+  "qwen": 0.4812,
+  "lead_pct": 4.44,
+  "qwen35_9b": 0.348,
+  "n9": 1000
+ },
+ "indep_general/ds1000_gs/none": {
+  "n": 1000,
+  "exealm": 0.4563,
+  "qwen": 0.4769,
+  "lead_pct": 4.31,
+  "qwen35_9b": 0.3473,
+  "n9": 1000
+ },
+ "indep_general/pubmedqa_gs/bm25": {
+  "n": 1000,
+  "exealm": 0.759,
+  "qwen": 0.7698,
+  "lead_pct": 1.4,
+  "qwen35_9b": 0.6125,
+  "n9": 1000
+ },
+ "indep_general/pubmedqa_gs/none": {
+  "n": 1000,
+  "exealm": 0.8246,
+  "qwen": 0.8145,
+  "lead_pct": -1.25,
+  "qwen35_9b": 0.617,
+  "n9": 1000
+ },
+ "indep_general/pubmedqa_gs/pasted": {
+  "n": 1000,
+  "exealm": 0.6126,
+  "qwen": 0.65,
+  "lead_pct": 5.74,
+  "qwen35_9b": 0.4773,
+  "n9": 1000
+ },
+ "indep_general/qasper_gs/bm25": {
+  "n": 1372,
+  "exealm": 1.0377,
+  "qwen": 1.0706,
+  "lead_pct": 3.07,
+  "qwen35_9b": 0.8786,
+  "n9": 1372
+ },
+ "indep_general/qasper_gs/none": {
+  "n": 1372,
+  "exealm": 1.1832,
+  "qwen": 1.1686,
+  "lead_pct": -1.24,
+  "qwen35_9b": 0.9446,
+  "n9": 1372
+ },
+ "indep_general/qasper_gs/pasted": {
+  "n": 1241,
+  "exealm": 0.4178,
+  "qwen": 0.4418,
+  "lead_pct": 5.44,
+  "qwen35_9b": 0.3225,
+  "n9": 1241
+ }
+}

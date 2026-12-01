@@ -1832,3 +1832,21 @@ The loop helps both (ExeaLM round 3 against E5 alone 0.929, 0.898 to 0.958; the 
 more, and ExeaLM is 4% to 6% lower at every stage. Against section 31's Qwen3.5-9B-Base on the same questions (0.945
 without the paper, 0.640 given E5's paragraphs), the 3B ExeaLM with E5's picks is 22% below the 9B without the paper.
 Neither stopping rule beats three rounds, as at the 3B checkpoint.
+
+**Questions written by people, the finished 3B pair after library post-training** (job 56165231,
+`indep_3b_final_summary.json`; the rows are in `$E/indep_*_3b_final.jsonl`). Bits per byte on the reference answer,
+ExeaLM against the Qwen3.5-style 3B, and Qwen3.5-9B-Base on the same text where it was scored (sections 30, 31, 33):
+
+| Set | No help | Keyword search | General search | Evidence pasted | Qwen3.5-9B: no help / search / evidence |
+|---|---|---|---|---|---|
+| BigCodeBench | **0.218** / 0.234 (7.1%) | **0.225** / 0.246 (8.6%) | **0.226** / 0.242 (6.9%) | | 0.142 / 0.147 (general) / |
+| DS-1000 | **0.456** / 0.477 (4.3%) | **0.458** / 0.483 (5.0%) | **0.460** / 0.481 (4.4%) | | 0.347 / 0.348 (general) / |
+| PubMedQA | 0.825 / **0.815** (-1.2%) | **0.801** / 0.810 (1.1%) | **0.759** / 0.770 (1.4%) | **0.613** / 0.650 (5.7%) | 0.617 / 0.613 (general) / 0.477 |
+| QASPER | 1.183 / **1.169** (-1.2%) | **1.116** / 1.140 (2.1%) | **1.038** / 1.071 (3.1%) | **0.418** / 0.442 (5.4%) | 0.945 / 0.879 (general) / 0.323 |
+| QASPER, the paper's paragraphs by keyword search | | **0.851** / 0.881 (3.5%) | | | 0.738 |
+| QASPER, two-step search through the library | | **0.913** / 0.950 (3.9%) | | | 0.762 |
+
+ExeaLM is lower on 14 of 16 rows, most on code (4.3% to 8.6%) and with the evidence pasted (5.4% to 5.7%); it is behind
+only with no help on PubMedQA and QASPER (1.2%). On equal terms Qwen3.5-9B, trained on about 36T tokens against our
+11.2B, is well ahead on every set (its bits per byte are 0.65 to 0.87 of ours); the 3B ExeaLM given the paper's
+paragraphs (0.851) is below the 9B given nothing (0.945).
