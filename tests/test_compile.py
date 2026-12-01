@@ -3,6 +3,7 @@ partitioner may recompute a read of that buffer in the backward pass (pytorch/py
 the backward would divide by the new scale instead of the one the forward used."""
 import copy
 import sys
+from dataclasses import replace
 
 import pytest
 import torch
@@ -96,3 +97,59 @@ def test_a_tonn_layer_compiles_as_one_graph():
     torch._dynamo.reset()
     torch.compile(layer, backend="aot_eager", fullgraph=True)(x.requires_grad_(), MemoryContext()).sum().backward()
     torch._dynamo.reset()
+
+
+# Section 34's two loops on a_small_model's three layers (TONN, attention, TONN): a block of an attention layer and a
+# TONN layer twice, and a TONN layer alone three times. Either way a TONN layer replaces its scales more than once in
+# one forward, and a later pass divides by the sizes the pass before it left.
+LOOPS = [dict(loops=2, loop_start=1, loop_end=3), dict(loops=3, loop_start=2, loop_end=3)]
+BACKENDS = ["aot_eager_decomp_partition",
+            pytest.param("inductor", marks=pytest.mark.skipif(sys.platform == "win32", reason="needs a C++ compiler"))]
+
+
+def a_looped_model(loop):
+    model, x = a_small_model()
+    looped = ExeaLM(replace(model.cfg, **loop), specs=model.specs).train()
+    looped.load_state_dict(model.state_dict(), strict=False)
+    with torch.no_grad():
+        looped.loop_gates.fill_(0.5)                           # open, so the extra passes reach the loss
+    return looped, x
+
+
+def assert_same_training(model, compiled):
+    for (n, p), q in zip(model.named_parameters(), compiled.parameters()):
+        assert (p.grad is None) == (q.grad is None), n
+        if p.grad is not None:
+            torch.testing.assert_close(q.grad, p.grad, rtol=1e-4, atol=1e-5 * float(p.grad.abs().max()), msg=n)
+    for (n, a), b in zip(model.named_buffers(), compiled.buffers()):
+        torch.testing.assert_close(b, a, rtol=1e-5, atol=1e-6, msg=n)
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.parametrize("loop", LOOPS, ids=["block_twice", "tonn_three_times"])
+def test_compiled_looped_gradients_match_eager(loop, backend):
+    model, x = a_looped_model(loop)
+    compiled = copy.deepcopy(model)
+    _, loss = model(x[:, :-1], targets=x[:, 1:])
+    loss.backward()
+    torch._dynamo.reset()
+    _, loss_c = torch.compile(compiled, backend=backend)(x[:, :-1], targets=x[:, 1:])
+    loss_c.backward()
+    torch._dynamo.reset()
+    torch.testing.assert_close(loss_c, loss, rtol=1e-5, atol=1e-5)
+    assert model.loop_gates.grad.abs().sum() > 0
+    assert_same_training(model, compiled)
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.parametrize("loop", LOOPS, ids=["block_twice", "tonn_three_times"])
+def test_compiled_looped_stream_training_matches_eager(loop, backend):
+    """Each pass of a looped TONN layer keeps its own stream state, and every pass of every window replaces the scales
+    before the one backward runs."""
+    model, x = a_looped_model(loop)
+    compiled = copy.deepcopy(model)
+    stream_step(model, x)
+    torch._dynamo.reset()
+    stream_step(torch.compile(compiled, backend=backend), x)
+    torch._dynamo.reset()
+    assert_same_training(model, compiled)
