@@ -16,8 +16,8 @@ tags:
 Exea Labs trains ExeaLM, a language model for research and code, on H100 hours from the National AI Research Resource
 (NAIRR) Pilot at the San Diego Supercomputer Center (Expanse). This repository holds the study's finished models:
 ExeaLM and the baselines it is compared with, trained on the same data, the same tokens and the same recipe, so the
-comparison is between designs. They are small research models (0.1B to 3B parameters, 0.4B to 10B training tokens;
-the 3B pair finishes pretraining on 29 November), base language models that continue text. They are not chat assistants and not tuned for safety.
+comparison is between designs. They are small research models (0.1B to 3B parameters, 0.4B to 11.2B training
+tokens), base language models that continue text. They are not chat assistants and not tuned for safety.
 
 Code, data recipe, every result and its caveats: [github.com/exea-labs/ExeaLM](https://github.com/exea-labs/ExeaLM/tree/nairr)
 (`results/expanse/README.md`). Training data: [exea-labs/exealm-pretrain](https://huggingface.co/datasets/exea-labs/exealm-pretrain).
@@ -36,6 +36,7 @@ Research notes: [blog.exealabs.org](https://blog.exealabs.org).
 | `llama_` | a plain Llama |
 | `libpost_`, `ragpost_`, `boardpost_` | post-training tests: a distilled library with retrieval, and agents sharing a board |
 | `ragpost_*_v2` | 3,000 steps of post-training to read library v2 (an entry by DeepSeek-V4-Flash and a passage of real text, found by a keyword search, before each question). `ragpost_exealm_3b_v2` and `ragpost_qwen_3b_v2` start from the 3B pair a third of the way through pretraining, frozen at the same moment (4.3B and 4.1B tokens) |
+| `*_3b_4.1x_s0`, `ragpost_*_3b_final` | the finished 3B pair (45,688 steps, 11.2B tokens each, one seed), and each after the same library v2 post-training (3,000 steps, 197M tokens) |
 
 Names end in the size (`100m`, `250m`, `500m`, `3b`), the tokens per parameter (`4.1x`, `20x`, `111x`) and the seed
 (`s0` to `s2`).
@@ -54,7 +55,13 @@ and a keyword search, the 0.1B ExeaLM's bits per byte on held-out research quest
 GitHub results page has the controls, the failures and what these numbers do not show (among them: the strong-attention
 baseline, which matches ExeaLM closely on windows read alone).
 
-Since then (one seed unless stated; the GitHub results page, sections 26 to 32, has every number and its caveats):
+Since then (one seed unless stated; the GitHub results page, sections 26 to 41, has every number and its caveats):
+
+- The finished 3B pair (`exealm_3b_4.1x_s0`, `qwen_3b_4.1x_s0`; section 41), at equal steps: ExeaLM is lower on 17 of
+  18 held-out sets read alone (0.773 against 0.778), and on all 18 read as long documents (windows 2 to 8: 0.711
+  against 0.738, 3.7% lower). Given the document it finds a pass key 3.6 times as often (0.232 against 0.065), and on
+  code written by people its bits per byte are 5.4% lower (BigCodeBench) and 4.6% lower (DS-1000). Its training took
+  8% longer (91.7 against 84.8 hours on four H100s).
 
 - On held-out documents read as a stream, ExeaLM recalls 14%, 12% and 12% more text last seen more than a window back
   than the Qwen3.5-style model at 0.1B, 0.25B and 0.5B (2 to 3 seeds, p below 1e-40 at each size).
