@@ -1752,6 +1752,21 @@ Differences of one or two points are within one seed's noise on these sets (ARC-
 lower on every set, most on code: BigCodeBench 0.2226 against 0.2353 (-5.4%, 1,140 tasks), DS-1000 0.4578 against
 0.4797 (-4.6%), PubMedQA -1.3%, QASPER -1.2%.
 
+**The 3B beat the prediction made before it finished** (`report.md`, `report.json`, `scaling.png`, against
+`prediction_3b/`, written on 28 November from the 0.1B to 0.5B runs). ExeaLM's lead over the Qwen3.5-style model, as a
+percentage of the Qwen3.5-style model's bits per byte, fitted in log training compute:
+
+| | Predicted at 3B (fit to 0.1B to 0.5B): line / power law | Measured at 3B | Projected at the 9B run (fit to 0.1B to 3B): line / power law |
+|---|---|---|---|
+| Windows read alone | -2.00% / +0.11% | **+0.64%** | -1.39% / +0.15% |
+| Long documents read as a stream | +1.80% / +2.41% | **+3.69%** | **+2.16% / +2.61%** |
+
+The lead's fall slowed at 3B on both readings: on long documents it is 3.61% at 0.5B and 3.69% at 3B, so the refitted
+line now loses half a point per tenfold compute and still reads +2.2% at the 9B run (1T tokens, 5.6e22 FLOPs), the power
+law +2.6%. Four sizes and one 3B seed, extrapolated across 2.4 decades of compute: a guide, not a law. The compute
+multiplier at 3B (0.94x) is a fit artifact: the power law through the baseline's four points passes below its own 3B
+point.
+
 What this does not show: equal compute (ExeaLM trained 8% longer); more than one seed; code pass@1 (the code numbers
 are bits on the reference solution); the library post-trained pair, whose scoring waits for the Qwen3.5-style model's
 library post-training (job 56165230, about 7 hours).
