@@ -180,6 +180,11 @@ def evidence(a, problems):
         for s in p["sub_steps"]:
             if (s.get("step_background") or "").strip():
                 ev["background"][s["step_number"]] = s["step_background"].strip()
+    for line in open(a.evidence, encoding="utf-8") if getattr(a, "evidence", None) else []:
+        r = json.loads(line)                    # experiments/library/api_tier.py evidence: {id, arms: {arm: text}}
+        for x, text in r["arms"].items():
+            if text.strip():
+                ev.setdefault(x, {})[r["id"]] = text.strip()
     if not a.cands:
         return ev
     rows = []
@@ -230,7 +235,8 @@ def gen(a):
                 if s["step_number"] in SPECIAL:
                     code[x][p["problem_id"]][k - 1] = special[s["step_number"]]
                     continue
-                text = prompt(p, k, code[x][p["problem_id"]], ev[x].get(s["step_number"]) if x != "none" else None)
+                text = prompt(p, k, code[x][p["problem_id"]],
+                              ev.get(x, {}).get(s["step_number"]) if x != "none" else None)
                 ids = tok(text, add_special_tokens=False)["input_ids"]
                 if len(ids) > a.max_len - a.max_new:          # keep the end, where the step is
                     ids = ids[-(a.max_len - a.max_new):]
@@ -290,6 +296,8 @@ def test(a):
     problems = [json.loads(line) for line in open(a.problems, encoding="utf-8")]
     special_dir = a.special
     arms = [x for x in ARMS if os.path.isdir(os.path.join(a.gen, x))]
+    arms += sorted(x for x in os.listdir(a.gen) if x not in arms and os.path.isdir(os.path.join(a.gen, x))
+                   and any(f.endswith(".py") for f in os.listdir(os.path.join(a.gen, x))))
     work = tempfile.mkdtemp(prefix="scicode_")
     os.makedirs(os.path.join(work, "eval", "data"))
     os.symlink(os.path.abspath(a.h5), os.path.join(work, "eval", "data", "test_data.h5"))   # SciCode's fixed path
@@ -388,6 +396,7 @@ def main(argv=None):
     g = sub.add_parser("gen")
     g.add_argument("--problems", required=True)
     g.add_argument("--cands", default=None, help="general_search.py cands output for this script's items")
+    g.add_argument("--evidence", default=None, help="api_tier.py evidence output: more arms, each step's text given")
     g.add_argument("--special", required=True, help="a folder with SciCode's eval/data/13.6.txt, 62.1.txt, 76.3.txt")
     g.add_argument("--model", required=True)
     g.add_argument("--arms", default=",".join(ARMS))
