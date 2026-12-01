@@ -1818,3 +1818,17 @@ beside the released Qwen3.5-9B-Base shown three worked examples of the format (s
   byte are 0.61 of ExeaLM's at 0.5B, 0.72 at the 3B checkpoint a third through pretraining (section 28) and 0.86 at the
   finished 3B. ExeaLM had 3,000 steps of post-training in this format and the 9B three examples, so part of the gain is
   that training. One seed.
+
+**Draft and search again on QASPER, the finished 3B pair** (job 56165232, `search_loop_3b_final.json`; section 35's
+loop with the paper in hand, 1,372 questions, both models after the same library post-training). Bits per byte on the
+answer:
+
+| | E5's top 3 | Round 1 | Round 3 | Fused with E5 at round 3 | Annotators' evidence |
+|---|---|---|---|---|---|
+| ExeaLM 3B | 0.738 | 0.694 | **0.686** | 0.704 | 0.407 |
+| Qwen3.5-style 3B | 0.771 | 0.732 | 0.729 | 0.737 | 0.437 |
+
+The loop helps both (ExeaLM round 3 against E5 alone 0.929, 0.898 to 0.958; the Qwen3.5-style model 0.946), ExeaLM
+more, and ExeaLM is 4% to 6% lower at every stage. Against section 31's Qwen3.5-9B-Base on the same questions (0.945
+without the paper, 0.640 given E5's paragraphs), the 3B ExeaLM with E5's picks is 22% below the 9B without the paper.
+Neither stopping rule beats three rounds, as at the 3B checkpoint.
