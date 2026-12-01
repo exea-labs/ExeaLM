@@ -256,7 +256,7 @@ On long documents read as a stream, the lead is larger and shrinks less with siz
 It is 0.061 (5.3\%) at 0.1B, 0.042 (4.2\%) at 0.25B, 0.033 (3.6\%) at 0.5B and 0.027 (3.7\%) at 3B, and ExeaLM is ahead on every set-and-seed pair at each size.
 
 \paragraph{The 3B pair.}
-The 3B pair trained for 45,688 steps on 11.2B tokens, one seed of each model, with the mixed stream phase for ExeaLM; ExeaLM's steps took 8\% longer (91.7 against 84.8 hours on four H100s).
+The 3B pair trained for 45,688 steps on 12.0B tokens, one seed of each model, with the mixed stream phase for ExeaLM; ExeaLM's steps took 8\% longer (91.7 against 84.8 hours on four H100s).
 The finished ExeaLM is lower on 17 of 18 sets read alone (0.773 against 0.778; StarCoder is level) and on all 18 read as long documents (0.711 against 0.738, by 0.017 to 0.039), most on reasoning text: 2.2\% on math reasoning, 1.7\% on instruction-style text and 1.5\% on code reasoning (\sect{41}).
 During training the in-run lead narrowed to 0.002 by step 24,000 and the Qwen3.5-style model led from about step 26,000; ExeaLM passed it again in the final decay, ending 0.7155 against 0.7175 (\sect{23}).
 

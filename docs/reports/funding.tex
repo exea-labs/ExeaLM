@@ -44,7 +44,7 @@ Size & Seeds & ExeaLM & Qwen3.5-style & Lead & ExeaLM & Qwen3.5-style & Lead \\
 0.25B & 3 & \textbf{1.014} & 1.026 & 1.1\% & \textbf{0.955} & 0.997 & 4.2\% \\
 0.5B & 2 & \textbf{0.933} & 0.939 & 0.6\% & \textbf{0.873} & 0.906 & 3.6\% \\
 0.5B, 5$\times$ the tokens & 1 & \textbf{0.850} & 0.853 & 0.35\% & \textbf{0.791} & 0.817 & 3.2\% \\
-3B (11.2B tokens) & 1 & \textbf{0.773} & 0.778 & 0.6\% & \textbf{0.711} & 0.738 & 3.7\% \\
+3B (12.0B tokens) & 1 & \textbf{0.773} & 0.778 & 0.6\% & \textbf{0.711} & 0.738 & 3.7\% \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -78,7 +78,7 @@ After 1.4 H100-hours of library post-training, the 0.5B ExeaLM with its library 
 \item \textbf{One seed at 3B.} The smaller sizes have two or three seeds; the 3B pair has one.
 \item \textbf{A small lead on windows read alone.} It shrank from 2.8\% at 0.1B to 0.6\% at 0.5B and stayed at 0.6\% at 3B. The long-document lead, 3.2\% to 5.3\% at every size and training length, carries the claim.
 \item \textbf{The TONN layer alone adds about 0.1\% on text.} Most of the lead comes from the published attention changes and the stream phase (\sect{19}). Trained to 110 tokens per parameter at 0.1B, ExeaLM with attention in place of the TONN layer is slightly ahead (0.958 against 0.960). What the TONN layer adds is carried across windows. At 0.25B, ExeaLM finds the pass key one window back 0.281 of the time against 0.094 for that control.
-\item \textbf{Model to model, the released 9B is far ahead.} Qwen3.5-9B was trained on about 36T tokens against our 11.2B at 3B. On equal terms it leads on every set. Our claim is for the model with its library.
+\item \textbf{Model to model, the released 9B is far ahead.} Qwen3.5-9B was trained on about 36T tokens against our 12.0B at 3B. On equal terms it leads on every set. Our claim is for the model with its library.
 \item \textbf{Research code.} On SciCode, research problems written by scientists, the general library lowered Qwen3.5-9B-Base from 28 to 15 passed steps of 288, while the scientists' background for each step raised it to 38 (\sect{39}). A first science-and-code tier cost less, 21 steps against 28 (\sect{42}). \SciCodeTier
 \item \textbf{Exact retrieval from far back.} No model we trained, the 3B included, finds a pass key two or more windows back (\sect{41}). Exact attention reaches one window; the carried state does not yet hold an exact number longer.
 \end{itemize}

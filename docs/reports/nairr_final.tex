@@ -1,6 +1,6 @@
 \input{preamble}
 \begin{document}
-\doctitle{NAIRR Pilot final report: \proj}{Project NAIRR260635 (Slurm account fli100): 2,000 H100 GPU-hours on SDSC Expanse, used 25 to 30 November 2026. Project lead: Avneh Bhatia, Exea Labs (501(c)(3) nonprofit). Report of 30 November 2026.}
+\doctitle{NAIRR Pilot report: ExeaLM, scaling a small language model trained to cooperate with copies of itself on research coding tasks}{Project NAIRR260635, NAIRR Start-Up allocation of 2,000 GPU-hours on the SDSC Expanse AI Resource, 18 November 2026 to 17 February 2027 (Slurm account fli100). Project lead: Avneh Bhatia, Exea Labs (501(c)(3) nonprofit). Report of 1 December 2026.}
 
 \section*{A. Goal and outcome}
 \textbf{Goal, as requested.} Test whether ExeaLM, a language-model architecture level with or ahead of strong baselines at 13 and 94 million parameters, keeps its standing at 0.5, 1 and 3 billion parameters, and publish the scaling curve, checkpoints and code.
@@ -10,7 +10,7 @@
 \textbf{Changes from the plan.} Four, each logged with its reason in \texttt{docs/decisions.md}.
 \begin{itemize}
 \item \textbf{A stronger baseline.} The main baseline is our implementation of the Qwen3.5 design (Gated DeltaNet in three of every four layers, gated attention in the fourth), a newer and stronger design than the Llama of the request. A plain Llama runs beside it up to 0.5B.
-\item \textbf{A 3B pair instead of a 1B pair.} The request planned ExeaLM alone at 3B and a pair at 1B. Expanse's H100s trained ExeaLM about twice as fast as the MI300X rate the request budgeted with (166 against 81 effective TFLOP/s per GPU, Section~C), so both designs trained at 3B (45,688 steps, 11.2B tokens each) and the 1B was dropped. The headline comparison is at the largest size.
+\item \textbf{A 3B pair instead of a 1B pair.} The request planned ExeaLM alone at 3B and a pair at 1B. Expanse's H100s trained ExeaLM about twice as fast as the MI300X rate the request budgeted with (166 against 81 effective TFLOP/s per GPU, Section~C), so both designs trained at 3B (45,688 steps, 12.0B tokens each) and the 1B was dropped. The headline comparison is at the largest size.
 \item \textbf{More points below 1B.} The curve has 0.1B and 0.25B with three seeds each and 0.5B with two, all at 4.1 tokens per parameter, plus longer runs at 0.5B (20 tokens per parameter) and 0.1B (111, the 9B plan's ratio).
 \item \textbf{Multi-GPU training.} The request planned one GPU per job. On four-GPU nodes we wrote multi-GPU training, which cut each 3B run from about 14 days on one GPU to 4, and lost \GPUhVoid{} GPU-hours to a bug (Section~E).
 \end{itemize}
@@ -36,14 +36,14 @@ Size & Seeds & ExeaLM & Qwen3.5-style & Llama & ExeaLM & Qwen3.5-style \\\midrul
 \item \textbf{Long-context tasks.} The 3B ExeaLM finds a 5-digit pass key placed one window back 94\% of the time, and the Qwen3.5-style 3B never does; in documents 16 windows long it still finds the key one window back 84\% of the time. ExeaLM recalls 10\% to 14\% more text from more than a window back at every size (\sect{26}, \sect{41}).
 \item \textbf{Benchmarks at 3B.} On 7 zero-shot benchmarks ExeaLM's mean is 0.523 against 0.506, ahead on 6 (one seed; PIQA is the exception, \sect{41}).
 \item \textbf{The library.} After the same 3,000 steps of post-training on library v2 (entries by DeepSeek-V4-Flash and passages of real text), the 3B ExeaLM scores 0.199 bits per byte on held-out research questions with the entry a keyword search picks, against 0.221 for the Qwen3.5-style 3B given the same library, and 0.700 for the released Qwen3.5-9B-Base with no library. Given the same library, the released 9B scores 0.171 and stays ahead, but its score is now 0.86 of ours, against 0.61 at 0.5B (\sect{28}, \sect{43}).
-\item \textbf{Questions written by people.} On QASPER, PubMedQA, BigCodeBench and DS-1000, the 3B ExeaLM after library post-training is lower than the Qwen3.5-style 3B on 14 of 16 set-and-condition rows, by 4.3\% to 8.6\% on the two code sets. On equal terms the released Qwen3.5-9B, trained on about 36T tokens against our 11.2B, is ahead on every set (\sect{43}).
+\item \textbf{Questions written by people.} On QASPER, PubMedQA, BigCodeBench and DS-1000, the 3B ExeaLM after library post-training is lower than the Qwen3.5-style 3B on 14 of 16 set-and-condition rows, by 4.3\% to 8.6\% on the two code sets. On equal terms the released Qwen3.5-9B, trained on about 36T tokens against our 12.0B, is ahead on every set (\sect{43}).
 \item \textbf{The 9B, priced.} We built the 9B ExeaLM (9,276.8M parameters) and timed its full training step on one Expanse node: 206 effective TFLOP/s per H100, so 1T tokens take about 75,000 H100 GPU-hours (\sect{16}).
 \end{itemize}
 
 \textbf{What did not hold.} Trained with attention in place of its TONN layer, the same recipe is within 0.1\% of ExeaLM at 0.1B and 0.25B, and ahead of it at 0.1B trained to 111 tokens per parameter (0.958 against 0.960, one seed each, \sect{19}, \sect{24}). The lead on single windows shrank from 2.8\% at 0.1B to 0.6\% at 0.5B and stayed there at 3B. Three tested ideas gave no gain and are dropped: a message board shared by agents (\sect{14}), pretraining on text written by a larger model (\sect{22}) and a retrieval circuit inside the model (\sect{7}). On research code, the general library cut Qwen3.5-9B-Base's passed SciCode steps from 28 of 288 to 15, and a first science tier written by a model to 21 (\sect{39}, \sect{42}). \SciCodeTier{} A gate that picks which searched paragraphs the model reads cleared its bar on one of four sets (MuSiQue at 0.5B, 4.2 F1 points, \sect{40}).
 
 \section*{C. Use of the allocation}
-Slurm's records through 30 November count \GPUhUsed{} of the 2,000 GPU-hours used in \GPUhJobs{} jobs (GPUs times elapsed time, every job charged, \texttt{experiments/expanse/gpu\_hours.py}). About \GPUhLeft{} remain. On 28 November the NAIRR portal still showed no use while Slurm counted about 1,283.
+Slurm's records through 30 November count \GPUhUsed{} of the 2,000 GPU-hours used in \GPUhJobs{} jobs (GPUs times elapsed time, every job charged, \texttt{experiments/expanse/gpu\_hours.py}). About \GPUhLeft{} remain by that count. The NAIRR portal lags it: on 28 November it showed no use while Slurm counted about 1,283, and on 1 December it showed 590 used (1,410 remaining) while Slurm counted about 1,662. We plan with Slurm's count until SDSC's accounting settles.
 
 \begin{table}[h]
 \centering\small
@@ -88,5 +88,5 @@ We used standard onboarding only. Other teams on Expanse would benefit from the 
 The remaining \GPUhLeft{} GPU-hours go to evaluating the finished 3B pair on research and code and to the library's next stage. A second 3B seed (about 710 GPU-hours) does not fit. The next step is the 9B ExeaLM on 1T tokens with its library: about 112,000 H100 GPU-hours with post-training, evaluation and a 30\% reserve. We will request it through a NAIRR supplement and from other compute partners. The model, its code, its data and its library will be released as the study's were.
 
 \section*{G. Team}
-Avneh Bhatia (project lead; wrote the model, training and evaluation code), Joshua Selvaraj (maintainer) and Devom Brahmbhatt are the team named in the request. Contributors with merged work include Aaron Chu, Jasraj Tulsi and Eknoor Ahluwalia. Exea Labs is a U.S.\ 501(c)(3) nonprofit research lab run by high school students.
+Avneh Bhatia (principal investigator; wrote the model, training and evaluation code), Joshua Selvaraj (maintainer), Devom Brahmbhatt and Anthony Nguyen hold the allocation's four accounts. Contributors with merged work include Aaron Chu, Jasraj Tulsi and Eknoor Ahluwalia. Exea Labs is a U.S.\ 501(c)(3) nonprofit research lab run by high school students.
 \end{document}

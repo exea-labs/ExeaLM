@@ -1726,7 +1726,7 @@ paper, section 39), intervals over papers or questions:
 
 ## 41. The finished 3B pair (seed 0; jobs 56111081-2, eval 56165227, 56166160, 56165598, 56165229)
 
-ExeaLM 3B and the Qwen3.5-style 3B (section 23), each 45,688 steps (11.2B tokens, 4.1 tokens per parameter), at the
+ExeaLM 3B and the Qwen3.5-style 3B (section 23), each 45,688 steps (12.0B tokens, 262,144 a step; an earlier version said 11.2B, the same count in binary billions; the run names say 4.1 tokens per parameter), at the
 learning rate its own check chose. ExeaLM ran its last 20% streaming (section 21). Training took 91.7 hours for
 ExeaLM and 84.8 for the Qwen3.5-style model: ExeaLM is 8% slower, so every comparison below is at equal steps, not
 equal compute. One seed each. Scored after 30 November's fixes (two evaluation scripts held a whole checkpoint on the
@@ -1863,7 +1863,7 @@ ExeaLM against the Qwen3.5-style 3B, and Qwen3.5-9B-Base on the same text where 
 
 ExeaLM is lower on 14 of 16 rows, most on code (4.3% to 8.6%) and with the evidence pasted (5.4% to 5.7%); it is behind
 only with no help on PubMedQA and QASPER (1.2%). On equal terms Qwen3.5-9B, trained on about 36T tokens against our
-11.2B, is well ahead on every set (its bits per byte are 0.65 to 0.87 of ours); the 3B ExeaLM given the paper's
+12.0B, is well ahead on every set (its bits per byte are 0.65 to 0.87 of ours); the 3B ExeaLM given the paper's
 paragraphs (0.851) is below the 9B given nothing (0.945).
 
 ## 44. A research-code tier from the libraries' own documentation (job 56171714; `scicode_qwen35_9b_api.json`)
