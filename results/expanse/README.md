@@ -1798,3 +1798,23 @@ model what this step needs, and the scientists' background, written for the step
 does not help our models either (3B: 0.441 bits per byte with nothing, 0.443 to 0.445 with the tier's parts; 0.428 with
 the background). Not adopted. What would have to change: the step-specific knowledge (an entry per sub-method, found by
 what the step asks, not by the problem's topic), and the gate deciding when to give nothing (section 40).
+
+## 43. The finished 3B pair with library post-training (jobs 56165226, 56165230, 56165231; `library_rag_3b_final.jsonl`)
+
+Section 28's recipe from each finished 3B (3,000 steps, 197M tokens, the same for both; `ragpost_*_3b_final`, released
+on `exea-labs/exealm-nairr`), scored on the same first 4,000 held-out questions and tasks of library v2 as section 28,
+beside the released Qwen3.5-9B-Base shown three worked examples of the format (section 28's last row). Bits per byte:
+
+| Model | Questions: nothing | Keyword-search entry | Its own entry | Tasks: nothing | Keyword-search entry | Its own entry |
+|---|---|---|---|---|---|---|
+| ExeaLM 3B, finished, library post-training | 0.838 | **0.199** | **0.110** | **0.608** | **0.463** | **0.411** |
+| Qwen3.5-style 3B, finished, the same | 0.836 | 0.221 | 0.134 | 0.625 | 0.491 | 0.442 |
+| Qwen3.5-9B-Base, shown 3 examples (section 28) | 0.700 | 0.171 | 0.082 | 0.536 | 0.350 | 0.272 |
+
+- Given the same library, search and post-training, ExeaLM is 10% lower than the Qwen3.5-style model with the searched
+  entry (0.199 against 0.221) and 18% lower with its own entry; on tasks 6% to 7%. With no library the two are level.
+- With its library the 3B ExeaLM is 72% below Qwen3.5-9B with none (0.199 against 0.700), with a third of the parameters.
+- Given the same library, the 9B is still ahead (0.171 against 0.199), but the gap closes with size: the 9B's bits per
+  byte are 0.61 of ExeaLM's at 0.5B, 0.72 at the 3B checkpoint a third through pretraining (section 28) and 0.86 at the
+  finished 3B. ExeaLM had 3,000 steps of post-training in this format and the 9B three examples, so part of the gain is
+  that training. One seed.

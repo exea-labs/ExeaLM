@@ -72,10 +72,10 @@ Most of the lead comes from published changes to attention and from ExeaLM's las
 \noindent\colorbox{boxfill}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}
 \vspace{5pt}
 \begin{tabularx}{\linewidth}{@{\hspace{4pt}}>{\raggedright\arraybackslash}p{0.29\linewidth}@{\hspace{10pt}}>{\raggedright\arraybackslash}p{0.29\linewidth}@{\hspace{10pt}}L@{}}
-{\huge\bfseries 3.7\%} & {\huge\bfseries 60\%} & {\huge\bfseries 75,000} \\[2pt]
+{\huge\bfseries 3.7\%} & {\huge\bfseries 72\%} & {\huge\bfseries 75,000} \\[2pt]
 \small lower bits per byte than the Qwen3.5-style model on long documents for the finished 3B ExeaLM, on all 18 held-out sets, at equal training steps. A fit to our 0.1B to 0.5B runs had predicted 1.8\% to 2.4\%; refitted, it projects 2.2\% to 2.6\% for the 9B run.
 &
-\small fewer bits per byte on held-out research questions for a 0.5B ExeaLM with its DeepSeek-written library (0.282) than for the released Qwen3.5-9B-Base without one, shown worked examples of the format (0.700), with 18 times fewer parameters. A 3B ExeaLM a third of the way through pretraining is 66\% below it.
+\small fewer bits per byte on held-out research questions for the finished 3B ExeaLM with its DeepSeek-written library (0.199) than for the released Qwen3.5-9B-Base without one, shown worked examples of the format (0.700), with a third of the parameters. Given the same library the 9B's score is 0.86 of ours at 3B, against 0.61 at 0.5B: the gap closes with size.
 &
 \small H100 GPU-hours to pretrain the 9B on 1T tokens, at the speed we measured for the 9B on one node of four H100s. That is \$202,000 to \$299,000 at public on-demand list prices of \$2.69 to \$3.99 per GPU-hour.
 \end{tabularx}
@@ -408,7 +408,12 @@ Given the same library and the examples, Qwen3.5-9B scores 0.171, so with the li
 Without the examples the 9B scores 0.811 and 0.220; the examples are the fairer test, and we use them throughout.
 On tasks, the 9B without a library is ahead of the 0.5B with one (0.536 against 0.592).
 
-\paragraph{Library v2 at 3B.}
+\paragraph{Library v2 at 3B, finished.}
+From the finished 3B pair the same library post-training brings the 3B ExeaLM's held-out questions to 0.199 bits per byte with the entry a keyword search picks and 0.110 with its own entry, against 0.221 and 0.134 for the Qwen3.5-style 3B given the same library, search and post-training: 10\% and 18\% lower, and 6\% to 7\% lower on tasks, with the two level when no library is given (0.838 against 0.836; one seed, \sect{43}).
+That is 72\% below the released Qwen3.5-9B without a library (0.700, shown the format), with a third of the parameters.
+Given the same library and the format, the 9B is still ahead, 0.171 against 0.199, but its score is now 0.86 of ExeaLM's, against 0.61 at 0.5B and 0.72 at the 3B checkpoint below: the gap closes with each step in size and training.
+
+\paragraph{Library v2 at a 3B checkpoint.}
 From the 3B ExeaLM checkpoint a third of the way through pretraining (4.3B tokens), the same library post-training brings held-out questions to 0.239 bits per byte with the entry a keyword search picks (\sect{28}).
 That is 66\% below the released Qwen3.5-9B without a library (0.700, shown the format), with a third of the parameters, and on tasks the 3B with its library is also below the 9B without one (0.523 against 0.536).
 The Qwen3.5-style 3B, frozen at the same moment of pretraining and given the same library, search and post-training, reaches 0.258: at equal compute ExeaLM is 7\% lower with the searched entry, 12\% lower with its own entry (0.147 against 0.166) and 4\% to 5\% lower on tasks. ExeaLM's faster steps had given it 3.5\% more tokens, which is worth 0.35\% in held-out bits per byte, a tenth of the smallest of these leads.
@@ -446,7 +451,7 @@ On research code the general library does not help: with its paragraphs, Qwen3.5
 A first science-and-code tier (1,071 entries on methods, each with its equations and code that passed its own check, \sect{42}) costs half as much but still costs: 21 steps with its top entries against 28 with none.
 Entries about a related method do not give a step what it needs, and the background written for the step does; step-specific knowledge and a gate that can give nothing are the next versions.
 
-\pendbox{The finished 3B pair after library post-training (jobs 56165231 and 56165232), on 1 December.}
+\pendbox{The finished 3B pair after library post-training on the questions written by people and on QASPER with draft and search again (jobs 56165231 and 56165232), on 1 December.}
 
 \subsection{What a result costs}
 
