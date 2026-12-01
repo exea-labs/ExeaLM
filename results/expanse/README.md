@@ -1770,3 +1770,31 @@ point.
 What this does not show: equal compute (ExeaLM trained 8% longer); more than one seed; code pass@1 (the code numbers
 are bits on the reference solution); the library post-trained pair, whose scoring waits for the Qwen3.5-style model's
 library post-training (job 56165230, about 7 hours).
+
+## 42. The library's science-and-code tier, first version (job 56169480; `scicode_qwen35_9b_sci.json`, `sci_tier_v1_verify.json`)
+
+`experiments/library/sci_tier.py`, built because the general library halved a 9B's passed SciCode steps while the
+scientists' background raised them (section 39). Qwen3-30B-A3B-Instruct-2507 listed 3,769 methods researchers implement,
+in 42 areas of physics, chemistry, biology, materials science and mathematics (written without looking at SciCode),
+and wrote an entry for each: the science with every symbol defined, the algorithm, a numpy/scipy function with a check
+that asserts a property known without the code, and pitfalls. 2,951 replies parsed (the rest ran out of tokens looping
+in code comments); **1,113 passed their own check** run in a separate process (924 failed an assertion, 340 a
+ValueError; `sci_tier_v1_verify.json`); 42 shared a 13-word window with SciCode text and were dropped, leaving 1,071
+entries: mathematics 342, biology 250, physics 227, chemistry 144, materials science 108.
+
+SciCode's 288 test steps with Qwen3.5-9B-Base, the tier's top 3 entries (whole entries, within 9,000 characters) above
+each step, the none and background generations reused from section 39 (greedy, so the same):
+
+| Evidence | Steps passed | Against none |
+|---|---|---|
+| None | 28 (9.7%) | |
+| General library, top 5 (section 39) | 14 to 15 | -4.5 to -4.9 points |
+| **Science tier, E5's top 3** | **21 (7.3%)** | -2.4 (-4.6 to -0.6) |
+| **Science tier, re-ranker's top 3** | **19 (6.6%)** | -3.1 (-7.2 to +0.4) |
+| The scientists' background for the step | 38 (13.2%) | +3.5 (0.0 to +7.5) |
+
+The tier costs half as much as the general library but still costs: entries about a related method do not tell the
+model what this step needs, and the scientists' background, written for the step, does. On the 50 development steps it
+does not help our models either (3B: 0.441 bits per byte with nothing, 0.443 to 0.445 with the tier's parts; 0.428 with
+the background). Not adopted. What would have to change: the step-specific knowledge (an entry per sub-method, found by
+what the step asks, not by the problem's topic), and the gate deciding when to give nothing (section 40).

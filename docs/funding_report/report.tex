@@ -31,7 +31,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \renewcommand{\headrulewidth}{0pt}
-\fancyfoot[L]{\footnotesize\color{ink2}ExeaLM funding report, draft of 27 November 2026}
+\fancyfoot[L]{\footnotesize\color{ink2}ExeaLM funding report, draft of 30 November 2026}
 \fancyfoot[R]{\footnotesize\color{ink2}\thepage}
 
 % A result that is not in yet. Each one names the run that fills it.
@@ -45,7 +45,7 @@
 \thispagestyle{fancy}
 {\LARGE\bfseries Funding ExeaLM-9B, an open model for research and code\par}
 \vspace{5pt}
-{\normalsize Exea Labs funding report, draft of 27 November 2026. Project lead: Avneh Bhatia.\par}
+{\normalsize Exea Labs funding report, draft of 30 November 2026. Project lead: Avneh Bhatia.\par}
 {\normalsize\color{ink2} Exea Labs is a U.S.\ 501(c)(3) nonprofit research lab run by high school students.\par}
 \vspace{4pt}\hrule\vspace{2pt}
 
@@ -60,21 +60,20 @@ The aim is the best open-weight 9B system for research and code, where open-weig
 
 \paragraph{The evidence.}
 A National AI Research Resource (NAIRR) Pilot award gave us 2,000 hours of NVIDIA H100 GPUs (GPU-hours) at the San Diego Supercomputer Center.
-With it we trained ExeaLM and our implementation of the design of Alibaba's Qwen3.5 models, the \emph{Qwen3.5-style model}, at equal size, data and tokens.
+With it we trained ExeaLM and our implementation of the design of Alibaba's Qwen3.5 models, the \emph{Qwen3.5-style model}, at equal size, data and training steps, from 0.1B to 3B parameters.
 Each model is scored in \emph{bits per byte}, the information it needs to predict each byte of text it never trained on.
 Lower is better.
-ExeaLM scored lower than the Qwen3.5-style model on all 18 held-out text sets with each of 3 seeds (independent runs), at both 0.1B and 0.25B parameters.
-Its lead was 2.8\% at 0.1B and 1.1\% at 0.25B.
-Most of the lead comes from published changes to attention and from ExeaLM's last 20\% of training, which reads streams.
-The one new layer type in ExeaLM adds about 0.1\% on text, and it carries exact facts across windows: it finds a pass key placed one window back 28\% of the time, against 9\% for the same model with attention in its place (0.25B, 3 seeds).
-On long-context tasks scored as exact match, ExeaLM recalls 12\% to 14\% more text from far back than the Qwen3.5-style model at every size, and the lead does not shrink with size.
+ExeaLM is ahead at every finished size: on all 18 held-out text sets with each of 3 seeds (independent runs) at 0.1B and 0.25B, and at 3B, the largest, on 17 of 18 sets read in windows and on all 18 read as long documents, where its lead is 3.7\%.
+The finished 3B finds a pass key placed one window back 94\% of the time, against never for the Qwen3.5-style 3B, and its bits per byte on code written by people are 5\% lower.
+The 3B also beat its prediction. On 28 November, before it finished, a fit to our 0.1B to 0.5B runs predicted its long-document lead at 1.8\% to 2.4\%; it is 3.7\%. Refitted with the 3B, the fit puts the lead at 2.2\% to 2.6\% for the 9B run.
+Most of the lead comes from published changes to attention and from ExeaLM's last 20\% of training, which reads streams; the one new layer type adds about 0.1\% on text and carries exact facts across windows.
 
 \vspace{4pt}
 \noindent\colorbox{boxfill}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}
 \vspace{5pt}
 \begin{tabularx}{\linewidth}{@{\hspace{4pt}}>{\raggedright\arraybackslash}p{0.29\linewidth}@{\hspace{10pt}}>{\raggedright\arraybackslash}p{0.29\linewidth}@{\hspace{10pt}}L@{}}
-{\huge\bfseries +12\%} & {\huge\bfseries 60\%} & {\huge\bfseries 75,000} \\[2pt]
-\small more exact recalls of text last seen over 512 tokens back than the Qwen3.5-style model, at 0.1B, 0.25B and 0.5B alike (14\%, 12\%, 12\%; p below $10^{-40}$ at each size). On a pass key in the same window: 0.86 against 0.19 at 0.5B.
+{\huge\bfseries 3.7\%} & {\huge\bfseries 60\%} & {\huge\bfseries 75,000} \\[2pt]
+\small lower bits per byte than the Qwen3.5-style model on long documents for the finished 3B ExeaLM, on all 18 held-out sets, at equal training steps. A fit to our 0.1B to 0.5B runs had predicted 1.8\% to 2.4\%; refitted, it projects 2.2\% to 2.6\% for the 9B run.
 &
 \small fewer bits per byte on held-out research questions for a 0.5B ExeaLM with its DeepSeek-written library (0.282) than for the released Qwen3.5-9B-Base without one, shown worked examples of the format (0.700), with 18 times fewer parameters. A 3B ExeaLM a third of the way through pretraining is 66\% below it.
 &
@@ -91,11 +90,10 @@ Tier~2 adds a year of the library's search service on one GPU and support for th
 We plan to release the weights, the code, the data and the library, each under its sources' licenses.
 
 \paragraph{What is not shown yet.}
-Our largest finished models have 0.5B parameters, and the 3B pair is due to finish around midnight of 29 to 30 November 2026.
-On windows read alone, ExeaLM's lead shrinks with size, from 2.8\% at 0.1B to 0.6\% at 0.5B, and with training length, to 0.6\% at 0.1B trained for 110 tokens per parameter (2 seeds). On long documents read as a stream it is 3.6\% to 5.3\% at every size and length tested.
-The library results are from 0.1B models only.
+Our largest finished models have 3B parameters, with one seed at that size, and ExeaLM's training took 8\% longer than the Qwen3.5-style model's (91.7 against 84.8 hours on four H100s); every comparison is at equal training steps and tokens.
+On windows read alone, ExeaLM's lead shrank with size from 2.8\% at 0.1B to 0.6\% at 0.5B, and stayed at 0.6\% at 3B; with training length it is 0.6\% at 0.1B trained for 110 tokens per parameter (2 seeds). On long documents read as a stream it is 3.6\% to 5.3\% at every size and length tested.
+The finished 3B pair's library scores arrive on 1 December; the library results so far are from 0.1B, 0.5B and a 3B checkpoint a third of the way through pretraining.
 No model we trained finds a pass key two or more windows back: exact retrieval from far back is not solved at these sizes.
-At 3B in mid-training, before ExeaLM's stream phase, the two models are even on recall (0.281 against 0.286) while ExeaLM still leads on the pass key (0.48 against 0.17); at smaller sizes the recall lead came with the stream phase, which the 3B ExeaLM reaches on 29 November.
 With no library, the released Qwen3.5-9B-Base is far ahead of our 0.25B model (0.674 against 1.011 bits per byte, seed 0).
 So the 9B claim is for the model with its library, and every benchmark will be reported with and without the library.
 
@@ -128,7 +126,7 @@ The middle layer is a \emph{TONN layer}, the lab's own layer type, a row of smal
 
 The thesis is that a small model can match much larger models on research and code.
 It needs two things: to read long documents as streams, and to search a large library partly written by a larger model.
-The evidence so far tests the streams at 0.1B to 0.5B and the library at 0.1B.
+The evidence so far tests the streams at 0.1B to 3B and the library at 0.1B to 3B.
 It does not yet show the whole at 9B.
 At 9B the comparison is direct, because many open models are released near that size, from Qwen3.5-9B and GLM-4-9B to OLMo 3 7B and Seed-Coder-8B.
 
@@ -159,7 +157,7 @@ Scores are bits per byte on 512 fixed windows from each of 18 held-out sets, cov
 
 \subsection{ExeaLM leads at every finished size}
 
-Table~\ref{tab:main} shows ExeaLM ahead of the Qwen3.5-style model at 0.1B, 0.25B and 0.5B.
+Table~\ref{tab:main} shows ExeaLM ahead of the Qwen3.5-style model at 0.1B, 0.25B, 0.5B and 3B.
 At 0.1B and 0.25B, with 3 seeds each, it is ahead on all 54 set-and-seed pairs. The margins are 0.024 to 0.061 bits per byte at 0.1B and 0.007 to 0.026 at 0.25B.
 It is also ahead of the plain Llama on all 54 pairs at both sizes.
 At 0.5B, with 2 seeds, it is ahead on all 36 set-and-seed pairs, by 0.6\% on windows read alone and 3.6\% on long documents, and ahead of the plain Llama on all 36.
@@ -179,17 +177,48 @@ Size & Seeds & ExeaLM & Qwen3.5-style & Llama & Lead & ExeaLM & Qwen3.5-style & 
 0.25B & 3 & \textbf{1.014} & 1.026 & 1.041 & 0.011 & \textbf{0.955} & 0.997 & 0.042 & \sect{13}, \sect{15} \\
 0.5B & 2 & \textbf{0.933} & 0.939 & 0.958 & 0.005 & \textbf{0.873} & 0.906 & 0.033 & \sect{20} \\
 0.5B, 5$\times$ the tokens & 1 & \textbf{0.850} & 0.853 & not trained & 0.003 & \textbf{0.791} & 0.817 & 0.026 & \sect{32} \\
-3B, step 24,000$^{*}$ & 1 & \textbf{0.780} & 0.782 & not trained & 0.002 & \multicolumn{3}{c}{after training} & \sect{23} \\
-3B, final & 1 & \multicolumn{8}{l}{\pend{3B final, both readings, from the 3B pair due around midnight of 29 to 30 November 2026}} \\
+3B & 1 & \textbf{0.773} & 0.778 & not trained & 0.005 & \textbf{0.711} & 0.738 & 0.027 & \sect{41} \\
 \bottomrule
 \end{tabularx}
-\par\smallskip\raggedright\footnotesize $^{*}$In-run check during training, step 24,000 of 45,688: fixed held-out windows read alone, before the stream phase and the anneal. A different reading from the 18-set mean of the other rows.
 \end{table}
 
 The \emph{in-run check} scores a model on 512 fixed held-out windows while it trains.
 At 0.5B the in-run lead fell from 0.011 at step 6,000 of 7,825 to 0.004 at the end, mostly in the stream phase (\sect{20}).
-At 3B the in-run lead has narrowed from 0.034 at step 3,000 to 0.016 at step 7,500, 0.007 at step 14,500 and 0.002 at step 24,000 (\sect{23}), so the two are about even on windows alone before the stream phase. The long-document reading, where the lead held at every finished size, is read on the finished models.
-The 3B ExeaLM switches to the mixed stream phase of Section~3 before its own stream phase, which costs less on windows alone.
+At 3B it narrowed to 0.002 by step 24,000, the Qwen3.5-style model led from about step 26,000, and ExeaLM passed it again in the final decay to end 0.7155 against 0.7175 (\sect{23}, \sect{41}).
+On the 18 sets the finished 3B ExeaLM is lower on 17 (StarCoder is level), most on reasoning text: 2.2\% on math reasoning, 1.7\% on instruction-style text and 1.5\% on code reasoning.
+Its training took 8\% longer than the Qwen3.5-style model's (91.7 against 84.8 hours on four H100s); the comparison is at equal steps and tokens.
+
+\subsection{The 3B beat the lead predicted for it}
+
+On 28 November, before the 3B pair finished, \texttt{report.py} fitted ExeaLM's lead over the Qwen3.5-style model against training compute for the 0.1B, 0.25B and 0.5B pairs, as a straight line in log compute and as a power law, and recorded what each predicted for the 3B (\texttt{results/}\allowbreak\texttt{expanse/}\allowbreak\texttt{prediction\_3b/}).
+Table~\ref{tab:predict} and Figure~\ref{fig:size} set that beside the finished 3B.
+
+\begin{table}[!htb]
+\centering\small
+\caption{ExeaLM's lead over the Qwen3.5-style model as a percentage of the Qwen3.5-style model's bits per byte: what the fit to 0.1B to 0.5B predicted for the 3B, the 3B measured, and the refitted value for the 9B run (1T tokens, $5.6\times10^{22}$ operations). Each fit is shown as a line in log compute and as a power law (\sect{41}).}
+\label{tab:predict}
+\begin{tabularx}{\linewidth}{@{}L c c c@{}}
+\toprule
+Reading & Predicted at 3B (line / power law) & Measured at 3B & 9B run, refitted (line / power law) \\
+\midrule
+Windows read alone & $-2.00$ / $+0.11$ & \textbf{+0.64} & $-1.39$ / $+0.15$ \\
+Long documents, read as a stream & $+1.80$ / $+2.41$ & \textbf{+3.69} & \textbf{+2.16 / +2.61} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+On both readings the 3B is above the range predicted for it, and the lead's fall slowed: on long documents it was 3.6\% at 0.5B and is 3.7\% at 3B.
+Refitted with the 3B, the long-document lead loses half a point for each tenfold of compute and reads 2.2\% (line) to 2.6\% (power law) at the 9B run.
+On windows read alone the refit straddles zero at the 9B run ($-1.4$\% to $+0.2$\%).
+Four sizes, one seed at 3B, extrapolated across 2.4 decades of compute: a guide, not a law.
+The long-document reading is the one that matters for research and code, whose inputs run to many windows.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.72\linewidth]{figs/lead_by_size.pdf}
+\caption{ExeaLM's lead over the Qwen3.5-style model by model size, as a percentage of the Qwen3.5-style model's bits per byte (\sect{9}, \sect{10}, \sect{13}, \sect{15}, \sect{20}, \sect{41}). The two lines are long documents read as a stream (4,096 tokens) and 512-token windows read alone. Shaded at 3B: the range a fit to 0.1B to 0.5B predicted for the 3B on 28 November; the 3B came in above both. At the right: the 9B run, as projected by the fit through 0.1B to 3B (line and power law).}
+\label{fig:size}
+\end{figure}
 
 The control that a reviewer asks for first is ExeaLM with attention in place of its TONN layer, trained the same way.
 At 4.1 tokens per parameter ExeaLM is ahead of it by about 0.1\% at 0.1B and at 0.25B (3 seeds each): at 0.25B by 1.0141 against 1.0154 on windows alone, in all 3 seeds, and by 0.9545 against 0.9556 on long documents (\sect{19}).
@@ -220,6 +249,11 @@ On tasks the lead is larger: ExeaLM recalls 10\% more text from more than a wind
 The control is even with ExeaLM on text; ExeaLM finds the pass key twice as often (0.42 against 0.20, $p = 0.003$) and reads given evidence 1.2\% to 1.3\% better.
 During training the in-run check put ExeaLM 1.8\% ahead of the Qwen3.5-style model; at 2B tokens the in-run check and the 18 sets agreed, here they do not, and we report the 18 sets.
 
+\paragraph{Benchmarks at 3B.}
+On the same 7 zero-shot benchmarks the finished 3B ExeaLM's mean, normalized where the task has it, is 0.523 against 0.506 for the Qwen3.5-style 3B (one seed, \sect{41}).
+It is ahead on 6 of 7 tasks: SciQ 0.807 against 0.761, ARC-Easy 0.540 against 0.517, LAMBADA 0.430 against 0.407, Winogrande 0.538 against 0.515, HellaSwag 0.414 against 0.399 and ARC-Challenge 0.294 against 0.286; PIQA is the exception (0.641 against 0.659).
+A gap of one or two points is within one seed's noise on these sets; the direction is consistent.
+
 \paragraph{Benchmarks at 0.5B.}
 On 7 zero-shot benchmarks (no worked examples in the prompt), ExeaLM's mean accuracy is 0.429 against 0.421 for the Qwen3.5-style model and 0.417 for the plain Llama (2 seeds, \sect{20}).
 It is ahead in both seeds and on 5 of 7 tasks, most on SciQ (0.032) and LAMBADA (0.020), which asks for the last word of a passage.
@@ -230,7 +264,7 @@ The gaps are small: at 2B training tokens all three models are near chance on tw
 Research and code inputs are longer than one window, so the long-document reading matters most for the 9B.
 Read as a stream, ExeaLM's lead on 4,096-token documents is 5.3\% at 0.1B and 4.2\% at 0.25B.
 Both have 3 seeds and 54 of 54 pairs ahead (\sect{10}, \sect{15}).
-At 0.5B the lead is 3.6\% (2 seeds, \sect{20}).
+At 0.5B the lead is 3.6\% (2 seeds, \sect{20}), and at 3B 3.7\%, on all 18 sets (one seed, \sect{41}): 0.711 against 0.738 over windows 1 to 7. Read window by window with nothing carried the two differ by 0.7\%; the rest is what ExeaLM keeps from earlier windows.
 
 ExeaLM trained on streams in its last 20\% and the Qwen3.5-style model did not, and any model could use that recipe.
 The control is ExeaLM trained without its stream phase.
@@ -268,9 +302,11 @@ Size & Model & Recall & Code next line & Pass key, same window & One window back
  & Qwen3.5-style & 0.215 & 0.032 & 0.016 & 0.000 \\
 0.5B & ExeaLM & \textbf{0.282} & \textbf{0.045} & \textbf{0.859} & \textbf{0.266} \\
  & Qwen3.5-style & 0.252 & 0.042 & 0.188 & 0.000 \\
+3B & ExeaLM & \textbf{0.372} & \textbf{0.074} & \textbf{0.922} & \textbf{0.938} \\
+ & Qwen3.5-style & 0.338 & 0.067 & 0.516 & 0.000 \\
 \bottomrule
 \end{tabular}
-\par\smallskip\raggedright\footnotesize Exact-match rate, mean over seeds (0.1B and 0.5B: 2 seeds; 0.25B: 3). $^{*}$The 0.1B pair trained to 111 tokens per parameter. Every target is scored by both models, and the differences are tested target by target (\sect{26}).
+\par\smallskip\raggedright\footnotesize Exact-match rate, mean over seeds (0.1B and 0.5B: 2 seeds; 0.25B: 3; 3B: 1). $^{*}$The 0.1B pair trained to 111 tokens per parameter. Every target is scored by both models, and the differences are tested target by target (\sect{26}).
 \caption{Long-context tasks as exact match.}
 \label{tab:longctx}
 \end{table}
@@ -278,11 +314,12 @@ Size & Model & Recall & Code next line & Pass key, same window & One window back
 \begin{figure}[!htb]
 \centering
 \includegraphics[width=0.95\linewidth]{figs/longctx_tasks.pdf}
-\caption{Two long-context tasks, exact-match rate on held-out documents of 4,096 tokens read as a stream, mean over seeds (\sect{26}). Left: recalling a 4-token run last seen more than 512 tokens back. ExeaLM is ahead of the Qwen3.5-style model by 12\% to 14\% at every size, and level with the attention-only control. Right: a 5-digit pass key placed in the window before the question. Only ExeaLM and, less often, the attention-only control find it; the Qwen3.5-style model and the plain Llama score zero.}
+\caption{Two long-context tasks, exact-match rate on held-out documents of 4,096 tokens read as a stream, mean over seeds (\sect{26}). Left: recalling a 4-token run last seen more than 512 tokens back. ExeaLM is ahead of the Qwen3.5-style model by 10\% to 14\% at every size, and level with the attention-only control. Right: a 5-digit pass key placed in the window before the question. Only ExeaLM and, less often, the attention-only control find it; the Qwen3.5-style model and the plain Llama score zero.}
 \label{fig:longctx}
 \end{figure}
 
-Against the Qwen3.5-style model ExeaLM is ahead on every task at every size: 12\% to 14\% more recalls (p below $10^{-40}$ at each size), 7\% to 10\% more code lines (p at most 0.002), and the pass key four to fifty times as often.
+Against the Qwen3.5-style model ExeaLM is ahead on every task at every size: 10\% to 14\% more recalls (p below $10^{-40}$ at each size from 0.1B to 0.5B), 7\% to 11\% more code lines, and the pass key more often at every size.
+The pass key one window back grows with size, from 0.08 at 0.1B to 0.27 at 0.25B and 0.5B and 0.94 at 3B, while the Qwen3.5-style model never finds it; at 16 windows the 3B ExeaLM still finds it 84\% of the time (\sect{41}).
 The recall lead holds as the models grow, while the lead in bits per byte on windows alone shrinks.
 Against the attention-only control, recall and code are even. The pass key one window back is not: 0.281 against 0.094 (p = $3\times10^{-8}$). Read window by window with nothing carried, the gap is small and not significant, so what the TONN layer adds is carried across windows.
 The Qwen3.5-style model never trained on streams, by our choice of baseline; the attention-only control did, and shares ExeaLM's recall lead.
@@ -399,7 +436,17 @@ Matching the paper's title among the top 100 results, with E5 picking the passag
 Trained five times longer, the 0.5B ExeaLM without post-training is ahead of the Qwen3.5-style model on 9 of 10 rows, by 4.4\% and 4.8\% on BigCodeBench (\sect{32}).
 Library post-training on one writer's format also made the 0.5B slightly worse on these outside questions, so the 9B's post-training will draw questions from many sources.
 
-\pendbox{The finished 3B pair on the same questions (due around midnight of 29 to 30 November).}
+The finished 3B pair, before library post-training, on the same questions with no help: ExeaLM is lower on all four sets, by 5.4\% on BigCodeBench (1,140 functions), 4.6\% on DS-1000, 1.3\% on PubMedQA and 1.2\% on QASPER (\sect{41}).
+
+\paragraph{What the search gives the reader.}
+A search baseline with a re-ranker (E5's top 50 re-ordered by a cross-encoder, \sect{39}) finds the evidence more often, but the reader answers better with less of it: at 3B, two paragraphs answer HotpotQA 4.5 F1 points better than five (40.4 against 35.9) and MuSiQue 3.0 better, and the annotators' own paragraphs alone 8 to 13 points better still.
+The library's next stage is therefore a gate that picks what the reader gets.
+Its first version, trained on the 0.5B reader's own hindsight, adds 4.2 F1 points on MuSiQue at 0.5B (19.3 against 15.0, at the same time per question) and 2.2 at 3B; ranked by the same hindsight with the answer known, the top two paragraphs beat the annotators' evidence on HotpotQA at both sizes (\sect{40}).
+On research code the general library does not help: with its paragraphs, Qwen3.5-9B-Base passes 15 of SciCode's 288 test steps against 28 with none, while the scientists' own background for each step raises it to 38 (\sect{39}).
+A first science-and-code tier (1,071 entries on methods, each with its equations and code that passed its own check, \sect{42}) costs half as much but still costs: 21 steps with its top entries against 28 with none.
+Entries about a related method do not give a step what it needs, and the background written for the step does; step-specific knowledge and a gate that can give nothing are the next versions.
+
+\pendbox{The finished 3B pair after library post-training (jobs 56165231 and 56165232), on 1 December.}
 
 \subsection{What a result costs}
 
@@ -451,9 +498,9 @@ On the long 0.1B run the control was ahead at step 4,000 (1.0316 against 1.0348,
 So the lead over the Qwen3.5-style model comes from the attention changes, which other groups published, and the streams.
 The library's gain was measured against the Qwen3.5-style model, not against this control.
 
-\paragraph{The lead by model size (\sect{9}, \sect{13}, \sect{20}, \sect{21}).}
-On windows alone ExeaLM's lead is 0.034 bits per byte at 0.1B and 0.011 at 0.25B (3 seeds each), and 0.005 at 0.5B (2 seeds).
-Figure~\ref{fig:size} shows it next to the long-document lead, which shrinks less.
+\paragraph{The lead by model size (\sect{9}, \sect{13}, \sect{20}, \sect{21}, \sect{41}).}
+On windows alone ExeaLM's lead is 0.034 bits per byte at 0.1B and 0.011 at 0.25B (3 seeds each), 0.005 at 0.5B (2 seeds) and 0.005 at 3B (one seed).
+Figure~\ref{fig:size} shows it next to the long-document lead, which shrinks less and held at 3B.
 The stream phase costs ExeaLM 0.007 on windows alone at 0.1B, and at 0.5B the lead shrank most in that phase.
 We tested three changes at 0.1B with 3 seeds each.
 Mixing streams with windows alone in the last 20\% scores 1.1532 on windows alone, against 1.1566 for the old stream phase and 1.1496 with none.
@@ -462,12 +509,6 @@ The same mix over the last 40\% scores 1.1546.
 Averaging the weights of the streamed and unstreamed runs is worse than either (1.2085).
 The mix over the last 20\% is now the recipe, including for the 3B ExeaLM.
 
-\begin{figure}[!htb]
-\centering
-\includegraphics[width=0.58\linewidth]{figs/lead_by_size.pdf}
-\caption{ExeaLM's lead over the Qwen3.5-style model by model size, as a percentage of the Qwen3.5-style model's bits per byte (\sect{9}, \sect{10}, \sect{13}, \sect{15}, \sect{20}). The two lines are long documents read as a stream (4,096 tokens) and 512-token windows read alone. Both leads shrink from 0.1B to 0.5B, the long-document lead less, and the 3B pair is still training.}
-\label{fig:size}
-\end{figure}
 
 \paragraph{Distillation into the weights (\sect{22}).}
 We pretrained the 0.1B ExeaLM with 30\% of its tokens written by Qwen3.5-9B-Base.
@@ -511,7 +552,7 @@ The 9B run's 108 tokens per parameter are close to the long 0.1B pair's 110, whi
 \subsection{Post-training for research and code}
 
 The post-training plan (\texttt{docs/post\_training.md}, a dated draft) has five stages after pretraining (Table~\ref{tab:post}).
-Each stage is tested first at 0.5B or 3B, with a control, inside the NAIRR allocation, for about 191 GPU-hours plus about 140 for library v2.
+Each stage is tested first at 0.5B or 3B, with a control, inside the NAIRR allocation and on the lab's own Mac Studio (Apple M3 Ultra, 512 GB), which runs evaluation, library building and 0.5B experiments at no cost to the allocation; the plan put this at about 191 GPU-hours plus about 140 for library v2.
 The plan lists the code still to be written for each stage.
 
 \begin{table}[H]
@@ -591,10 +632,12 @@ Tier~2 adds a public search service for the library and paid time for the team.
 \toprule
 When & Milestone & Paid by \\
 \midrule
-27 November 2026 & Library v2 research entries due; code entries and tasks follow & NAIRR \\
+27 November 2026 & Done: library v2, 145,376 research and 48,936 code entries & NAIRR \\
 28 November 2026 & Done: the 0.5B run at 20 tokens per parameter (ExeaLM, its attention-only control, the Qwen3.5-style model; \sect{32}) & NAIRR \\
-29 November 2026 & 3B pair finishes around midnight; its scores and benchmarks fill Table~\ref{tab:main} & NAIRR \\
-Next, in the allocation & Library v2 post-training at 0.5B and 3B for both models; a scaling fit and 9B projection; the small post-training tests & NAIRR \\
+30 November 2026 & Done: the 3B pair, ahead on 17 of 18 sets and on all 18 long-document sets, above the lead predicted for it; the scaling fit and 9B projection (\sect{41}) & NAIRR \\
+30 November 2026 & Done: the science-and-code tier, first version (\sect{42}); not adopted & NAIRR \\
+1 December 2026 & The 3B pair with library post-training & NAIRR \\
+Next, before funding & The gate's second version; evaluation and 0.5B experiments on the lab's Mac Studio & NAIRR, own hardware \\
 Month 1 & The 1T-token data build; weight splitting in the training code; a speed test at full cluster size & Tier 1 \\
 Months 2 and 3 & Pretraining, about 25 days on 128 H100s & Tier 1 \\
 Month 4 & Post-training stages A to E & Tier 1 \\
@@ -616,9 +659,9 @@ Risk & Response \\
 The 9B trains on far fewer tokens than Qwen3.5-9B (\sect{18}, \texttt{docs/post\_training.md}). With no library, Qwen3.5-9B-Base is far ahead of our 0.25B model (0.674 against 1.011, seed 0). &
 The claim is the system with its library. Every benchmark is reported with and without the library, side by side. Every baseline gets the same library and search. Passages that share a 13-token window with any of 14 benchmarks are never given (10 of v1's 18,545 entries). Results with the library are claimed only on benchmarks checked this way. \\
 The lead on windows alone shrinks with size and with training length: 0.6\% at 0.5B, 0.35\% at 0.5B trained to 20 tokens per parameter (one seed), and 0.6\% at 0.1B trained to 110 (2 seeds). &
-The long-document lead holds better (4.7\% on the long pair, 3.2\% at 0.5B and 20 tokens per parameter), and so do the task leads: 10\% more recall and the pass key one window back at 0.5B. The 3B result and a scaling fit come before any 9B run. \\
-ExeaLM's edge in using the library is measured only at 0.1B. &
-The library v2 test at 0.5B and 3B, both models with the same recipe. If the edge fades, the library still helps any model and ships as an open data set. \\
+The 3B result is in: the lead on windows alone stopped shrinking (0.6\% at 0.5B and at 3B), the long-document lead held (3.7\% at 3B) above what the fit to the smaller runs predicted, and the pass key one window back rose to 0.94. The refitted long-document lead is 2.2\% to 2.6\% at the 9B run. \\
+ExeaLM's edge in using the library is measured at 0.1B, 0.5B and a 3B checkpoint. &
+The finished 3B pair with the same library post-training is scored on 1 December. If the edge fades, the library still helps any model and ships as an open data set. \\
 The library's questions come from the model that wrote its entries, which suits retrieval. &
 External benchmarks (QASPER, BigCodeBench, DS-1000), and a new test on held-out documents that no entry was written from. \\
 A 9B trained on the full recipe will have read much of the human tier, which is the recipe's text outside the study's slice. &

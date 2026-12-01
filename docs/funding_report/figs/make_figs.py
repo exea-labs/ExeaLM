@@ -59,46 +59,61 @@ def pct(ours, theirs):
     return 100.0 * (theirs - ours) / theirs
 
 
-# Figure 1: the lead over the Qwen3.5-style model by size.
+# Figure 1: the lead over the Qwen3.5-style model by size, the 3B against what was predicted for it, and the 9B run.
 alone = {
     0.1: (load("text_100m.json")["means"]["exealm_midstream_100m_4.1x"], load("text_100m.json")["means"]["qwen_100m_4.1x"]),
     0.25: (load("text_250m.json")["means"]["exealm_250m_4.1x"], load("text_250m.json")["means"]["qwen_250m_4.1x"]),
     0.5: (load("text_500m_all.json")["means"]["exealm_500m_4.1x"], load("text_500m_all.json")["means"]["qwen_500m_4.1x"]),
+    3: (load("text_3b.json")["means"]["exealm_3b_4.1x"], load("text_3b.json")["means"]["qwen_3b_4.1x"]),
 }
 s100 = stream_means("stream8_100m.json")
 s250 = stream_means("stream8_250m.json")
 s500 = stream_means("stream8_500m_all.json")
+s3b = stream_means("stream8_3b.json")
 longdoc = {
     0.1: (s100["exealm_midstream_100m_4.1x"]["mean"], s100["qwen_100m_4.1x"]["mean"]),
     0.25: (s250["exealm_250m_4.1x"]["mean"], s250["qwen_250m_4.1x"]["mean"]),
     0.5: (s500["exealm_500m_4.1x"]["mean"], s500["qwen_500m_4.1x"]["mean"]),
+    3: (s3b["exealm_3b_4.1x"]["mean"], s3b["qwen_3b_4.1x"]["mean"]),
 }
-sizes = [0.1, 0.25, 0.5]
-xpos = [0, 1, 2]
+sizes = [0.1, 0.25, 0.5, 3]
+xpos = [0, 1, 2, 3]
 la = [pct(*alone[s]) for s in sizes]
 ll = [pct(*longdoc[s]) for s in sizes]
 print("windows alone, lead %:", [round(v, 2) for v in la], "bits:", [round(alone[s][1] - alone[s][0], 4) for s in sizes])
 print("long documents, lead %:", [round(v, 2) for v in ll], "bits:", [round(longdoc[s][1] - longdoc[s][0], 4) for s in sizes])
+pred = load("prediction_3b/report.json")["lead_fit"]      # fitted to 0.1B to 0.5B on 28 November, before the 3B ended
+now = load("report.json")["lead_fit"]                      # fitted to 0.1B to 3B
+rng = lambda f, k: (min(f[k]["at_3b" if k == "at_3b" else k], 0), 0)  # noqa: E731,F841
 
-fig, ax = plt.subplots(figsize=(4.6, 2.7))
+fig, ax = plt.subplots(figsize=(5.2, 2.9))
 ax.yaxis.grid(True, color=GRID, linewidth=0.6)
 ax.set_axisbelow(True)
+ax.axhline(0, color=INK2, linewidth=0.8)
 ax.plot(xpos, ll, color=BLUE, linewidth=2, marker="o", markersize=6, label="Long documents, read as a stream")
 ax.plot(xpos, la, color=ORANGE, linewidth=2, marker="s", markersize=6, label="Windows of 512 tokens, read alone")
 for x, v in zip(xpos, ll):
     ax.annotate(f"{v:.1f}%", (x, v), textcoords="offset points", xytext=(0, 6), ha="center", color=INK, fontsize=8)
 for x, v in zip(xpos, la):
     ax.annotate(f"{v:.1f}%", (x, v), textcoords="offset points", xytext=(0, -12), ha="center", color=INK, fontsize=8)
-ax.axvspan(2.6, 3.4, color="#f1f0ec", zorder=0)
-ax.text(3.0, 3.0, "3B pair\ntraining;\ndue\n29 Nov", ha="center", va="center", color=INK2, fontsize=8)
-ax.set_xticks([0, 1, 2, 3])
-ax.set_xticklabels(["0.1B\n3 seeds", "0.25B\n3 seeds", "0.5B\n1 seed", "3B"])
-ax.set_xlim(-0.4, 3.45)
-ax.set_ylim(0, 6.6)
+for kind, color, dx in (("long", BLUE, -0.16), ("short", ORANGE, 0.16)):
+    lo, hi = sorted([pred[kind]["at_3b"], pred[kind]["power_at_3b"]])      # what was predicted for the 3B
+    ax.plot([3 + dx, 3 + dx], [lo, hi], color=color, linewidth=5, alpha=0.3, solid_capstyle="butt")
+    lo9, hi9 = sorted([now[kind]["at_nine_b"], now[kind]["power_at_nine_b"]])   # the 9B run, projected
+    ax.plot([4, 4], [lo9, hi9], color=color, linewidth=5, alpha=0.55, solid_capstyle="butt")
+    ax.plot([3, 4], [ll[-1] if kind == "long" else la[-1], (lo9 + hi9) / 2], color=color, linewidth=1.2,
+            linestyle=(0, (3, 2)))
+ax.text(3.0, 5.6, "shaded: predicted\nfor the 3B on 28 Nov", ha="center", color=INK2, fontsize=7)
+ax.text(4.0, 4.3, "9B run,\nprojected", ha="center", color=INK2, fontsize=7)
+ax.set_xticks([0, 1, 2, 3, 4])
+ax.set_xticklabels(["0.1B\n3 seeds", "0.25B\n3 seeds", "0.5B\n2 seeds", "3B\n1 seed", "9B\n1T tokens"])
+ax.set_xlim(-0.4, 4.45)
+ax.set_ylim(-2.4, 6.6)
 ax.set_ylabel("ExeaLM's lead over the\nQwen3.5-style model (%)")
-ax.legend(loc="upper right", bbox_to_anchor=(0.76, 1.0), frameon=False, fontsize=8)
+ax.legend(loc="upper right", bbox_to_anchor=(0.62, 1.0), frameon=False, fontsize=7.5)
 fig.tight_layout()
 fig.savefig(OUT / "lead_by_size.pdf")
+fig.savefig(OUT / "lead_by_size.png", dpi=200)
 plt.close(fig)
 
 # Figure 2: the lead by position in 16,384-token documents.
@@ -147,7 +162,8 @@ def longctx_means(name):
 
 
 lc = longctx_means("longctx_all.json")
-sizes = [("100m_111x", "0.1B"), ("250m_4.1x", "0.25B"), ("500m_4.1x", "0.5B")]
+lc.update(longctx_means("longctx_3b.json"))                # the finished 3B pair (results section 41)
+sizes = [("100m_111x", "0.1B"), ("250m_4.1x", "0.25B"), ("500m_4.1x", "0.5B"), ("3b_4.1x", "3B")]
 models = [("exealm", "ExeaLM", BLUE), ("strongllama", "Attention in place of TONN", "#8c8a84"),
           ("qwen", "Qwen3.5-style", ORANGE), ("llama", "Plain Llama", "#cfcdc6")]
 fig, axes = plt.subplots(1, 2, figsize=(6.6, 2.5))
