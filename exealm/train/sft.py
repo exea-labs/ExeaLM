@@ -297,6 +297,8 @@ def main(argv=None):
     ap.add_argument("--retrieve_frac", type=float, default=0.5)
     ap.add_argument("--wrong_frac", type=float, default=0.25)
     ap.add_argument("--eval_every", type=int, default=100)
+    ap.add_argument("--save_every", type=int, default=0, help="also write <out>/model.pt every this many steps "
+                                                              "(weights only, for long runs; 0: only at the end)")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="runs/sft")
@@ -418,6 +420,10 @@ def _solo_main(a):
                     rec["processes_in_sync"] = same
                 emit(rec)
             losses, filled, n_tok, tick = [], [], 0, time.time()
+        if a.save_every and rank == 0 and (step + 1) % a.save_every == 0 and step + 1 < a.steps:
+            save(os.path.join(a.out, "model.pt"), model, None, step + 1, model.cfg, kind)
+            tok.save(os.path.join(a.out, "tokenizer.json"))
+            emit(dict(event="save", step=step + 1))
     if rank == 0:
         save(os.path.join(a.out, "model.pt"), model, None, a.steps, model.cfg, kind)
         tok.save(os.path.join(a.out, "tokenizer.json"))

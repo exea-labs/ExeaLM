@@ -88,15 +88,15 @@ SOURCES = {
                            note="educational_instruct has test cases; its evol_instruct part is Magicoder-Evol "
                                 "(GPT-written, excluded); check which model wrote educational_instruct"),
     "commitpackft": dict(repo="bigcode/commitpackft", config="python", split="train", kind="code", license="mit",
-                         revision="fc56fe33c0", adapter="commit", status="use",
+                         revision="fc56fe33c0", adapter="commit", status="use", parquet=True,
                          note="real commits: the message as the instruction, the old file and its new version; "
                               "permissively licensed repositories only (the dataset's license field per row)"),
-    "sciriff": dict(repo="allenai/SciRIFF", config="default", split="train", kind="research", license="odc-by",
+    "sciriff": dict(repo="allenai/SciRIFF", config="4096", split="train", kind="research", license="odc-by",
                     revision="eddf83df1a", adapter="pair", status="use", fields=dict(user="input", assistant="output"),
                     note="science reading tasks built from existing annotated datasets (extraction, QA, "
                          "summaries); check no task overlaps an evaluation set"),
     "qasper-train": dict(repo="allenai/qasper", config="qasper", split="train", kind="research", license="cc-by-4.0",
-                         revision="fdc9d8214f", adapter="qasper", status="use",
+                         revision="fdc9d8214f", adapter="qasper", status="use", parquet=True,
                          note="questions on NLP papers with annotators' answers and evidence; TRAIN split only (the "
                               "study scores QASPER test); the evidence paragraphs go in a tool turn"),
     "openr1-math": dict(repo="open-r1/OpenR1-Math-220k", config="default", split="train", kind="math",
@@ -112,7 +112,7 @@ SOURCES = {
                          license="apache-2.0", revision="bd093c3994", adapter="sharegpt", status="decide",
                          note="DeepSeek-R1 reasoning traces; the card also names GPT-4o-mini (used for some "
                               "questions or checks): check before use"),
-    "openscience": dict(repo="nvidia/OpenScience", config="default", split="train", kind="research",
+    "openscience": dict(repo="nvidia/OpenScience", config="OS-Q3-235B-4", split="train", kind="research",
                         license="cc-by-4.0", revision="7bd0437e47", adapter="pair", status="use",
                         fields=dict(user="input", assistant="output"),
                         note="science multiple-choice questions with reasoning, written by Qwen2.5 and Qwen3 and "
@@ -402,6 +402,9 @@ def stream(spec):
     if spec["adapter"] == "library":
         files = {"entries": "v2/written/entries.jsonl", "code": "v2/written/code_entries.jsonl"}
         return load_dataset(spec["repo"], data_files=files, split="entries", streaming=True)
+    if spec.get("parquet"):              # a loading-script dataset: the Hub's own Parquet conversion of it
+        return load_dataset(spec["repo"], revision="refs/convert/parquet", data_dir=spec["config"],
+                            split=spec["split"], streaming=True)
     return load_dataset(spec["repo"], spec["config"], split=spec["split"], streaming=True,
                         revision=spec.get("revision") or None)
 

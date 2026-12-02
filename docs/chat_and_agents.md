@@ -122,11 +122,11 @@ means a question for Avneh before use; "excluded" means barred. Check each card 
 | dolly | databricks/databricks-dolly-15k | CC-BY-SA-3.0 | chat | use | Human-written; share-alike |
 | aya | CohereLabs/aya_dataset | Apache-2.0 | chat | use | Human-written prompts and answers in many languages |
 | self-oss-instruct | bigcode/self-oss-instruct-sc2-exec-filter-50k | ODC-By | code | use | Written by StarCoder2-15B from permissive seed functions, kept if its tests ran |
-| commitpackft | bigcode/commitpackft (python) | MIT | code | use | Real commits; permissive repositories only |
-| sciriff | allenai/SciRIFF | ODC-By | research | use | Science reading tasks from annotated datasets; check overlap with evaluation sets |
-| qasper-train | allenai/qasper (train) | CC-BY-4.0 | research | use | Annotators' answers and evidence on NLP papers; train split only, the study scores the test split |
+| commitpackft | bigcode/commitpackft (python, the Hub's Parquet copy) | MIT | code | use | Real commits; permissive repositories only |
+| sciriff | allenai/SciRIFF (4096) | ODC-By | research | use | Science reading tasks from annotated datasets; check overlap with evaluation sets |
+| qasper-train | allenai/qasper (train, the Hub's Parquet copy) | CC-BY-4.0 | research | use | Annotators' answers and evidence on NLP papers; train split only, the study scores the test split |
 | codeforces-cots | open-r1/codeforces-cots | CC-BY-4.0 | code | use | DeepSeek-R1 solutions; decontaminate against LiveCodeBench and CodeContests |
-| openscience | nvidia/OpenScience | CC-BY-4.0 | research | use | Science questions by Qwen2.5 and Qwen3, answers by DeepSeek-R1 (the card's models) |
+| openscience | nvidia/OpenScience (OS-Q3-235B-4) | CC-BY-4.0 | research | use | Science questions by Qwen2.5 and Qwen3, answers by DeepSeek-R1 (the card's models) |
 | library-v2 | exea-labs/exealm-library (v2/written) | DeepSeek-V4-Flash output (MIT model); see the library card | research | use | Our written tier's question and answer pairs |
 | conventions | generated (`exealm/data/conventions.py`) | Apache-2.0 | code | use | Our own tasks, Section 3.1 |
 | tulu3-sft | allenai/tulu-3-sft-mixture | ODC-By | chat | filter | A mixture; WildChat (GPT-4) and persona (GPT-4o) subsets dropped |
@@ -291,3 +291,7 @@ multilingual set teach the format, not answers); `python -m exealm.agent` with a
 without calling the search; `python -m exealm.train.rl` ran 2 GRPO steps on convention tasks with every sample's code
 run through sandbox-exec. Every sample scored 0, so both groups were skipped as equal. The 0.1B model cannot yet
 write these functions, as post_training.md expected of RL at small sizes (Section 6, "RL gets no signal").
+
+**Training speed on the Studio** (MPS, 32-bit, `--pack 1 --max_len 1024 --seq 512 --batch 8`, 6 steps each,
+`results/studio/chat_smoke/`): 0.5B (`ragpost_exealm_500m_v2`) 3,030 tokens a second, about 260M a day; 3B
+(`ragpost_exealm_3b_final`) 453 tokens a second, about 39M a day. The 3B fits easily (512 GB); its time is the limit.
