@@ -39,6 +39,9 @@ def main(argv=None):
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):    # Windows consoles default to a legacy code page
+            stream.reconfigure(encoding="utf-8", errors="replace")
     if not a.stand_in and not a.ckpt:
         ap.error("give --ckpt, or --stand_in to run without a model")
     tok = model = None

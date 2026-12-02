@@ -47,7 +47,9 @@ def test_sandbox_writes_only_in_its_folder(tmp_path):
     assert r["status"] == "error" and not outside.exists()
     home = os.path.expanduser("~")
     r = run_python(f"import os\nprint(len(os.listdir({home!r})))", str(work))
-    assert r["status"] == "error" or sys.prefix.startswith(home)
+    # sandbox-exec refuses to read the home folder; bwrap shows an empty folder in its place
+    hidden = r["status"] == "error" or (r["stdout"].strip() == "0" and len(os.listdir(home)) > 0)
+    assert hidden or sys.prefix.startswith(home)
 
 
 def test_unsandboxed_is_refused_unless_asked(tmp_path, monkeypatch):
@@ -182,7 +184,7 @@ def test_model_backend_reads_only_new_turns_and_marks_its_tokens(tmp_path):
 def test_agent_cli_runs_the_stand_in(tmp_path, capsys):
     from exealm.agent.__main__ import main
     lib = tmp_path / "lib.jsonl"
-    lib.write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in ENTRIES))
+    lib.write_text("\n".join(json.dumps(e, ensure_ascii=False) for e in ENTRIES), encoding="utf-8")
     out = main(["--stand_in", "--library", str(lib), "--task", "rotary position embeddings",
                 "--transcript", str(tmp_path / "t.jsonl")])
     assert "RoPE" in out["answer"] and json.loads(capsys.readouterr().out.strip())["stopped"] == "answer"

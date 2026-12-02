@@ -119,7 +119,7 @@ class WriteFile(Tool):
                 f.write(data)
         except (OSError, ValueError) as e:
             return f"error: {e}"
-        return f"wrote {len(data)} bytes to {os.path.relpath(p, os.path.realpath(self.scratch))}"
+        return f"wrote {len(data)} bytes to {os.path.relpath(p, os.path.realpath(self.scratch)).replace(os.sep, '/')}"
 
 
 class ListFiles(Tool):
@@ -139,7 +139,8 @@ class ListFiles(Tool):
                 dirs.sort()
                 for f in sorted(files):
                     p = os.path.join(d, f)
-                    rows.append(f"{os.path.relpath(p, root)}  {os.path.getsize(p)} bytes")
+                    rel = os.path.relpath(p, root).replace(os.sep, "/")     # the same on Windows
+                    rows.append(f"{rel}  {os.path.getsize(p)} bytes")
                     if len(rows) >= self.max_entries:
                         return "\n".join(rows + ["... (more)"])
         except (OSError, ValueError) as e:
