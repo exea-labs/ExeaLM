@@ -351,6 +351,7 @@ def test_cards_credit_sources_and_licenses(built):
     assert "Empty for now" in lib
 
 
+@pytest.mark.skipif(os.name == "nt", reason="fetch.sh needs a real bash; the Windows runner has WSL with no distro")
 def test_fetch_sh_downloads_and_writes_local_mixes(built, tmp_path):
     """fetch.sh with a stand-in `hf` that copies from the built repo folders instead of the Hub."""
     stub = tmp_path / "bin" / "hf"
