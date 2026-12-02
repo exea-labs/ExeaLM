@@ -289,9 +289,58 @@ token rows), chat tokens added, `--pack 1 --max_len 1024 --seq 512 --batch 8 --a
 **After it**, on the same checkpoint: `python -m exealm.chat` answered (in garbled Chinese: 60 steps at 0.1B on a
 multilingual set teach the format, not answers); `python -m exealm.agent` with a 454-entry library ran and answered
 without calling the search; `python -m exealm.train.rl` ran 2 GRPO steps on convention tasks with every sample's code
-run through sandbox-exec. Every sample scored 0, so both groups were skipped as equal. The 0.1B model cannot yet
-write these functions, as post_training.md expected of RL at small sizes (Section 6, "RL gets no signal").
+run through sandbox-exec. Every sample scored 0, so both groups were skipped as equal. That zero turned out to be a
+sandbox bug (Section 10), not the model.
 
 **Training speed on the Studio** (MPS, 32-bit, `--pack 1 --max_len 1024 --seq 512 --batch 8`, 6 steps each,
 `results/studio/chat_smoke/`): 0.5B (`ragpost_exealm_500m_v2`) 3,030 tokens a second, about 260M a day; 3B
 (`ragpost_exealm_3b_final`) 453 tokens a second, about 39M a day. The 3B fits easily (512 GB); its time is the limit.
+
+## 10. First real run: SFT of the 0.5B on the Studio (2 December 2026)
+
+**Data** (`sft_build.py`, built on the Studio; `results/studio/chat_smoke/mix_v1_report.json`): library v2 question
+pairs (60,000 built, weight 0.6), self-oss-instruct (50,000, 0.7), oasst2 (13,157, 1), SciRIFF (15,000, 0.6), Dolly
+(14,995, 0.5), convention tasks (4,000, 2), QASPER train (2,238, 1), OpenScience (15,000, 0.5), CommitPackFT (10,000,
+0.3). 119,140 training conversations (about 69M tokens), 2,395 held out by topic. Codeforces-cots was built but left
+out: 99% of its rows are longer than 1,024 tokens of reasoning. Dolly is share-alike (CC-BY-SA-3.0).
+
+**Training** from `hf:ragpost_exealm_500m_v2`: `--pack 1 --max_len 2048 --seq 512 --batch 8 --accum 2 --lr 1e-4`,
+32,768 tokens a step, about 3,500 tokens a second. Held-out loss per assistant token (500 held-out conversations):
+
+| Step | 0 | 250 | 500 | 750 | 1,000 | 1,250 | 1,500 | 1,750 | 2,000 | 2,250 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Held-out | 1.826 | 1.379 | 1.330 | 1.302 | 1.280 | 1.264 | 1.249 | 1.233 | **1.220** | 1.225 |
+| Training | | 1.383 | 1.295 | 1.268 | 1.234 | 1.228 | 1.207 | 1.204 | 1.171 | 0.976 |
+
+The second pass over the data began near step 2,100: training loss fell to 0.976 and held-out loss rose. The run was
+stopped there and the step-2,000 checkpoint kept (`runs/sft_v1_exealm_500m` on the Studio).
+
+**Evaluation** (`experiments/post/chat_eval.py`, greedy):
+
+| Test | Result |
+|---|---|
+| Library v2 questions on held-out topics, entry before the question | token F1 0.600 (200 questions) |
+| The same, no entry | token F1 0.052 |
+| Convention tasks, the 12 trained families, card disagrees | 140 of 140 pass; names the conflict in all |
+| The same, card agrees | 66 of 68 pass; wrongly names a conflict in 24% |
+| The same, no card | 32 of 32 pass |
+| Convention tasks, 6 families never trained on, card disagrees | 18 of 67 pass (27%); names the conflict in 85% |
+| The same, card agrees | 18 of 31 (58%) |
+| The same, no card | 3 of 22 (14%) |
+
+- The model reads entries: F1 rises from 0.05 to 0.60 when the entry is there. The questions were written by the model
+  that wrote the entries, so they suit retrieval better than questions written by people (README section 30).
+- On the trained families the lesson is learned. On families it never saw it is mostly not: the model says it follows
+  the task far more often (85%) than its code does (27%). In compound interest it writes "I follow the task" and then
+  the card's annual formula. Some unseen families fail even with no card (frequency, circle area, decay: 0 passes), so
+  the 0.5B's own skill is a limit too. Decibels, which it can write, passed 12 of 12 against a conflicting card.
+- So twelve template families teach the sentence more than the behaviour. Varied conflict data on real research steps
+  (Section 3.1, the teacher job) is the stronger fix; the 3B's result on the same tests says how much size adds.
+
+The first scoring of the convention tasks gave 0 everywhere because sandbox-exec could not start the Studio's venv
+Python (a uv-made venv whose links run through the home folder the profile hides); fixed in `sandbox.py`, and the
+RL smoke run's zero rewards in Section 9 came from the same bug.
+
+**The 3B** (`ragpost_exealm_3b_final`) started at 7:20 a.m. on 2 December with the same data: bf16 autocast on the
+Studio's GPU runs at 667 tokens a second against 453 in 32-bit, with the same loss after 6 steps. 2,000 steps (65M
+tokens, under one pass) take about 27 hours, a checkpoint every 250 steps.

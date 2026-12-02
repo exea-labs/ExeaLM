@@ -1,0 +1,24 @@
+{
+ "ckpt": "../runs/sft_v1_exealm_500m",
+ "seed": 1234,
+ "window": 512,
+ "max_new_tokens": 256,
+ "conventions_heldout_families": {
+  "agree": {
+   "tasks": 31,
+   "passed": 0.5806,
+   "named_conflict": 0.3871
+  },
+  "conflict": {
+   "tasks": 67,
+   "passed": 0.2687,
+   "named_conflict": 0.8507
+  },
+  "none": {
+   "tasks": 22,
+   "passed": 0.1364,
+   "named_conflict": 0.0
+  }
+ },
+ "secs": 228.8
+}

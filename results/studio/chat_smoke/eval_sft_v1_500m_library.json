@@ -1,0 +1,18 @@
+{
+ "ckpt": "../runs/sft_v1_exealm_500m",
+ "seed": 1234,
+ "window": 512,
+ "max_new_tokens": 256,
+ "library": {
+  "with_entry": {
+   "questions": 200,
+   "f1": 0.6001
+  },
+  "closed_book": {
+   "questions": 200,
+   "f1": 0.0516
+  }
+ },
+ "secs": 809.5,
+ "note": "conventions in this file were scored before the sandbox fix (ebb41d7) and are void: see eval_sft_v1_500m_conventions.json"
+}
