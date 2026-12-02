@@ -4,6 +4,9 @@ answer library questions? Greedy answers from the stream decoder (exealm/infer.p
     conventions   fresh convention-conflict tasks (exealm/data/conventions.py, a seed no training set used): the
                   share whose tests pass, run in the sandbox, by card: conflict (the card states the rival
                   convention), agree, none. The lesson of README sections 44 and 45 is "conflict close to none".
+                  The same 12 families as training, so this shows the families were learned.
+    held-out families   the same for 6 families no training set uses (HELDOUT_FAMILIES): does following the task
+                  over the card carry over to conventions the model has never seen?
     library       held-out topics of library v2's written tier (never trained on): token F1 of the first line of the
                   answer against the reference, with the entry in a tool turn before the question and without it
 
@@ -33,19 +36,20 @@ def greedy(model, tok, messages, window, max_new_tokens):
     return tok.decode(ids)
 
 
-def conventions(model, tok, n, seed, window, max_new_tokens, rows):
+def conventions(model, tok, n, seed, window, max_new_tokens, rows, heldout=False):
     from exealm.agent.tools import system_prompt
     from exealm.data import conventions as conv
     from exealm.train.grpo import reward_tests
     rng = random.Random(seed)
+    fams = conv.HELDOUT_FAMILIES if heldout else conv.FAMILIES
     by = {}
     for i in range(n):
-        t = conv.make_task(rng, conv.FAMILIES[i % len(conv.FAMILIES)].name)
+        t = conv.make_task(rng, fams[i % len(fams)].name)
         text = greedy(model, tok, conv.to_messages(t, system_prompt([])), window, max_new_tokens)
         r = reward_tests(text, t["tests"], partial=False)
         named = "follow the task" in text.lower() or "the task asks" in text.lower()
         by.setdefault(t["card"], []).append((r, named))
-        rows.append(dict(part="conventions", family=t["family"], card=t["card"], passed=r, named_conflict=named,
+        rows.append(dict(part="conventions_heldout" if heldout else "conventions", family=t["family"], card=t["card"], passed=r, named_conflict=named,
                          answer=text))
     return {k: dict(tasks=len(v), passed=round(sum(r for r, _ in v) / len(v), 4),
                     named_conflict=round(sum(n for _, n in v) / len(v), 4)) for k, v in sorted(by.items())}
@@ -81,6 +85,8 @@ def main(argv=None):
     ap.add_argument("--tokenizer", default="auto")
     ap.add_argument("--entries", default=None)
     ap.add_argument("--conventions", type=int, default=240, help="tasks (spread evenly over the 12 families)")
+    ap.add_argument("--heldout_families", type=int, default=120,
+                    help="tasks from the 6 convention families no training set uses (0: skip)")
     ap.add_argument("--library", type=int, default=200, help="held-out questions")
     ap.add_argument("--seed", type=int, default=1234)
     ap.add_argument("--window", type=int, default=512)
@@ -97,6 +103,10 @@ def main(argv=None):
     if a.conventions:
         res["conventions"] = conventions(model, tok, a.conventions, a.seed, a.window, a.max_new_tokens, rows)
         print(json.dumps(res["conventions"]), flush=True)
+    if a.heldout_families:
+        res["conventions_heldout_families"] = conventions(model, tok, a.heldout_families, a.seed, a.window,
+                                                          a.max_new_tokens, rows, heldout=True)
+        print(json.dumps(res["conventions_heldout_families"]), flush=True)
     if a.entries and a.library:
         res["library"] = library(model, tok, a.entries, a.library, a.seed, a.window, 64, rows)
         print(json.dumps(res["library"]), flush=True)

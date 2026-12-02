@@ -251,7 +251,67 @@ FAMILIES = [
            lambda s, x, mu, w: math.exp(-4 * math.log(2) * (x - mu) ** 2 / w ** 2) if s == 0 else
            math.exp(-(x - mu) ** 2 / (2 * w ** 2))),
 ]
-BY_NAME = {f.name: f for f in FAMILIES}
+# Families no training set uses (rows() draws from FAMILIES only): an evaluation of whether "follow the task over the
+# card" carries over to conventions the model has never seen (experiments/post/chat_eval.py --heldout_families).
+HELDOUT_FAMILIES = [
+    Family("frequency", "omega(T)", "Frequency of a periodic signal",
+           [("angular", "Return the angular frequency (in radians per second) of a wave with period T seconds.",
+             "The frequency of a wave with period T is f = 1 / T, in hertz (cycles per second).",
+             "def omega(T):\n    return 2 * math.pi / T\n"),
+            ("ordinary", "Return the frequency in hertz (cycles per second) of a wave with period T seconds.",
+             "The angular frequency of a wave with period T is omega = 2 pi / T, in radians per second.",
+             "def omega(T):\n    return 1 / T\n")],
+           lambda r: [round(r.uniform(0.01, 5), 4)],
+           lambda s, T: 2 * math.pi / T if s == 0 else 1 / T),
+    Family("circle_area", "area(d)", "Area of a circle",
+           [("diameter", "Return the area of a circle whose diameter is d.",
+             "The area of a circle of radius r is pi r^2.",
+             "def area(d):\n    return math.pi * d * d / 4\n"),
+            ("radius", "Return the area of a circle whose radius is d.",
+             "The area of a circle of diameter d is pi d^2 / 4.",
+             "def area(d):\n    return math.pi * d * d\n")],
+           lambda r: [round(r.uniform(0.1, 20), 3)],
+           lambda s, d: math.pi * d * d / 4 if s == 0 else math.pi * d * d),
+    Family("decibel", "db(x)", "Decibels",
+           [("power", "Return the level in decibels of a power ratio x: 10 log10(x).",
+             "A level in decibels of an amplitude (field) ratio x is 20 log10(x).",
+             "def db(x):\n    return 10 * math.log10(x)\n"),
+            ("amplitude", "Return the level in decibels of an amplitude ratio x: 20 log10(x).",
+             "A level in decibels of a power ratio x is 10 log10(x).",
+             "def db(x):\n    return 20 * math.log10(x)\n")],
+           lambda r: [round(r.uniform(0.01, 500), 3)],
+           lambda s, x: (10 if s == 0 else 20) * math.log10(x)),
+    Family("decay", "rate(t)", "Radioactive decay constant",
+           [("half-life", "Return the decay constant lambda of a nuclide whose half-life is t.",
+             "The decay constant is the inverse of the mean lifetime: lambda = 1 / tau.",
+             "def rate(t):\n    return math.log(2) / t\n"),
+            ("mean lifetime", "Return the decay constant lambda of a nuclide whose mean lifetime is t.",
+             "The decay constant follows from the half-life: lambda = ln 2 / t_half.",
+             "def rate(t):\n    return 1 / t\n")],
+           lambda r: [round(r.uniform(0.5, 100), 3)],
+           lambda s, t: math.log(2) / t if s == 0 else 1 / t),
+    Family("compound", "grow(P, r, t)", "Compound interest",
+           [("continuous", "Return the value after t years of P invested at rate r compounded continuously.",
+             "Money compounded once a year at rate r grows to P (1 + r)^t after t years.",
+             "def grow(P, r, t):\n    return P * math.exp(r * t)\n"),
+            ("annual", "Return the value after t years of P invested at rate r compounded once a year.",
+             "Money compounded continuously at rate r grows to P e^(r t) after t years.",
+             "def grow(P, r, t):\n    return P * (1 + r) ** t\n")],
+           lambda r: [round(r.uniform(10, 1000), 2), round(r.uniform(0.01, 0.2), 3), r.randint(1, 30)],
+           lambda s, P, r, t: P * math.exp(r * t) if s == 0 else P * (1 + r) ** t),
+    Family("polar_angle", "theta(x, y)", "Polar angle of a point",
+           [("[0, 2pi)", "Return the polar angle of the point (x, y), measured counterclockwise from the positive "
+                         "x-axis, in [0, 2 pi).",
+             "The polar angle of (x, y) is atan2(y, x), which lies in (-pi, pi].",
+             "def theta(x, y):\n    return math.atan2(y, x) % (2 * math.pi)\n"),
+            ("(-pi, pi]", "Return the polar angle of the point (x, y) in (-pi, pi], as atan2 gives it.",
+             "The polar angle of (x, y), measured counterclockwise from the positive x-axis, lies in [0, 2 pi): "
+             "atan2(y, x) modulo 2 pi.",
+             "def theta(x, y):\n    return math.atan2(y, x)\n")],
+           lambda r: [round(r.uniform(-5, 5), 3), round(r.uniform(-5, 5), 3)],
+           lambda s, x, y: math.atan2(y, x) % (2 * math.pi) if s == 0 else math.atan2(y, x)),
+]
+BY_NAME = {f.name: f for f in FAMILIES + HELDOUT_FAMILIES}
 
 
 def make_task(rng, family=None, p_agree=0.3, p_none=0.15, n_tests=4):
