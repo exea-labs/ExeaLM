@@ -36,6 +36,7 @@ import json
 import os
 import random
 import re
+import sys
 
 from .post import Drop, clean_messages
 
@@ -475,3 +476,7 @@ def main(argv=None):
 
 if __name__ == "__main__":
     main()
+    # A `datasets` stream left open part-way (--max_rows reached) can keep a background thread alive at exit,
+    # and the process then never ends (seen with SciRIFF on the Studio, 2 December). Everything is written by now.
+    sys.stdout.flush()
+    os._exit(0)

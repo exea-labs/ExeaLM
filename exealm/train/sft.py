@@ -292,6 +292,8 @@ def main(argv=None):
     ap.add_argument("--decay_frac", type=float, default=0.5)
     ap.add_argument("--clip", type=float, default=1.0)
     ap.add_argument("--zero", type=int, default=0, help="1: split AdamW's state between processes (ZeRO-1)")
+    ap.add_argument("--amp", default="auto", choices=["auto", "bf16", "none"],
+                    help="bfloat16 autocast: auto turns it on for CUDA; bf16 also on Apple GPUs (MPS) and the CPU")
     ap.add_argument("--library", default=None, help="add library entries before the question (sft_build.py)")
     ap.add_argument("--topk", type=int, default=3)
     ap.add_argument("--retrieve_frac", type=float, default=0.5)
@@ -368,7 +370,8 @@ def _solo_main(a):
     opt = zero_optimizer(model, a.lr, a.wd, fused=dev.type == "cuda") if (a.zero and world > 1) else \
         make_optimizer(model, a.lr, a.wd, fused=dev.type == "cuda")
     warmup = a.warmup if a.warmup is not None else max(1, min(500, a.steps // 20))
-    amp = dict(device_type="cuda", dtype=torch.bfloat16) if dev.type == "cuda" else None
+    use_amp = a.amp == "bf16" or (a.amp == "auto" and dev.type == "cuda")
+    amp = dict(device_type=dev.type, dtype=torch.bfloat16) if use_amp else None
     stream = packed_batches(train, a.batch, a.max_len, rng, pad, eot) if a.pack else \
         batches(train, a.batch, rng, pad)
     net = model
