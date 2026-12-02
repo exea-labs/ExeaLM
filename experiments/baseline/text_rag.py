@@ -266,6 +266,13 @@ def items(a):
     print(f"wrote {len(out)} {a.set} questions to {a.out}")
 
 
+def order_arm(x):
+    """An order's arm name split into the order's name and how many it gives: "gate_top2" is ("gate", 2), "chain_auto"
+    ("chain", "auto"), as many as each question's order line says (its "k")."""
+    name, m = x.rsplit("_", 1)
+    return name, ("auto" if m == "auto" else int(m[len("top"):]))
+
+
 def query_of(prefix):
     p = prefix.rstrip()
     return p.rsplit("Answer:", 1)[0].strip() if p.endswith("Answer:") else prefix
@@ -345,13 +352,18 @@ def run(a):
     if a.sets:
         rows = [r for r in rows if r["set"] in a.sets.split(",")]
     sets = [s for s in SETS if any(r["set"] == s for r in rows)]
-    orders, extra = {}, []                              # --orders name=path: arms <name>_top1, 2, 3 and 5
+    orders, extra, order_secs = {}, [], {}              # --orders name=path: arms <name>_top1, 2, 3 and 5
     for spec in a.orders:
         oname, path = spec.split("=", 1)
+        lines = [json.loads(line) for line in open(path, encoding="utf-8")]
         extra += [f"{oname}_top{m}" for m in (1, 2, 3, 5)]
-        for line in open(path, encoding="utf-8"):
-            o = json.loads(line)
-            orders[(oname, o["set"], o["id"])] = (o["order"], bool(o.get("abstain")) and oname in a.abstain_orders)
+        if any("k" in o for o in lines):                 # an order that says how many to give: <name>_auto
+            extra.append(f"{oname}_auto")
+        for o in lines:
+            orders[(oname, o["set"], o["id"])] = (o["order"], bool(o.get("abstain")) and oname in a.abstain_orders,
+                                                  o.get("k"))
+            if "secs" in o:                               # the order's own selection time, a question
+                order_secs.setdefault((oname, o["set"]), []).append(float(o["secs"]))
     ALL = ARMS[:-1] + tuple(extra) + ("gold",)
     by = {s: [r for r in rows if r["set"] == s] for s in sets}
     print(f"{len(rows)} questions: " + ", ".join(f"{s} {len(by[s])}" for s in sets) + f" ({time.time() - t0:.0f}s)",
@@ -428,9 +440,14 @@ def run(a):
                           ce_top3=pack(r["paras"], r["order_ce"], ntok, r["budget"], k=3),
                           ce_top5=pack(r["paras"], r["order_ce"], ntok, r["budget"]))
                 for x in extra:
-                    o = orders.get((x.rsplit("_top", 1)[0], s, r["id"]))
-                    if o is not None:                         # an abstaining order gives nothing
-                        ev[x] = [] if o[1] else pack(r["paras"], o[0], ntok, r["budget"], k=int(x.rsplit("_top", 1)[1]))
+                    oname, m = order_arm(x)
+                    o = orders.get((oname, s, r["id"]))
+                    if o is None or (m == "auto" and o[2] is None):
+                        continue
+                    if m == "auto":                           # as many as the order says; none where it says 0
+                        ev[x] = pack(r["paras"], o[0], ntok, r["budget"], k=int(o[2])) if o[2] else []
+                    else:                                     # an abstaining order gives nothing
+                        ev[x] = [] if o[1] else pack(r["paras"], o[0], ntok, r["budget"], k=m)
                 for x, kept in ev.items():
                     given[x][r["id"]] = kept
                     heads[x][r["id"]] = head_of(r["paras"], [i for i, _ in kept]) if x == "e5_top3" else head(kept)
@@ -539,11 +556,15 @@ def run(a):
                                                           for r in g])), 4)
                     m["given_all"] = round(float(np.mean([r["gold"] <= {i for i, _ in given[x][r["id"]]}
                                                           for r in g])), 4)
+                if x in extra or x in SEARCHED:                # paragraphs given, on average
+                    m["given_n"] = round(float(np.mean([len(given[x].get(r["id"], [])) for r in have])), 3)
                 cost = COST.get(x) or ((1, 1, [x]) if x in extra else None)   # an order: one search, one scoring
                 if cost:
                     n_e5, n_ce, gens = cost
                     m["seconds"] = round(n_e5 * secs[s]["e5_query"] + n_ce * secs[s]["rerank"] +
-                                         sum(rate["one" if y in ONE_WINDOW else "two"] for y in gens), 4)
+                                         sum(rate["one" if y in ONE_WINDOW else "two"] for y in gens) +
+                                         (float(np.mean(order_secs[(order_arm(x)[0], s)]))
+                                          if x in extra and (order_arm(x)[0], s) in order_secs else 0.0), 4)
                     old_arm = old_res.get("ckpts", {}).get(name, {}).get(s, {}).get("arms", {}).get(x, {})
                     if x not in want and "seconds" in old_arm:          # timed when it ran
                         m["seconds"] = old_arm["seconds"]
@@ -563,7 +584,8 @@ def run(a):
                         [("ce_top5", "e5_top5"), ("ce_top2", "ce_top5"), ("ce_top3", "ce_top5"),
                          ("ce_draft1", "ce_top5"), ("ce_draft2", "ce_draft1"),
                          ("e5_draft1", "e5_top5"), ("gold", base)] + \
-                        [(x, y) for x in extra for y in (f"ce_top{x.rsplit('_top', 1)[1]}", base)]:
+                        [(x, y) for x in extra for y in (f"ce_top{2 if order_arm(x)[1] == 'auto' else order_arm(x)[1]}",
+                                                         base)]:
                 if x not in arms or y not in arms or x == y:
                     continue
                 both = [r for r in rs if r["id"] in score[x] and r["id"] in score[y]]
@@ -642,8 +664,9 @@ def main(argv=None):
     rn.add_argument("--device", default="auto")
     rn.add_argument("--tokenizer", default="data/exealm-pretrain/slice-30b-r2/tokenizer")
     rn.add_argument("--arms", default=",".join(ARMS), help="the arms to run now; the rest come from --reuse")
-    rn.add_argument("--orders", nargs="*", default=[], help="name=path: candidate orders (gate.py order), scored as "
-                    "arms <name>_top1, _top2, _top3 and _top5; never chosen as the baseline")
+    rn.add_argument("--orders", nargs="*", default=[], help="name=path: candidate orders (gate.py or chain.py order), "
+                    "scored as arms <name>_top1, _top2, _top3 and _top5, and <name>_auto when the lines say how many "
+                    "to give (k); a line's secs (selection time) is added to its arms' time; never the baseline")
     rn.add_argument("--sets", default=None, help="only these sets (comma-separated)")
     rn.add_argument("--abstain_orders", nargs="*", default=[], help="order names whose abstain flags are kept: "
                     "their arms give no evidence where the order abstains")

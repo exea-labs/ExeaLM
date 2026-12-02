@@ -90,7 +90,9 @@ Prototyping runs on the Mac Studio, which costs nothing.
 2. The reader at 0.5B: the model learns in post-training to read 8 vectors per paragraph, by distillation from itself
    reading the right library entry, a contrast term (another question's vectors must do worse) and reconstruction of
    the paragraph from its vectors. The library's 1.2M questions with known sources are the data.
-3. The gate over 5 candidates (2 from exploration), trained on hindsight, then with GRPO rewards.
+3. The chain selector over the re-ranker's top 10, trained on supporting-paragraph labels: one pick at a time with the
+   earlier picks in the query, and a learned count (2 December, below). Then the gate over its candidates (5, 2 from
+   exploration), trained on hindsight, then with GRPO rewards.
 4. The spotlight and its scorer over the cluster tree, with growing exploration.
 5. The reasoning corpus and the TRM, each against its own bar.
 6. The literature-based discovery test.
@@ -98,3 +100,36 @@ Prototyping runs on the Mac Studio, which costs nothing.
 
 Each stage is kept only if it clears its bar; a stage that fails is recorded in results/expanse/README.md with its
 numbers, as the condenser and the reasoning vectors were.
+
+## After the first gate (2 December 2026)
+
+**The chain selector comes before the gate** (made here; `experiments/gate/chain.py`, `experiments/gate/chain.sh`).
+The first gate scored each paragraph against the question alone and learned from the reader's loss (README, section
+40). Those labels drop bridge paragraphs. On HotpotQA the hindsight top 2 holds both annotated paragraphs for 35.9% of
+questions and the gate's top 2 for 53.5%, against 73.5% for the re-ranker's top 2. Yet both annotated paragraphs lift
+the 3B from 40.4 F1 (the re-ranker's top 2) to 47.9. A bridge paragraph saves the reader few bits once the answer
+paragraph is there, so a loss-based label undervalues it. It also shares the bridge entity with the first hop, not
+with the question, so no question-only score can find it.
+
+The selector is the combination generator of the decisions table, built as decided: trained on supporting-paragraph
+labels (HotpotQA, MuSiQue, and QASPER's evidence paragraphs; train splits only). It picks one paragraph at a time with
+the earlier picks in the query, as multi-hop dense retrieval (Xiong et al., 2021) and Beam Retrieval (Zhang et al.,
+2024) do, so the second hop is found through the entity the first one names. It picks the empty paragraph to stop, and
+at the first hop to abstain. Section 39 found that two paragraphs answer multi-hop questions better than five, while
+QASPER wants more of the paper. A count learned per question replaces a fixed number per set.
+
+The gate stays, after the selector. Once a chain holds the hops a question needs, the reader's hindsight can choose
+among chains.
+
+**What it must show.** Fixed before the run: the main arm is `chain_auto`, the chain as picked. It must be at least 3
+F1 points above the baseline's best arm on a set, at no more than twice its time. It is scored on QASPER with the
+paper, HotpotQA, MuSiQue and QASPER through the library, with the 0.5B and 3B readers unchanged. A perfect
+selector gives the annotated paragraphs: 47.9 on HotpotQA and 25.9 on MuSiQue at 3B, against bars of 43.4 and 19.0,
+so it clears them only if it recovers most annotated sets. QASPER with the paper cannot clear its bar this way, since
+the annotated evidence is only 0.7 points above it. QASPER through the library is the transfer test: its candidates
+come from the library, not from one paper, and the selector never trained on that kind of list. Training on the
+multi-hop sets' train splits makes their validation scores the method's best case; any write-up says so.
+
+**Cost.** The annotations are the labels, so no reader runs before training. Training stops at 6.5 hours at most;
+with the orders and the two evaluation jobs, about 10 GPU-hours of the about 338 left (README, section 45).
+
