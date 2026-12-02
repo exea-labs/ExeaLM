@@ -119,7 +119,7 @@ at the first hop to abstain. Section 39 found that two paragraphs answer multi-h
 QASPER wants more of the paper. A count learned per question replaces a fixed number per set.
 
 The gate stays, after the selector. Once a chain holds the hops a question needs, the reader's hindsight can choose
-among chains.
+among chains (below).
 
 **What it must show.** Fixed before the run: the main arm is `chain_auto`, the chain as picked. It must be at least 3
 F1 points above the baseline's best arm on a set, at no more than twice its time. It is scored on QASPER with the
@@ -132,4 +132,30 @@ multi-hop sets' train splits makes their validation scores the method's best cas
 
 **Cost.** The annotations are the labels, so no reader runs before training. Training stops at 6.5 hours at most;
 with the orders and the two evaluation jobs, about 10 GPU-hours of the about 338 left (README, section 45).
+
+**The gate over chains** (made here; `experiments/gate/chain_gate.py`, `bash experiments/gate/chain.sh gate`). Each
+question gets up to six candidate sets:
+- The selector's greedy chain (what `chain_auto` gives).
+- Its best chains by beam search (width 3), added until there are 3 different sets.
+- 2 exploration chains, each starting from the best first-hop paragraph that none of those 3 sets holds, then
+  continued by the selector. These are the decisions table's 2 exploration slots of 5.
+- The empty set.
+
+The 0.5B reader labels each set with its bits on the known answer, reading the set exactly as `text_rag.py` gives
+evidence to the reader it scores. The gate starts from the selector's weights and learns to rank sets by those labels,
+with the first gate's listwise distillation (temperature 2 bits). Two choices to state:
+
+- The greedy chain is always a candidate. Ranked by total log-probability, the beam can rank shorter sets, the empty
+  one included, above the chain greedy decoding picks, since every hop costs a log-probability; a stand-in test shows
+  it. With the greedy chain in the list, the gate can always do what the selector alone does.
+- The selector and the gate learn from different halves of the training documents, split by a hash of each document.
+  A gate trained on chains for questions the selector memorized would see better chains than it gets at test time.
+
+Arms: `cgate_auto`, the gate's pick, is the main arm. `chind_auto`, the set with the lowest label, uses the answer: it
+is the ceiling of these candidates (labelled by the 0.5B reader, for the 3B too). Both are compared with `chain_auto`
+and with the bars of section 39, under the same kill rule. If `chind_auto` is not above `chain_auto`, the candidates
+hold nothing better than the greedy chain and no gate over them can help; that is reported as such.
+
+**Cost.** About 5.5 GPU-hours after the selector's 10: candidate sets and labels about 1.5, the gate's training and
+orders about 0.5, evaluation about 3.5.
 

@@ -585,7 +585,7 @@ def run(a):
                          ("ce_draft1", "ce_top5"), ("ce_draft2", "ce_draft1"),
                          ("e5_draft1", "e5_top5"), ("gold", base)] + \
                         [(x, y) for x in extra for y in (f"ce_top{2 if order_arm(x)[1] == 'auto' else order_arm(x)[1]}",
-                                                         base)]:
+                                                         base)] + [tuple(c.split("/", 1)) for c in a.compare]:
                 if x not in arms or y not in arms or x == y:
                     continue
                 both = [r for r in rs if r["id"] in score[x] and r["id"] in score[y]]
@@ -668,6 +668,8 @@ def main(argv=None):
                     "scored as arms <name>_top1, _top2, _top3 and _top5, and <name>_auto when the lines say how many "
                     "to give (k); a line's secs (selection time) is added to its arms' time; never the baseline")
     rn.add_argument("--sets", default=None, help="only these sets (comma-separated)")
+    rn.add_argument("--compare", nargs="*", default=[], help="x/y: more pairs of arms to compare, such as "
+                    "cgate_auto/chain_auto")
     rn.add_argument("--abstain_orders", nargs="*", default=[], help="order names whose abstain flags are kept: "
                     "their arms give no evidence where the order abstains")
     rn.add_argument("--reuse", default=None, help="an earlier run's --rows_out: the arms not run now, per question")

@@ -7,10 +7,19 @@
 #                                             # text_rag.py on the 0.5B and the 3B with arms chain_auto (main),
 #                                             # chain_top2 and chain_top3; every other arm reused from the runs that
 #                                             # set the bars (text_rag_<model>_topk)
+#     bash experiments/gate/chain.sh gate     # the gate over chains (experiments/gate/chain_gate.py): candidate sets
+#                                             # and the 0.5B reader's labels on the odd half of the train documents
+#                                             # (the selector trained on the even half) and on the evaluation sets,
+#                                             # the gate's training and orders, then text_rag.py with arms cgate_auto
+#                                             # (main) and chind_auto (the labels' pick: the ceiling of these sets),
+#                                             # chain_auto and the bars reused from the selector's evaluation
 # TRAIN=<job id>: the selector is already training; start from the orders.
+# For gate, SELECTOR=<the selector's training job> and CHAINEVAL=<its evaluation jobs, colon-separated> make the jobs
+# wait for them (run prints both); without them the selector and its evaluation rows must exist already.
 #
-# The labels are the sets' supporting-paragraph annotations, so no reader runs before training. About 10 GPU-hours
-# in all, at most: training 6.5, ranking and orders under 1, evaluation about 1 (0.5B) and 2.5 (3B).
+# The selector's labels are the sets' supporting-paragraph annotations, so no reader runs before its training. About
+# 10 GPU-hours in all, at most: training 6.5, ranking and orders under 1, evaluation about 1 (0.5B) and 2.5 (3B). The
+# gate over chains: about 1.5 for candidates and labels, 0.5 for training and orders, 3.5 for evaluation.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 P=/expanse/lustre/projects/fli100/abhatia7
@@ -18,6 +27,10 @@ E=$P/external
 G=$E/gate
 CE=$P/models/bge-reranker-v2-m3
 CHAIN=$P/models/chain_v1
+CGATE=$P/models/cgate_v1
+TRAIN_POOLS="hotpotqa=$G/hotpotqa_train_items.jsonl musique=$G/musique_train_items.jsonl \
+paper=$G/qasper_train_items.jsonl"
+READER=hf:ragpost_exealm_500m_v2
 EVAL="paper=$E/qasper_test_items.jsonl hotpotqa=$E/hotpotqa_dev_items.jsonl musique=$E/musique_dev_items.jsonl \
 library=$E/general_cands.jsonl"
 SETS=qasper_paper,hotpotqa,musique,qasper
@@ -28,7 +41,7 @@ one() {   # one <name> <time> <dependency or ""> <command>: one GPU of the share
     --cpus-per-task=8 --mem=120G -t "$2" ${3:+-d "$3"} -J "exealm-$1" -o "logs/expanse/%x-%j.out" --wrap "$VLLM; $4"
 }
 
-case ${1:?"setup or run"} in
+case ${1:?"setup, run or gate"} in
 setup)
   export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 ARROW_NUM_THREADS=1   # the login node's limits
   source experiments/expanse/env.sh
@@ -43,13 +56,12 @@ run)
     [ -f $f ] || { echo "missing $f: bash experiments/gate/chain.sh setup"; exit 1; }
   done
   j1=${TRAIN:-}
-  [ -n "$j1" ] || j1=$(one chain-train 08:00:00 "" "python experiments/gate/chain.py train \
-      --pools hotpotqa=$G/hotpotqa_train_items.jsonl musique=$G/musique_train_items.jsonl \
-      paper=$G/qasper_train_items.jsonl --limit 10000 --reranker $CE --init $CE --max_hours 6.5 \
-      --out $CHAIN --log results/expanse/chain_v1_train.json")
+  [ -n "$j1" ] || j1=$(one chain-train 08:00:00 "" "python experiments/gate/chain.py train --pools $TRAIN_POOLS \
+      --docs even --reranker $CE --init $CE --max_hours 6.5 --out $CHAIN --log results/expanse/chain_v1_train.json")
   j2=$(one chain-order 01:00:00 "afterok:$j1" "python experiments/gate/chain.py order --pools $EVAL --per_set 400 \
       --reranker $CE --chain $CHAIN --out $G/orders_chain.jsonl")
-  for m in "500m hf:ragpost_exealm_500m_v2 01:30:00" "3b runs/ragpost_exealm_3b_v2 04:00:00"; do
+  evals=""
+  for m in "500m $READER 01:30:00" "3b runs/ragpost_exealm_3b_v2 04:00:00"; do
     set -- $m
     j=$(one chain-eval-$1 "$3" "afterok:$j2" "python experiments/baseline/text_rag.py run --pools $EVAL --per_set 400 \
       --sets $SETS --reranker $CE --ckpts $2 --arms chain_auto,chain_top2,chain_top3 \
@@ -57,10 +69,43 @@ run)
       --reuse $E/text_rag_$1_topk.jsonl --reuse_json results/expanse/text_rag_$1_topk.json \
       --out results/expanse/chain_v1_$1.json --rows_out $G/chain_v1_$1_rows.jsonl")
     echo "evaluation, $1: $j"
+    evals=${evals:+$evals:}$j
   done
   echo "training: $j1   orders: $j2"
+  echo "then: SELECTOR=$j1 CHAINEVAL=$evals bash experiments/gate/chain.sh gate"
+  ;;
+gate)
+  if [ -z "${SELECTOR:-}" ]; then
+    [ -f $CHAIN/config.json ] || { echo "no selector at $CHAIN: run first, or give SELECTOR=<job id>"; exit 1; }
+  fi
+  if [ -z "${CHAINEVAL:-}" ]; then
+    for m in 500m 3b; do
+      [ -f $G/chain_v1_${m}_rows.jsonl ] || { echo "no $G/chain_v1_${m}_rows.jsonl: give CHAINEVAL=<job ids>"; exit 1; }
+    done
+  fi
+  CG="python experiments/gate/chain_gate.py"
+  j1=$(one cgate-cands 03:00:00 "${SELECTOR:+afterok:$SELECTOR}" "$CG cands --pools $TRAIN_POOLS --docs odd \
+      --limit 5000 --reranker $CE --chain $CHAIN --out $G/cgate_train_cands.jsonl && \
+    $CG label --cands $G/cgate_train_cands.jsonl --ckpt $READER --out $G/cgate_train_labels.jsonl && \
+    $CG cands --pools $EVAL --per_set 400 --reranker $CE --chain $CHAIN --out $G/cgate_eval_cands.jsonl && \
+    $CG label --cands $G/cgate_eval_cands.jsonl --ckpt $READER --out $G/cgate_eval_labels.jsonl")
+  j2=$(one cgate-train 03:00:00 "afterok:$j1" "$CG train --labels $G/cgate_train_labels.jsonl --init $CHAIN \
+      --out $CGATE --log results/expanse/cgate_v1_train.json && \
+    $CG order --rows $G/cgate_eval_cands.jsonl --pick gate --gate $CGATE --out $G/orders_cgate.jsonl && \
+    $CG order --rows $G/cgate_eval_labels.jsonl --pick labels --out $G/orders_chind.jsonl")
+  for m in "500m $READER 01:30:00" "3b runs/ragpost_exealm_3b_v2 04:00:00"; do
+    set -- $m
+    j=$(one cgate-eval-$1 "$3" "afterok:$j2${CHAINEVAL:+:$CHAINEVAL}" "python experiments/baseline/text_rag.py run \
+      --pools $EVAL --per_set 400 --sets $SETS --reranker $CE --ckpts $2 --arms cgate_auto,chind_auto \
+      --orders chain=$G/orders_chain.jsonl cgate=$G/orders_cgate.jsonl chind=$G/orders_chind.jsonl \
+      --compare cgate_auto/chain_auto chind_auto/chain_auto cgate_auto/chind_auto \
+      --reuse $G/chain_v1_$1_rows.jsonl --reuse_json results/expanse/chain_v1_$1.json \
+      --out results/expanse/cgate_v1_$1.json --rows_out $G/cgate_v1_$1_rows.jsonl")
+    echo "evaluation, $1: $j"
+  done
+  echo "candidates and labels: $j1   training and orders: $j2"
   ;;
 *)
-  echo "setup or run"; exit 1
+  echo "setup, run or gate"; exit 1
   ;;
 esac

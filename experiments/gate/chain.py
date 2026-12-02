@@ -28,15 +28,17 @@ lowest-ranked other candidate (at evaluation a missing one is the search's loss,
               paragraph is the only right pick: abstaining at the first hop.
 
 Fixed before any evaluation score is seen: K = 10, at most 4 picks, greedy; each pick cut to 600 characters in the
-query; bge-reranker-v2-m3 as the start, learning rate 1e-5, one epoch, 16 groups a step, 512 tokens a pair; 10,000
-training questions from each multi-hop set and all of QASPER's. The main arm is chain_auto, the chain as picked
-(nothing where it abstains); chain_top2 and chain_top3 give the chain's order cut at 2 and 3 (the chain, then the
-first hop's scores), for comparison with the re-ranker at the same count. The kill rule (docs/library_architecture.md):
+query; bge-reranker-v2-m3 as the start, learning rate 1e-5, one epoch, 16 groups a step, 512 tokens a pair; the training
+questions whose document hashes even (half_of; about 10,000 from each multi-hop set and half of QASPER's). The other
+half is for the gate over chains (chain_gate.py), so the gate learns from chains on questions the selector never saw.
+The main arm is chain_auto, the chain as picked (nothing where it abstains); chain_top2 and chain_top3 give the
+chain's order cut at 2 and 3 (the chain, then the first hop's scores), for comparison with the re-ranker at the same
+count. The kill rule (docs/library_architecture.md):
 at least 3 F1 points above the baseline's best arm on a set, at no more than twice its time.
 
     python experiments/gate/chain.py qasper --split train --out $G/qasper_train_items.jsonl          # network
     python experiments/gate/chain.py train --pools hotpotqa=$G/hotpotqa_train_items.jsonl \\
-        musique=$G/musique_train_items.jsonl paper=$G/qasper_train_items.jsonl --limit 10000 \\
+        musique=$G/musique_train_items.jsonl paper=$G/qasper_train_items.jsonl --docs even \\
         --reranker $CE --init $CE --out $P/models/chain_v1 --log results/expanse/chain_v1_train.json
     python experiments/gate/chain.py order --pools paper=$E/qasper_test_items.jsonl ... --per_set 400 \\
         --reranker $CE --chain $P/models/chain_v1 --out $G/orders_chain.jsonl
@@ -49,6 +51,7 @@ import os
 import random
 import sys
 import time
+import zlib
 
 import numpy as np
 import torch
@@ -140,14 +143,15 @@ def chain_loss(scores, targets):
 
 
 # ----------------------------------------------------------------------------------------------------------- decode
-def decode_chains(score, questions, texts, max_hops=4, cut=600):
+def decode_chains(score, questions, texts, max_hops=4, cut=600, starts=None):
     """Greedy chains for many questions at once. score(pairs) gives one score per (query, paragraph) pair; texts[i]
     are question i's candidates. Returns each question's chain (indices into its candidates, in the order picked; an
-    empty chain abstains) and its first hop's scores ({candidate index: score}, the empty paragraph under None)."""
+    empty chain abstains) and its first hop's scores ({candidate index: score}, the empty paragraph under None).
+    starts[i], when given, is a chain question i is forced to begin with; the selector continues it."""
     n = len(questions)
-    chains = [[] for _ in range(n)]
+    chains = [list(x) for x in starts] if starts else [[] for _ in range(n)]
     first = [dict() for _ in range(n)]
-    active = list(range(n))
+    active = [i for i in range(n) if not chains[i] or len(chains[i]) < min(max_hops, len(texts[i]))]
     for hop in range(max_hops):
         pairs, owner = [], []
         for i in active:
@@ -161,10 +165,11 @@ def decode_chains(score, questions, texts, max_hops=4, cut=600):
         if not pairs:
             break
         s = score(pairs)
+        fresh = {i for i in active if not chains[i]}
         best = {}
         for (i, j), v in zip(owner, s):
             v = float(v)
-            if hop == 0:
+            if i in fresh:
                 first[i][j] = v
             if i not in best or v > best[i][1]:            # ties: the earlier candidate; the empty paragraph is last
                 best[i] = (j, v)
@@ -174,7 +179,7 @@ def decode_chains(score, questions, texts, max_hops=4, cut=600):
             if j is None:
                 continue
             chains[i].append(j)
-            if len(chains[i]) < len(texts[i]):
+            if len(chains[i]) < min(max_hops, len(texts[i])):
                 nxt.append(i)
         active = nxt
     return chains, first
@@ -220,11 +225,27 @@ def load_cross_encoder(init, dev):
     return tok, model
 
 
+def half_of(r):
+    """"even" or "odd": the half of the training documents a question belongs to, from a hash of its document (a
+    QASPER paper, or the question itself), so the selector and the gate over chains can learn from different halves."""
+    return "odd" if zlib.crc32(f"{r['set']}:{r.get('group', r['id'])}".encode()) % 2 else "even"
+
+
 def read_pools(a):
     rows = []
     for spec in a.pools:
         name, path = spec.split("=", 1)
-        rows += load_pool(name, path, a.per_set, a.limit)
+        got = load_pool(name, path, a.per_set)
+        if getattr(a, "docs", "all") != "all":
+            got = [r for r in got if half_of(r) == a.docs]
+        if a.limit:                                       # after the half, so --limit counts the half's questions
+            kept, taken = [], {}
+            for r in got:
+                taken[r["set"]] = taken.get(r["set"], 0) + 1
+                if taken[r["set"]] <= a.limit:
+                    kept.append(r)
+            got = kept
+        rows += got
     return [r for r in rows if r["kind"] == "qa"]
 
 
@@ -398,6 +419,9 @@ def main(argv=None):
         p.add_argument("--k", type=int, default=10, help="the re-ranker's top k are the selector's candidates")
         p.add_argument("--max_hops", type=int, default=4)
         p.add_argument("--cut", type=int, default=600, help="characters of each pick read into the next query")
+        p.add_argument("--docs", choices=["all", "even", "odd"], default="all", help="only the questions of this "
+                       "half of the documents (half_of): the selector trains on one half, the gate over chains on the "
+                       "other")
 
     tr = sub.add_parser("train")
     common(tr)

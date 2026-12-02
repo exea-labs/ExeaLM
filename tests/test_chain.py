@@ -246,11 +246,11 @@ def test_text_rag_gives_each_question_its_order_count(tmp_path, monkeypatch):
     text_rag.main(["run", "--pools", f"hotpotqa={hot}", "--ckpts", "x", "--device", "cpu", "--window", "64",
                    "--answer_room", "8", "--answer_tokens", "4", "--batch", "2", "--top", "6",
                    "--arms", "none,ce_top2,ce_top5,chain_auto,chain_top2,gold", "--orders", f"chain={orders}",
-                   "--out", str(out), "--rows_out", str(rows_out)])
+                   "--compare", "chain_auto/chain_top2", "--out", str(out), "--rows_out", str(rows_out)])
     res = json.load(open(out))["ckpts"]["tiny"]["hotpotqa"]
     rows = [json.loads(line)["runs"]["tiny"]["given"] for line in open(rows_out)]
     assert [r["chain_auto"] for r in rows] == [[4, 0], [], [6, 2, 7]]           # k paragraphs; k = 0 gives none
     assert rows[1]["chain_top2"] == [5, 1]                                       # abstain flags not kept: given
     assert res["arms"]["chain_auto"]["given_n"] == round(5 / 3, 3) and res["arms"]["chain_auto"]["given_all"] == 0.6667
     assert res["arms"]["chain_auto"]["seconds"] >= 0.5 and res["arms"]["ce_top2"]["seconds"] < 0.5
-    assert "chain_auto/ce_top2" in res["compare"] and res["baseline"]["arm"] not in ("chain_auto", "chain_top2")
+    assert "chain_auto/ce_top2" in res["compare"] and "chain_auto/chain_top2" in res["compare"] and res["baseline"]["arm"] not in ("chain_auto", "chain_top2")
