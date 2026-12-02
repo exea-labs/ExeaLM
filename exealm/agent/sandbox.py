@@ -94,12 +94,35 @@ def available(python=sys.executable):
     return kind
 
 
+def _links(path):
+    """Every symbolic link met while resolving path, directories along the way included (a venv's python links to
+    uv's or pyenv's, whose folder may itself be a link). Each must be readable for the interpreter to start."""
+    out, todo, seen = set(), [os.path.abspath(path)], set()
+    while todo:
+        p = todo.pop()
+        if p in seen or len(seen) > 64:
+            continue
+        seen.add(p)
+        parts = p.split(os.sep)
+        for i in range(2, len(parts) + 1):
+            q = os.sep.join(parts[:i])
+            if os.path.islink(q):
+                out.add(q)
+                target = os.path.normpath(os.path.join(os.path.dirname(q), os.readlink(q)))
+                todo.append(os.path.join(target, *parts[i:]))
+                break
+    return out
+
+
 def _seatbelt(workdir, scriptdir, python):
     """A sandbox-exec profile: no network, writes only in workdir and scriptdir, home unreadable but for Python and
     workdir. Later rules take precedence over earlier ones."""
     home = os.path.realpath(os.path.expanduser("~"))
-    readable = {os.path.realpath(p) for p in (sys.prefix, sys.base_prefix, os.path.dirname(os.path.dirname(
-        os.path.realpath(python))), workdir, scriptdir)}
+    dirs = (sys.prefix, sys.base_prefix, os.path.dirname(os.path.dirname(os.path.realpath(python))), workdir, scriptdir)
+    readable = {f(p) for p in dirs for f in (os.path.realpath, os.path.abspath)}
+    links = set()
+    for p in (python, sys.executable, sys.prefix, sys.base_prefix):
+        links |= _links(p)
     q = lambda p: '"' + p.replace("\\", "\\\\").replace('"', '\\"') + '"'
     return "\n".join([
         "(version 1)", "(allow default)", "(deny network*)",
@@ -107,7 +130,8 @@ def _seatbelt(workdir, scriptdir, python):
         f"(allow file-write* (subpath {q(workdir)}) (subpath {q(scriptdir)}) (literal \"/dev/null\") "
         "(literal \"/dev/stdout\") (literal \"/dev/stderr\") (regex #\"^/dev/fd/\"))",
         f"(deny file-read* (subpath {q(home)}))",
-        "(allow file-read* " + " ".join(f"(subpath {q(p)})" for p in sorted(readable)) + ")",
+        "(allow file-read* " + " ".join([f"(subpath {q(p)})" for p in sorted(readable)] +
+                                        [f"(literal {q(p)})" for p in sorted(links)]) + ")",
     ])
 
 
