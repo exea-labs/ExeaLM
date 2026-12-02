@@ -341,6 +341,6 @@ The first scoring of the convention tasks gave 0 everywhere because sandbox-exec
 Python (a uv-made venv whose links run through the home folder the profile hides); fixed in `sandbox.py`, and the
 RL smoke run's zero rewards in Section 9 came from the same bug.
 
-**The 3B** (`ragpost_exealm_3b_final`) started at 7:20 a.m. on 2 December with the same data: bf16 autocast on the
+**The 3B** (`ragpost_exealm_3b_final`) started at 7:08 a.m. on 2 December with the same data (held-out loss 1.400 before training, against the 0.5B's 1.826): bf16 autocast on the
 Studio's GPU runs at 667 tokens a second against 453 in 32-bit, with the same loss after 6 steps. 2,000 steps (65M
 tokens, under one pass) take about 27 hours, a checkpoint every 250 steps.
