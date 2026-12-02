@@ -9,7 +9,12 @@ import torch
 from exealm import ExeaLM, get_config
 from test_streaming import CORE, every_type
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "experiments", "reason"))
+REASON = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "experiments", "reason"))
+sys.path.insert(0, REASON)
+# tests/test_gate.py imports experiments/gate/gate.py under the same name, gate; in one pytest run the cached
+# module would shadow this folder's gate.py, which gate2.py imports too
+if os.path.dirname(os.path.abspath(getattr(sys.modules.get("gate"), "__file__", "") or "")) != REASON:
+    sys.modules.pop("gate", None)
 from gate import bits  # noqa: E402
 from gate2 import Specializer2, neighbours, pooled  # noqa: E402
 
