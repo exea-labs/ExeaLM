@@ -1,0 +1,293 @@
+# Chat, post-training and agents: the code
+
+Written 1 December 2026. This is the code behind stages C, D and E of [post_training.md](post_training.md): a chat
+format with tool calls, an SFT data builder, an SFT trainer that shares the pretraining loop's machinery, a chat
+command line and server, an agent harness, and RL scaffolding. Everything here has tests on tiny models or stand-ins.
+Nothing here has been trained at scale. One smoke run of SFT on a released 0.1B model is in Section 9.
+
+## 1. What was built
+
+| Piece | Files | What it does | Tests |
+|---|---|---|---|
+| Chat format | `exealm/chat_format.py` | Turns, tool calls and tool results as token ids with a loss mask; one new token, `<\|tool_call\|>`, appended to the tokenizer; new embedding rows set to the mean of the old ones | `tests/test_chat_format.py` |
+| Checkpoint loading | `exealm/hub.py`: `load_ckpt` | `hf:<run>` (the released NAIRR models, with the study's tokenizer), run folders, `.pt` files, released folders | `tests/test_sft_chat.py`, `tests/test_rl.py` |
+| Stream decoding | `exealm/infer.py` | Reads a conversation as windows with the state carried, keeps the state across turns, forks one prompt into a group | `tests/test_infer.py` |
+| SFT data | `exealm/data/sft_build.py`, `exealm/data/conventions.py` | Open sets, the library and our own tasks in the chat format, with license, URL and revision on every row; library entries before the question; convention-conflict tasks | `tests/test_sft_data.py` |
+| SFT trainer | `exealm/train/sft.py` | Loss on assistant tokens, packing, windows with the stream state, `--accum`, several GPUs under torchrun, ZeRO-1 | `tests/test_sft.py`, `tests/test_sft_chat.py` |
+| Chat | `exealm/chat.py`, `exealm/serve.py` | Terminal chat with the library as a tool; an HTTP server with the OpenAI-style chat call | `tests/test_chat.py`, `tests/test_serve.py` |
+| Agent harness | `exealm/agent/` | A tool loop: library search, Python in a sandbox, files in a scratch folder; a JSON-lines transcript; a stand-in model | `tests/test_agent.py` |
+| RL | `exealm/train/rl.py`, `exealm/train/grpo.py` | Rewards from unit tests (in the sandbox), exact answers and token F1; a GRPO update and a rejection-sampling update; rollouts with tools | `tests/test_rl.py` |
+
+## 2. The chat format
+
+```
+<|im_start|><|system|>You answer research and coding questions. ...<|im_end|>
+<|im_start|><|tool|><|retrieved|>[1] Gated DeltaNet\n...<|im_end|>          entries before the question
+<|im_start|><|user|>How does the gated delta rule decide what to forget?<|im_end|>
+<|im_start|><|assistant|>Let me check.<|tool_call|>{"name": "search", "arguments": {"query": "..."}}<|im_end|>
+<|im_start|><|tool|><|retrieved|>[1] ...<|im_end|>
+<|im_start|><|assistant|>It multiplies the state by a learned gate ...<|im_end|>
+```
+
+**Tokens.** The study's 32k tokenizer already holds `<|im_start|>`, `<|im_end|>`, the four role tokens, `<|tool|>`
+and `<|retrieved|>` (ids 0 to 9). Tool calls need one more token, `<|tool_call|>`. It goes after the last id the
+released checkpoints know (32,768), followed by 63 reserved tokens (`<|reserved_0|>` to `<|reserved_62|>`), so the
+vocabulary is 32,832, a multiple of 64. A later token, for example one that opens a reasoning trace, takes a reserved
+slot without another resize. No existing id changes, so every released checkpoint loads and runs as before with its
+own tokenizer. `chat_tokenizer(tok)` adds the tokens in memory; nothing new is published.
+
+**How the new rows are initialized.** `extend_vocab(model, 32832)` sets every new row of the embedding to the mean of
+the existing rows (and every new row of the output head to the mean of its rows, when the head is not tied to the
+embedding), following Hewitt (2021). Then a new token's logit is the mean of the old tokens' logits. By Jensen's
+inequality, exp(mean logit) is at most the mean of exp(logit), so each new token gets probability at most 1/V. With n
+new tokens, the distribution over the old tokens moves by at most KL = log(1 + n/V): 0.0019 nats for 64 tokens at
+V = 32,768. Before any training, the extended model continues text as the released one does. The test checks the
+bound and that the old tokens' logits do not change. The existing chat tokens never appeared in pretraining text, so
+their rows are still near their random start; SFT trains them with `<|tool_call|>`.
+
+**Content is literal.** `encode_text` encodes a special token's string inside content as ordinary tokens. A user
+message, a file or a search result that contains `<|im_end|>` cannot end a turn or fake a tool call. `<|retrieved|>`
+is the one special token content may hold, because tool turns use it to mark entries.
+
+**Loss mask.** 1 on what an assistant turn writes: its text, `<|tool_call|>`, the call's JSON and the `<|im_end|>`
+that ends the turn. 0 on headers and on system, user and tool turns. An assistant turn marked `"train": false` is read
+but not trained on.
+
+**Jinja.** `CHAT_TEMPLATE` gives the same tokens as `render` (tested), after `template_messages` has written tool calls
+as the exact JSON `render` uses.
+
+## 3. SFT data
+
+```bash
+python -m exealm.data.sft_build list
+python -m exealm.data.sft_build build oasst2 --max_rows 20000 --out data/sft
+python -m exealm.data.sft_build build library-v2 --max_rows 50000 --out data/sft
+python -m exealm.data.sft_build conventions --n 4000 --out data/sft
+python -m exealm.data.sft_build mix data/sft/oasst2.jsonl.gz:1 data/sft/library-v2.jsonl.gz:1 \
+    data/sft/conventions.jsonl.gz:0.5 --out data/sft/mix_v1
+```
+
+`build` streams a set with `datasets`; it does not download the set whole. Run it on the Studio or Expanse. Every row
+carries `source`, `license`, `url` and `revision`; a mixture's own subset name goes in `row_source`. `mix` splits by
+topic, paper or row id with a stable hash, so all rows from one library topic fall on one side, and its report lists
+counts and licenses by source and names the share-alike ones.
+
+**Library rows.** From library v2's written tier (`exea-labs/exealm-library`, `v2/written/entries.jsonl`), each
+train-split entry's question and answer pairs become conversations. Half put the entry in a tool turn before the
+question (always-retrieve, the layout of RAG post-training in `experiments/post/rag_post.sh`). The other half write a
+search call with the question as the query, read the entry in the tool turn, and answer: the format of stage E.
+Held-out topics are dropped.
+
+**Entries for other rows** (`--library`, in `build` or in the trainer): a share of rows without entries gets the
+library's top entries for its first user message, before that message. A share of those (`--wrong_frac`, 0.25 by
+default) gets another row's entries instead. The answer stays the same, so the model learns to answer without
+using an entry that does not fit.
+
+### 3.1 Following the task over a retrieved card
+
+On SciCode, library cards in a different convention cost Qwen3.5-9B steps, because it followed the card over the step
+([results/expanse/README.md](../results/expanse/README.md), sections 44 and 45). The data builds this lesson in three
+ways:
+
+1. **Convention-conflict tasks** (`exealm/data/conventions.py`). Twelve families of a task convention and a rival one
+   that textbooks and code both use: wrapping into [0, L) or the minimum image, sample or population standard
+   deviation, degrees or radians, bits or nats, 1-based or 0-based positions, inclusive or half-open ranges, KL(p||q)
+   or KL(q||p), Ising bonds counted once or twice, the DFT's 1/N on the forward or inverse transform, row-major or
+   column-major order, percent or fraction, a Gaussian's FWHM or its standard deviation. Each task states one
+   convention and shows a card in a tool turn before the question. The card disagrees in 55% of tasks, agrees in 30%,
+   and is absent in 15%, so the lesson is "follow the statement", not "do the opposite of the card". Either side of a
+   family can be the task's. The reference answer names the conflict in one line ("The reference uses the minimum-image
+   convention, but the task asks for [0, L), so I follow the task.") and gives the code. Each task's tests pass the
+   task's solution and fail the rival's, checked by running both in the sandbox. The same tasks are RL tasks: the tests
+   are the reward (Section 7).
+2. **Wrong entries** in ordinary rows (above).
+3. **The system prompt** (`FOLLOW_THE_TASK` in `exealm/agent/tools.py`), used in the SFT rows, the chat and the agent:
+   entries can be wrong, off topic or in a different convention; when one disagrees with the task, follow the task and
+   say so in one line.
+
+What is missing: conflict cards written for real research steps (a teacher job: given a step that states convention
+X, write the card for convention Y), and an evaluation that measures this on SciCode itself (steps where the card and
+the step disagree, scored with and without the card).
+
+### 3.2 Candidate datasets
+
+Licenses are the dataset card's metadata on 1 December 2026; revisions are the commits checked that day. The project
+rule is no data written or scored by Llama models or written by closed APIs; benchmarks are for evaluation only. "Use"
+means it passes as far as its card shows; "filter" means a mixture whose barred subsets are dropped by name; "decide"
+means a question for Avneh before use; "excluded" means barred. Check each card again before a release.
+
+| Name | Dataset | License | Kind | Status | Why |
+|---|---|---|---|---|---|
+| oasst2 | OpenAssistant/oasst2 | Apache-2.0 | chat | use | Human-written conversation trees; the best-ranked reply at each turn |
+| dolly | databricks/databricks-dolly-15k | CC-BY-SA-3.0 | chat | use | Human-written; share-alike |
+| aya | CohereLabs/aya_dataset | Apache-2.0 | chat | use | Human-written prompts and answers in many languages |
+| self-oss-instruct | bigcode/self-oss-instruct-sc2-exec-filter-50k | ODC-By | code | use | Written by StarCoder2-15B from permissive seed functions, kept if its tests ran |
+| commitpackft | bigcode/commitpackft (python) | MIT | code | use | Real commits; permissive repositories only |
+| sciriff | allenai/SciRIFF | ODC-By | research | use | Science reading tasks from annotated datasets; check overlap with evaluation sets |
+| qasper-train | allenai/qasper (train) | CC-BY-4.0 | research | use | Annotators' answers and evidence on NLP papers; train split only, the study scores the test split |
+| codeforces-cots | open-r1/codeforces-cots | CC-BY-4.0 | code | use | DeepSeek-R1 solutions; decontaminate against LiveCodeBench and CodeContests |
+| openscience | nvidia/OpenScience | CC-BY-4.0 | research | use | Science questions by Qwen2.5 and Qwen3, answers by DeepSeek-R1 (the card's models) |
+| library-v2 | exea-labs/exealm-library (v2/written) | DeepSeek-V4-Flash output (MIT model); see the library card | research | use | Our written tier's question and answer pairs |
+| conventions | generated (`exealm/data/conventions.py`) | Apache-2.0 | code | use | Our own tasks, Section 3.1 |
+| tulu3-sft | allenai/tulu-3-sft-mixture | ODC-By | chat | filter | A mixture; WildChat (GPT-4) and persona (GPT-4o) subsets dropped |
+| dolci-sft | allenai/Dolci-Instruct-SFT | ODC-By | chat | filter | OLMo 3's mixture; WildChat rows re-answered by GPT-4.1 dropped |
+| smoltalk | HuggingFaceTB/smoltalk | not in the card metadata | chat | decide | No license in the metadata; Magpie-Ultra part is Llama-3.1-405B output |
+| opencodeinstruct | nvidia/OpenCodeInstruct | CC-BY-4.0 | code | decide | 5M problems with unit tests; the card does not name the writing model |
+| opc-sft-stage2 | OpenCoder-LLM/opc-sft-stage2 | MIT | code | decide | educational_instruct has tests; its evol_instruct part is GPT-written |
+| openr1-math | open-r1/OpenR1-Math-220k | Apache-2.0 | math | decide | DeepSeek-R1 solutions, but part was judged by Llama-3.3-70B |
+| openthoughts | open-thoughts/OpenThoughts-114k | Apache-2.0 | math | decide | DeepSeek-R1 traces; the card also names GPT-4o-mini |
+| dolly-ja | llm-jp/databricks-dolly-15k-ja | CC-BY-SA-3.0 | Japanese | decide | A translation; how it was translated needs checking |
+| oasst2-ja | llm-jp/oasst2-33k-ja | Apache-2.0 | Japanese | decide | Translated with DeepL, a closed API |
+| openmathinstruct-2 | nvidia/OpenMathInstruct-2 | CC-BY-4.0 | math | excluded | Written by Llama-3.1-405B |
+| nemotron-post-v1 | nvidia/Nemotron-Post-Training-Dataset-v1 | CC-BY-4.0 | mixed | excluded | Parts written by Llama-3.3-Nemotron models |
+| magicoder-oss | ise-uiuc/Magicoder-OSS-Instruct-75K | MIT | code | excluded | Written by gpt-3.5-turbo |
+| codefeedback | m-a-p/CodeFeedback-Filtered-Instruction | Apache-2.0 | code | excluded | Answers from GPT-4 |
+| am-r1-distilled | a-m-team/AM-DeepSeek-R1-Distilled-1.4M | CC-BY-NC-4.0 | math | excluded | Non-commercial |
+
+No open tool-calling set passed: glaive-function-calling-v2 does not say which model wrote it, and xLAM's set is
+gated. Tool-call rows come from the library rows above and, later, from teacher trajectories (stage E).
+
+## 4. SFT trainer
+
+```bash
+python -m exealm.train.sft --ckpt hf:ragpost_exealm_3b_final --data data/sft/mix_v1/train.jsonl.gz \
+    --val data/sft/mix_v1/heldout.jsonl.gz --pack 1 --max_len 2048 --seq 512 --batch 32 --accum 4 \
+    --steps 2000 --lr 1e-4 --out runs/sft_exealm_3b
+torchrun --nproc_per_node 4 -m exealm.train.sft <the same> --zero 1
+```
+
+- `--ckpt` takes anything `load_ckpt` does. `--tokenizer auto` uses the tokenizer that came with it.
+- `--chat_tokens 1` (default) adds the chat tokens to tokenizer and model and writes `tokenizer.json` beside
+  `model.pt`, so `python -m exealm.chat --ckpt runs/sft_exealm_3b` finds it.
+- `--pack 1` packs whole conversations into rows of `--max_len` tokens (best fit within pools), separated by
+  `<|endoftext|>`. A packed conversation can read the one before it in its row, as pretraining's documents do.
+  Nothing is trained across the seam. `--pack 0` keeps one conversation per row.
+- `--seq S` reads a row longer than S tokens as windows of S with the stream state carried and the gradient through
+  it, as `--stream` does in pretraining. ExeaLM's attention reaches one window back, so a question and the entry before
+  it should sit within two windows.
+- From pretraining: AdamW or ZeRO-1 (`--zero 1`), the warmup-stable-decay schedule, DDP under torchrun with `--batch`
+  the total over processes and every process drawing the same batches, `--accum`, bf16 autocast on CUDA.
+- The loss is the mean over every assistant token of the step, across processes and micro-batches. Each process
+  weights its loss by its share of the step's target tokens, because assistant tokens per row vary a lot.
+- Two processes train the same model as one (tested: a Llama to 1e-4; ExeaLM's TONN layer measures its running
+  output size on each process's own rows, so it differs more, as in pretraining).
+
+## 5. Chat and the server
+
+```bash
+python -m exealm.chat --ckpt runs/sft_exealm_3b --library entries.jsonl --retrieve tool
+python -m exealm.chat --ckpt hf:ragpost_exealm_3b_final --raw            # the released models continue text
+python -m exealm.serve --ckpt runs/sft_exealm_3b --library entries.jsonl --port 8008
+curl -s localhost:8008/v1/chat/completions -d '{"messages": [{"role": "user", "content": "What is BM25?"}]}'
+```
+
+**Stream decoding** (`exealm/infer.py`: `StreamSession`). Every full window of 512 tokens goes into the stream state
+once. To predict the next token, the model reads only the open window, with a copy of the state. A token costs at most
+one window however long the conversation is, and a new turn reads only its own tokens. The windows fall at the same
+places whatever pieces the tokens arrive in, so the logits equal reading the whole sequence window by window (tested
+to the last bit). `fork(n)` copies a one-row session into n rows, so a group of RL samples reads its prompt once.
+
+**Library as a tool.** `--retrieve tool`: the model writes a search call, the search runs, the entries come back in a
+tool turn, and the model goes on, for at most `--max_steps` turns per message. `--retrieve always`: every message is
+searched first and the entries go before it. The library is a `.jsonl` of entries (word-level BM25 in memory,
+`TextLibrary`) or one of the study's token indexes (`experiments/library/index.py`, `TokenLibrary`).
+
+**Server.** `POST /v1/chat/completions` with `messages`, `max_tokens`, `temperature`, `top_k`, `tools`. Tool calls and
+results come back in `steps`. The server keeps the sessions of its last `--sessions` conversations, so a request that
+continues one reads only its new messages. It listens on 127.0.0.1 and has no authentication.
+
+The released NAIRR models are base models after library post-training. They have never seen this format; use `--raw`
+with them. The chat path needs a checkpoint after SFT.
+
+## 6. Agent harness
+
+```bash
+python -m exealm.agent --ckpt runs/sft_exealm_3b --library entries.jsonl --scratch runs/agent/scratch \
+    --transcript runs/agent/transcript.jsonl --task "Write fib(n) to fib.py, test it on n = 10, report the result."
+python -m exealm.agent --stand_in --library entries.jsonl --task "..."      # no weights
+```
+
+**Tools** (`exealm/agent/tools.py`): `search` (the library), `python` (a script in the sandbox), `read_file`,
+`write_file` and `list_files` (only inside the scratch folder: paths are resolved, symbolic links included, and
+refused if they land outside). A failing tool returns `error: ...` to the model instead of ending the run.
+
+**Sandbox** (`exealm/agent/sandbox.py`). Model-written code runs as `python -I -B` in its own process group, killed at
+the time limit, with a few fixed environment variables, inside the first available of: `sandbox-exec` on macOS (no
+network, writes only in the scratch and script folders, the home folder unreadable except the Python installation),
+`bwrap` on Linux (no network namespace, read-only file system except the scratch folder, home hidden), Apptainer with
+`EXEALM_SANDBOX_IMAGE` (for Expanse, where user namespaces may be off), or `unshare` (network only). Without one,
+`run_python` refuses unless told otherwise. A guard in the script also replaces `socket.socket`, for a clear error
+message. Tested on the laptop and the Studio (sandbox-exec): no network, including the raw socket module; no reads
+of the home folder; no writes outside; runaway and sleeping code killed at the limit.
+
+**Loop** (`exealm/agent/loop.py`). The model writes; a tool call gets its result in a tool turn; a call that does not
+parse, or names a tool that does not exist, gets an error message; the loop ends at the first turn without a tool call
+or after `max_steps`. `retrieve="always"` puts the entries for the task before it.
+
+**Transcript.** JSON lines, flushed as they happen: `start` (task, tools, backend, the starting messages), `assistant`
+(each turn, its tool call and parse error, seconds), `tool` (name, arguments, result, seconds), `end`.
+
+**Stand-in model.** `ScriptedBackend` says what it is given (strings, messages, or functions of the conversation);
+`search_then_answer` searches for the question and answers with the first entry's title. The loop, the tools, the
+server and the transcript are all tested with it.
+
+Draft and search again helped on QASPER (section 43). The loop allows it (the model may search again after reading
+results), but no data teaches it yet: that needs teacher trajectories that draft, search with the draft, and answer.
+
+## 7. RL (stage D)
+
+```bash
+python -m exealm.train.rl --ckpt runs/sft_exealm_500m --data data/sft/conventions_rl.jsonl.gz --mode grpo \
+    --steps 300 --prompts 8 --group 8 --max_new_tokens 512 --allow_code_exec --out runs/rl_conventions_500m
+python -m exealm.train.rl ... --mode rs --rs_min 1.0      # rejection sampling: SFT on the samples that pass
+```
+
+- **Rewards** (`exealm/train/grpo.py`): `tests` is the share of a task's `assert` statements the answer's code
+  passes, each run on its own in the sandbox (the subprocess approach of `experiments/synth/scicode.py`: `run_one`).
+  `code` is all or nothing. `exact` and `math` compare answers; `f1` is SQuAD-style token F1 for short research
+  answers. `code` and `tests` now run in the sandbox where the machine has one.
+- **Loop** (`exealm/train/rl.py`): sampling with the stream decoder (the prompt read once and forked into the group);
+  groups whose rewards are all equal are skipped (zero advantage); `--micro` rows per loss pass, weighted so the step
+  equals one pass; no reference copy at `--beta 0`; log-probs read in windows as the samples were drawn.
+- **Tool rollouts.** Tasks with `"tools"` are rolled out by the agent loop. Only the tokens the model sampled are
+  trained on (`ModelBackend.sampled`); tool results are read, not trained.
+- **The convention tasks as RL.** The card disagrees with the statement and the tests check the statement, so the
+  reward teaches the model to follow the task over a retrieved entry.
+
+## 8. What is missing
+
+- **Scale.** Nothing has run past the smoke test in Section 9. SFT has run on a 0.1B model on one Apple GPU. Multi-GPU
+  SFT is tested only with two CPU processes (gloo). RL has run only on tiny models.
+- **FSDP** for 9B in the SFT and RL loops (ZeRO-1 alone will not fit 9B on 80 GB).
+- **A faster decoder.** The stream decoder bounds a token's cost by one 512-token window; that still re-reads the open
+  window for every token. RL on long code answers wants a per-token cache or a vLLM-class engine.
+- **Teacher data** (`experiments/post/teacher.py` in post_training.md): research answers with retrieval, paper reading,
+  code with tests, debugging, search trajectories, and conflict cards for real research steps.
+- **Licenses still to decide:** the "decide" rows of Section 3.2.
+- **Decontamination** of the built sets against the benchmark exports, before training (`exealm.data.decontam`).
+- **Evaluation** in the chat format: generation benchmarks through `exealm/eval/` with the template and the library.
+- **The sandbox on Expanse** needs an Apptainer image with Python and the scientific stack, and a measured run rate.
+- **Server**: one request at a time, no batching, no authentication.
+
+## 9. Smoke run on the Mac Studio
+
+1 December 2026, the Mac Studio's GPU (MPS), one process. A test that the pieces run on a real checkpoint with the
+study's tokenizer, not a result. Logs and data reports: `results/studio/chat_smoke/`.
+
+**Data** (`sft_build.py`, streamed on the Studio): 3,000 oasst2 conversations (from 128,575 message rows), 2,000
+library v2 question and answer conversations (48 held-out topics dropped), 1,500 convention tasks. Mixed and split by
+topic: 6,320 training and 180 held-out conversations.
+
+**SFT** from `hf:ragpost_exealm_100m_s0` (ExeaLM 0.1B after library post-training; 95.1M parameters with the 64 new
+token rows), chat tokens added, `--pack 1 --max_len 1024 --seq 512 --batch 8 --accum 2 --lr 1e-4`, 60 steps of
+16 rows (about 1M tokens; packed rows 95% to 98% full), 83 seconds at about 11,800 tokens a second:
+
+| Step | 0 | 10 | 20 | 30 | 40 | 50 | 60 |
+|---|---|---|---|---|---|---|---|
+| Held-out loss per assistant token (nats) | 3.109 | 2.809 | 2.707 | 2.659 | 2.627 | 2.602 | 2.591 |
+
+**After it**, on the same checkpoint: `python -m exealm.chat` answered (in garbled Chinese: 60 steps at 0.1B on a
+multilingual set teach the format, not answers); `python -m exealm.agent` with a 454-entry library ran and answered
+without calling the search; `python -m exealm.train.rl` ran 2 GRPO steps on convention tasks with every sample's code
+run through sandbox-exec. Every sample scored 0, so both groups were skipped as equal. The 0.1B model cannot yet
+write these functions, as post_training.md expected of RL at small sizes (Section 6, "RL gets no signal").

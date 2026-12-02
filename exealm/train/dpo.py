@@ -146,9 +146,8 @@ def main(argv=None):
     tok = load(a.tokenizer)
     ck = torch.load(a.ckpt, map_location="cpu", weights_only=False)
     model = build_model(ck)
-    if tok.get_vocab_size() != model.cfg.vocab_size:
-        raise ValueError(f"the tokenizer has {tok.get_vocab_size()} tokens but the checkpoint was trained with "
-                         f"{model.cfg.vocab_size}")
+    from ..chat_format import tokenizer_for
+    tok = tokenizer_for(tok, model.cfg.vocab_size)        # a chat checkpoint from sft.py: the chat tokens added
     for t in ("<|im_start|>", "<|im_end|>", "<|pad|>", *ROLE.values()):
         if tok.token_to_id(t) is None:
             raise ValueError(f"the tokenizer has no {t} token (train it with exealm.data.tokenizer)")
