@@ -6,7 +6,7 @@
 
 \textbf{What we did.} In six days on a national research allocation, a team of high school students trained a new language-model design, ExeaLM, and a baseline built on the design of Alibaba's Qwen3.5 models at four sizes, from 0.1 to 3 billion parameters (0.1B to 3B). Each pair had the same data and the same number of training steps. ExeaLM came out ahead at all four sizes. At 3B its lead on long documents beat the value we had predicted and written down two days before the 3B finished. The GPU time behind this proposal would cost \$4,500 to \$6,600 to rent. The code, models, data, results and a dated log of every decision are public.
 
-\textbf{What we are asking for.} \$1.2 to \$1.8 million of compute to train ExeaLM at 9B in two stages, with a go or no-go check between them, plus \fillin{amount set by the lead} to hire the people who build the training data. ExeaLM-9B ships with a library, a store of reference text it searches and reads before it answers. Our target: given the same library and search, ExeaLM-9B scores at least as well as each open model of its size on a research-and-code benchmark suite frozen before we score it.
+\textbf{What we are asking for.} GPU time first: about 460,000 H100 GPU-hours to train ExeaLM at 9B in two stages, with a go or no-go check between them. Rented, that is \$1.2 to \$1.8 million. GPU time from a partner, funding to rent it, or both would work. We also need a small team to build the training data. ExeaLM-9B ships with a library, a store of reference text it searches and reads before it answers. Our target: given the same library and search, ExeaLM-9B scores at least as well as each open model of its size on a research-and-code benchmark suite frozen before we score it.
 
 \vspace{2pt}
 \noindent\colorbox{boxfill}{\begin{minipage}{\dimexpr\linewidth-2\fboxsep\relax}
@@ -117,7 +117,7 @@ Library search service on one H100 for a year & 8,760 & \$24,000 to \$35,000 \\\
 \end{tabularx}
 \end{table}
 
-\textbf{People.} The largest piece of work is the data: 4T tokens of research and code text, with a license and source on every document and every benchmark kept out. Our current recipe holds 300 billion tokens. We will hire \fillin{number} people for 12 months: data engineers to build and license the corpus, a research engineer who has trained at cluster scale, and an engineer for evaluation and post-training. Cost: \fillin{amount set by the lead}.
+\textbf{People.} The largest piece of work is the data: 4T tokens of research and code text, with a license and source on every document and every benchmark kept out. Our current recipe holds 300 billion tokens. For 12 months we plan to hire data engineers to build and license the corpus, a research engineer who has trained at cluster scale, and an engineer for evaluation and post-training.
 
 \textbf{Milestones}, counted from the start of funding.
 \begin{center}\small
@@ -139,13 +139,13 @@ Months 9 and 10 & Post-training, evaluation and the open release \\\bottomrule
 \end{itemize}
 
 \section*{6. Team}
-Avneh Bhatia leads ExeaLM and wrote its model, training and evaluation code. Joshua Selvaraj maintains the code base. Devom Brahmbhatt and Anthony Nguyen hold accounts on the NAIRR allocation. Contributors with merged work include Aaron Chu, Jasraj Tulsi and Eknoor Ahluwalia. \fillin{Advisors, if any.} Exea Labs is a U.S.\ 501(c)(3) nonprofit research lab. The code has more than 350 automated tests. Every result has its job number, and every change of plan is dated in \texttt{docs/decisions.md}.
+Avneh Bhatia leads ExeaLM and wrote its model, training and evaluation code. Joshua Selvaraj maintains the code base. Devom Brahmbhatt and Anthony Nguyen hold accounts on the NAIRR allocation. Contributors with merged work include Aaron Chu, Jasraj Tulsi and Eknoor Ahluwalia. Exea Labs is a U.S.\ 501(c)(3) nonprofit research lab. The code has more than 350 automated tests. Every result has its job number, and every change of plan is dated in \texttt{docs/decisions.md}.
 
 \section*{7. How to work with us}
-The largest single need is time on a cluster of 128 or more H100s, so a compute partner can cover Stage 1 or both stages directly. Funding pays for the data team and for compute we rent. \fillin{Investment terms: Exea Labs is a 501(c)(3); state the structure for investors here, or remove this sentence.} Partners see each run's results as it finishes.
+The largest single need is time on a cluster of 128 or more H100s, so a compute partner can cover Stage 1 or both stages directly. Funding pays for the data team and for any compute we rent. Partners see each run's results as it finishes.
 
 Code and results: \url{https://github.com/exea-labs/ExeaLM/tree/nairr}\\
 Models: \url{https://huggingface.co/exea-labs/exealm-nairr}\\
 Lab notes: \url{https://blog.exealabs.org}\\
-Contact: Avneh Bhatia, \fillin{contact email}
+Contact: Avneh Bhatia, Exea Labs, \url{https://exealabs.org}
 \end{document}
