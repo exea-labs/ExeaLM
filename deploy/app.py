@@ -309,7 +309,7 @@ def source_of(rank, e):
                 source=e.get("source", "library"))
 
 
-def looping(ids, span=48, min_len=160):
+def looping(ids, span=24, min_len=120):
     """True when the last `span` tokens already appeared, in order, earlier in the answer: greedy decoding has fallen
     into a loop and more tokens would only repeat it."""
     if len(ids) < min_len:
@@ -477,6 +477,15 @@ class ChatDemo:
             if answer is None:                               # out of turns (it asked to search again): one more turn,
                 msg, _ = backend.reply(out["messages"] + [dict(role="user", content=ANSWER_NOW)])   # told to answer
                 answer = msg.get("content") if not msg.get("tool_call") else None
+                if not answer and hasattr(backend, "gen"):   # a call again: once more, sampled, from the entries
+                    keep = dict(backend.gen)
+                    backend.gen.update(temperature=0.7, top_k=40)
+                    try:
+                        msg, _ = backend.reply(out["messages"] + [dict(role="user", content=ANSWER_NOW)])
+                    finally:
+                        backend.gen.clear()
+                        backend.gen.update(keep)
+                    answer = msg.get("content") if not msg.get("tool_call") else None
             if not answer:                                   # still none: its last words
                 answer = next((m["content"] for m in reversed(out["messages"]) if m["role"] == "assistant"), "")
         sources, keys = [], set()
