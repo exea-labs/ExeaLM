@@ -777,6 +777,8 @@ def main(argv=None):
     model, tok = load_chat_model(a.ckpt, a.tokenizer, dev)
     if a.dtype != "fp32":
         model = model.to({"bf16": torch.bfloat16, "fp16": torch.float16}[a.dtype])
+        if str(dev).startswith("cuda"):
+            torch.cuda.empty_cache()                         # the 32-bit copy's memory, back to the GPU
     print(f"model loaded on {dev} ({a.dtype}, {time.time() - t0:.0f}s)", flush=True)
     library = open_library(a.library, tok) if a.library else None
     if library is not None:
