@@ -96,6 +96,11 @@ then `sudo systemctl reload caddy`, and point the name's DNS A record at the ser
 `/api/chat` on the same name. One model answers one question at a time (a few seconds to a minute each); the server
 refuses more than 12 questions a minute from one address (`--rate`) and more than 8 waiting at once (`--queue`).
 
+On a RunPod pod, Caddy is not needed: run with `EXEALM_HOST=0.0.0.0`, expose HTTP port 8080 in the pod's settings,
+and RunPod's proxy serves it with HTTPS at `https://POD_ID-8080.proxy.runpod.net`. That proxy ends requests that take
+longer than about 100 s, so keep `--max_new_tokens` at its default of 200. Keep the model folder and the library on the
+pod's volume (`/workspace`), which survives a restart.
+
 ## 5. Web search beside the library
 
 Before each chat answer, one search step looks up the question in three places at once and keeps the best 3 results
