@@ -141,7 +141,7 @@ def cands(a):
                     tier.append(name)
                     from_src.append(bool(src_h is not None and shares_window(p_ids, src_h)))
             n_par.append(len(paras))
-            item = {k: it[k] for k in ("set", "id", "prefix", "target", "pasted", "query") if k in it}
+            item = {k: it[k] for k in ("set", "id", "prefix", "target", "pasted", "query", "refs", "pop") if k in it}
             f.write(json.dumps(dict(item=item, paras=paras, tier=tier, from_source=from_src, title_doc=title_doc,
                                     dropped_answer=dropped), ensure_ascii=False) + "\n")
     print(f"wrote {a.out}: median {int(np.median(n_par))} paragraphs an item ({time.time() - t0:.0f}s)")

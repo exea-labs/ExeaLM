@@ -75,7 +75,8 @@ from exealm import MemoryContext  # noqa: E402
 
 ARMS = ("none", "e5_top3", "e5_top5", "e5_draft1", "ce_top2", "ce_top3", "ce_top5", "ce_draft1", "ce_draft2", "gold")
 SEARCHED = ARMS[1:-1]                       # the arms the baseline is chosen from
-SETS = ("qasper_paper", "hotpotqa", "musique", "qasper", "pubmedqa", "bigcodebench", "ds1000", "scicode")
+SETS = ("qasper_paper", "hotpotqa", "musique", "qasper", "pubmedqa", "bigcodebench", "ds1000", "scicode",
+        "nq", "triviaqa", "popqa", "hotpot_open", "musique_open")            # the last five: odqa_items.py
 CODE = ("bigcodebench", "ds1000", "scicode")
 CHOICES = ("Yes", "No", "Maybe")
 ONE_WINDOW = ("none", "e5_top3")            # generations timed apart from the longer two-window prompts
@@ -314,7 +315,7 @@ def load_pool(name, path, per_set=0, limit=0):
             rows.append(dict(id=it["id"], set=s, group=group,                      # a paper's or a problem's items
                              key=f"{s}:{it['id']}", paras=c["paras"], query=it.get("query") or query_of(it["prefix"]),
                              prefix=it["prefix"],
-                             target=it["target"], refs=[it["target"].strip()],
+                             target=it["target"], refs=it.get("refs") or [it["target"].strip()],
                              gold=gold_rows(c["paras"], it.get("pasted")) if s == "qasper" else set(),
                              gold_text=it.get("pasted"), kind=kind,
                              label=it["target"].strip().split(".")[0] if kind == "choice" else None))

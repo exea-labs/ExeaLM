@@ -48,7 +48,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "external"))
 sys.path.insert(0, os.path.join(HERE, "..", ".."))
 from text_rag import f1_em, head, load_pool, pack, paired_diff  # noqa: E402
 
-SETS = ("qasper_paper", "hotpotqa", "musique", "qasper")
+SETS = ("qasper_paper", "hotpotqa", "musique", "qasper", "nq", "triviaqa", "popqa", "hotpot_open", "musique_open")
 
 
 def build(rows, ours, arm, ntok, window, answer_room, shots=None):
@@ -117,6 +117,7 @@ def main(argv=None):
     ap.add_argument("--shot_pools", nargs="*", default=[], help="name=path of training items for the worked examples; "
                     "the paper pool's examples serve both QASPER sets")
     ap.add_argument("--shots", type=int, default=3)
+    ap.add_argument("--shot_items", default=None, help="a JSONL of worked examples with their set (odqa_items.py)")
     ap.add_argument("--window", type=int, default=512)
     ap.add_argument("--answer_room", type=int, default=64)
     ap.add_argument("--answer_tokens", type=int, default=48)
@@ -150,6 +151,10 @@ def main(argv=None):
         return counts[text]
 
     shots = {}
+    if a.shot_items:                                   # worked examples written per set (odqa_items.py --shots_out)
+        for line in open(a.shot_items, encoding="utf-8"):
+            r = json.loads(line)
+            shots[r["set"]] = shots.get(r["set"], "") + r["prefix"] + r["target"].rstrip() + "\n\n"
     for spec in a.shot_pools:
         name, path = spec.split("=", 1)
         ex = examples(load_pool(name, path), a.shots)
