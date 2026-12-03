@@ -1,0 +1,191 @@
+{
+ "questions": 10600,
+ "held_out": 546,
+ "before": {
+  "gate": {
+   "n": 546,
+   "best": 0.3077,
+   "regret_bpb": 0.1468
+  },
+  "selector": {
+   "n": 546,
+   "best": 0.348,
+   "regret_bpb": 0.132
+  },
+  "nothing": {
+   "n": 546,
+   "best": 0.0421,
+   "regret_bpb": 0.8757
+  },
+  "gate_abstains": 0.0018
+ },
+ "steps": [
+  {
+   "step": 200,
+   "loss": 0.3109,
+   "gate": {
+    "n": 546,
+    "best": 0.3205,
+    "regret_bpb": 0.1128
+   },
+   "selector": {
+    "n": 546,
+    "best": 0.348,
+    "regret_bpb": 0.132
+   },
+   "nothing": {
+    "n": 546,
+    "best": 0.0421,
+    "regret_bpb": 0.8757
+   },
+   "gate_abstains": 0.0
+  },
+  {
+   "step": 400,
+   "loss": 0.2236,
+   "gate": {
+    "n": 546,
+    "best": 0.3516,
+    "regret_bpb": 0.1149
+   },
+   "selector": {
+    "n": 546,
+    "best": 0.348,
+    "regret_bpb": 0.132
+   },
+   "nothing": {
+    "n": 546,
+    "best": 0.0421,
+    "regret_bpb": 0.8757
+   },
+   "gate_abstains": 0.011
+  },
+  {
+   "step": 600,
+   "loss": 0.3176,
+   "gate": {
+    "n": 546,
+    "best": 0.348,
+    "regret_bpb": 0.1118
+   },
+   "selector": {
+    "n": 546,
+    "best": 0.348,
+    "regret_bpb": 0.132
+   },
+   "nothing": {
+    "n": 546,
+    "best": 0.0421,
+    "regret_bpb": 0.8757
+   },
+   "gate_abstains": 0.0073
+  },
+  {
+   "step": 800,
+   "loss": 0.2099,
+   "gate": {
+    "n": 546,
+    "best": 0.3516,
+    "regret_bpb": 0.1068
+   },
+   "selector": {
+    "n": 546,
+    "best": 0.348,
+    "regret_bpb": 0.132
+   },
+   "nothing": {
+    "n": 546,
+    "best": 0.0421,
+    "regret_bpb": 0.8757
+   },
+   "gate_abstains": 0.0092
+  },
+  {
+   "step": 1000,
+   "loss": 0.146,
+   "gate": {
+    "n": 546,
+    "best": 0.3516,
+    "regret_bpb": 0.1072
+   },
+   "selector": {
+    "n": 546,
+    "best": 0.348,
+    "regret_bpb": 0.132
+   },
+   "nothing": {
+    "n": 546,
+    "best": 0.0421,
+    "regret_bpb": 0.8757
+   },
+   "gate_abstains": 0.0128
+  },
+  {
+   "step": 1200,
+   "loss": 0.1316,
+   "gate": {
+    "n": 546,
+    "best": 0.3462,
+    "regret_bpb": 0.1075
+   },
+   "selector": {
+    "n": 546,
+    "best": 0.348,
+    "regret_bpb": 0.132
+   },
+   "nothing": {
+    "n": 546,
+    "best": 0.0421,
+    "regret_bpb": 0.8757
+   },
+   "gate_abstains": 0.0147
+  },
+  {
+   "step": 1326,
+   "loss": 0.1215,
+   "gate": {
+    "n": 546,
+    "best": 0.3553,
+    "regret_bpb": 0.1046
+   },
+   "selector": {
+    "n": 546,
+    "best": 0.348,
+    "regret_bpb": 0.132
+   },
+   "nothing": {
+    "n": 546,
+    "best": 0.0421,
+    "regret_bpb": 0.8757
+   },
+   "gate_abstains": 0.0147
+  }
+ ],
+ "after": {
+  "gate": {
+   "n": 546,
+   "best": 0.3553,
+   "regret_bpb": 0.1046
+  },
+  "selector": {
+   "n": 546,
+   "best": 0.348,
+   "regret_bpb": 0.132
+  },
+  "nothing": {
+   "n": 546,
+   "best": 0.0421,
+   "regret_bpb": 0.8757
+  },
+  "gate_abstains": 0.0147
+ },
+ "seconds": 561,
+ "init": "/expanse/lustre/projects/fli100/abhatia7/models/chain_v1",
+ "lr": 1e-05,
+ "temp": 2.0,
+ "epochs": 2,
+ "questions_per_step": 16,
+ "max_len": 512,
+ "cut": 600,
+ "labels": "/expanse/lustre/projects/fli100/abhatia7/external/gate/cgate_train_labels.jsonl"
+}
