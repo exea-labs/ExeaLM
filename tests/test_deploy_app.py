@@ -242,3 +242,10 @@ def test_a_weak_second_passage_is_left_out():
         def scores(self, q, ps):
             return [5.0 if "bm25" in p else -4.0 for p in ps]
     assert [b["title"] for b in A.rerank("bm25?", cands, Far(), k=2)] == ["BM25"]
+
+
+def test_a_stall_is_not_an_answer():
+    assert A.STALL.match("I'll use the search tool to find the answer to this question:")
+    assert A.STALL.match("Let me search for that.")
+    assert not A.STALL.match("I'll use the search tool. BM25 ranks documents by term frequency and rarity.")
+    assert not A.STALL.match("Retrieval-augmented generation combines a retriever with a generator.")
