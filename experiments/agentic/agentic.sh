@@ -7,8 +7,9 @@
 #     bash experiments/agentic/agentic.sh run     # data (two GPUs), then a fine-tune of each 3B (a node of 4 GPUs
 #                                                 # each), then each one's evaluation on the held-out tasks
 # DATA=<job id>: the data job is already submitted; start the fine-tunes after it (DATA=none: it has finished). STEPS=<n>: train this many steps
-# (default: train_one.sh's one pass over the training file). BATCH (rows a micro-step, all GPUs) and ACCUM default to
-# 4 and 4, 16 rows a step: 2 rows of 4,096 tokens a GPU ran out of memory on the 3B (jobs 56200538 and 56200540).
+# (default: train_one.sh's one pass over the training file). Each fine-tune runs on one GPU, one 4,096-token row a
+# micro-step and 16 a step: on four GPUs under DDP even one row a GPU ran out of memory on the 3B (jobs 56200538,
+# 56200540, 56200556, 56200558), and one GPU without DDP fits (the smoke job).
 #
 # Both 3Bs start from their library post-trained checkpoints (ragpost_*_3b_final) and get the same data, steps and
 # settings, so the comparison is the architecture's. The teacher's own pass rate on the same held-out tasks is the
@@ -83,9 +84,10 @@ run)
   dep="afterok:$j1"
   [ "$j1" = none ] && dep=""                         # DATA=none: the data exists; Slurm forgets finished jobs
   for m in exealm qwen; do
-    t=$(node agentic-train-$m 04:00:00 "$dep" \
-      "${STEPS:+STEPS=$STEPS }BATCH=${BATCH:-4} ACCUM=${ACCUM:-4} bash experiments/agentic/train_one.sh $m $A/sft_v1 \
-       $A/runs/agentic_${m}_3b")
+    t=$(sbatch --parsable -A "${SBATCH_ACCOUNT:-fli100}" -p nairr-gpu-shared -N 1 --ntasks-per-node=1 \
+      --gpus=h100:1 --cpus-per-task=8 --mem=160G -t 05:00:00 ${dep:+-d "$dep"} -J "exealm-agentic-train-$m" \
+      -o "logs/expanse/%x-%j.out" --wrap "$ENV exealm; $EXP; ${STEPS:+STEPS=$STEPS }GPUS=1 BATCH=1 ACCUM=16 \
+      bash experiments/agentic/train_one.sh $m $A/sft_v1 $A/runs/agentic_${m}_3b")
     e=$(node agentic-eval-$m 03:00:00 "afterok:$t" \
       "bash experiments/agentic/eval_one.sh $A/runs/agentic_${m}_3b $A/tasks.jsonl $A/eval_${m}_3b.jsonl && \
        cp $A/eval_${m}_3b.jsonl.report.json results/agentic/eval_${m}_3b_report.json")
