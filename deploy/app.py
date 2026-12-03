@@ -119,6 +119,33 @@ def tidy(answer, titles=()):
     return clean_end(t)
 
 
+LATEX = re.compile(r"\\(ref|paragraph|cite|section|subsection|begin|end|label|textbf|emph)\{|Listing~|\$\$")
+
+
+def cut_drift(answer, context):
+    """The answer up to where it drifts into unrelated text, as a small model sometimes does after it has answered
+    (a stretch of some paper or page it read in pretraining): from the first prose paragraph after the first that
+    has LaTeX markup, or fewer than a fifth of its content words in the question, the sources or the answer so far.
+    Code blocks are kept."""
+    known = {stem(w) for w in re.findall(r"[a-z][a-z0-9]{3,}", (context or "").lower())}
+    blocks, out, in_code = re.split(r"(\n\s*\n)", answer or ""), [], False
+    for i, b in enumerate(blocks):
+        if i % 2:                                                # a separator
+            out.append(b)
+            continue
+        fences = b.count("```")
+        prose = not in_code and fences == 0
+        if fences % 2:
+            in_code = not in_code
+        if prose and i > 0:
+            words = [stem(w) for w in re.findall(r"[a-z][a-z0-9]{3,}", b.lower())]
+            if LATEX.search(b) or (len(words) >= 8 and sum(w in known for w in words) < 0.2 * len(words)):
+                break
+        out.append(b)
+        known |= {stem(w) for w in re.findall(r"[a-z][a-z0-9]{3,}", b.lower())}
+    return "".join(out).rstrip()
+
+
 ABOUT_ME = re.compile(r"\b(who|what)\s+(are|r)\s+(you|u)\b|\b(built|made|created|trained|developed|designed|"
                       r"programmed)\s+(you|u)\b|\b(were|are)\s+you\s+(built|made|created|trained|developed|designed)\b"
                       r"|\byourself\b|\byour\s+(name|architecture|library|training|model|size|parameters|creators?|"
@@ -495,6 +522,8 @@ class ChatDemo:
                 continue
             keys.add(key)
             sources.append(source_of(len(sources) + 1, e))
+        context = question + "\n" + "\n".join(e.get("text") or "" for e in (search.seen if search is not None else []))
+        answer = cut_drift(answer, context)
         secs = round(time.time() - t0, 3)
         print(f"answer: {secs:.1f}s in all, {out['steps']} steps, {len(answer.split())} words", flush=True)
         return dict(answer=tidy(answer, [s["title"] for s in sources]), sources=sources, steps=out["steps"], secs=secs)

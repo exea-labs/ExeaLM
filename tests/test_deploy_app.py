@@ -319,3 +319,14 @@ def test_lookup_drafts_what_followed_the_last_earlier_occurrence():
     assert look.draft(3) == [4, 5, 9]
     look.extend([7])
     assert look.draft(3) == []
+
+
+def test_drift_into_unrelated_text_is_cut():
+    ctx = "cosine similarity between two vectors dot product magnitude embeddings"
+    a = ("Cosine similarity compares two vectors by their dot product over their magnitudes.\n\n```python\n"
+         "def cos(a, b):\n    return dot(a, b)\n```\n\nIt suits embeddings, where the magnitude of the vectors "
+         "does not matter.\n\nSionnx: Automatic Unit Test Generator for ONNX Conformance\nListing~\\ref{lst:x} gives "
+         "an example of DepthToSpace with Numpy, a typical way in ONNX to define the reference algorithm.")
+    out = A.cut_drift(a, ctx)
+    assert out.endswith("does not matter.") and "```python" in out
+    assert A.cut_drift("Paris is the capital of France.", "capital France") == "Paris is the capital of France."
