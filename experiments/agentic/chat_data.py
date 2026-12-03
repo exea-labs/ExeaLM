@@ -121,6 +121,18 @@ def json_list(text):
     return [" ".join(str(x).split()) for x in out if isinstance(x, str) and 3 <= len(str(x).strip()) <= 300]
 
 
+def good_question(r):
+    """A library task kept as a visitor's question only when it reads as one: many tasks' text is a persona's context
+    ("I want to see the numbers.") whose question was elsewhere."""
+    q = r["question"]
+    if not r["kind"].startswith("task"):
+        return True
+    if re.match(r"(I|My|We|Our)\b", q) and "?" not in q:
+        return False
+    return ("?" in q and len(q) >= 25) or bool(re.match(r"(Explain|Describe|Tell me|Write|Compare|Summarize|Show|Give|"
+                                                       r"How|Why|What)\b", q))
+
+
 def english(text):
     return bool(text) and sum(c.isascii() for c in text) / len(text) > 0.97
 
@@ -153,9 +165,10 @@ def questions_stage(a):
     rng.shuffle(tasks)
     for r in tasks[:a.n_tasks]:
         q = " ".join(r["context"].split())
-        if q.lower() not in seen and 10 <= len(q) <= 400:
+        row = dict(kind="task_" + r.get("kind", "text"), question=q)
+        if q.lower() not in seen and 10 <= len(q) <= 400 and good_question(row):
             seen.add(q.lower())
-            rows.append(dict(kind="task_" + r.get("kind", "text"), question=q))
+            rows.append(row)
     rng.shuffle(rows)
     for i, r in enumerate(rows):
         r["id"] = f"q{i:05d}"
@@ -234,7 +247,7 @@ def passages_text(picked):
 
 
 def answer_stage(a):
-    rows = read_jsonl(a.ranked)
+    rows = [r for r in read_jsonl(a.ranked) if good_question(r)]
     teacher = Teacher(a.teacher, max_len=8192, tp=a.tp, seed=a.seed)
     t0 = time.time()
     texts = teacher.chat([[dict(role="user", content=ANSWER_PROMPT.format(passages=passages_text(r["picked"]),
