@@ -250,11 +250,12 @@ def heldout(task):
 # ----------------------------------------------------------------------------------------------------------- stages
 def tasks_stage(a):
     rng = random.Random(a.seed)
-    seeds = [(th, k, v) for th in THEMES for k in KINDS for v in range(a.variants)]
+    seeds = [(th, k, v) for th in THEMES for k in KINDS for v in range(a.var_offset, a.var_offset + a.variants)]
     rng.shuffle(seeds)
     seeds = seeds[:a.n] if a.n else seeds
     t0 = time.time()
-    teacher = Teacher(a.teacher, mem=a.mem, tp=a.tp)
+    teacher = Teacher(a.teacher, mem=a.mem, tp=a.tp, seed=a.seed)
+    known = {t["title"].strip().lower() for path in a.exclude for t in read_jsonl(path)}
     prompts = [[dict(role="user", content=TASK_PROMPT.format(theme=th, kind=k, kind_text=KINDS[k], var=v))]
                for th, k, v in seeds]
     texts = teacher.chat(prompts, temperature=0.9, max_tokens=6144)
@@ -265,7 +266,7 @@ def tasks_stage(a):
         if t is None:
             why["parse"] = why.get("parse", 0) + 1
             continue
-        if t["title"].strip().lower() in titles:
+        if t["title"].strip().lower() in titles or t["title"].strip().lower() in known:
             why["duplicate"] = why.get("duplicate", 0) + 1
             continue
         titles.add(t["title"].strip().lower())
@@ -390,7 +391,7 @@ def report(out, path, secs):
 
 def sft_stage(a):
     rng = random.Random(a.seed)
-    every = read_jsonl(a.runs)
+    every = [r for path in a.runs.split(",") for r in read_jsonl(path)]
     os.makedirs(a.out, exist_ok=True)
     for split, rows_ in (("train", [r for r in every if not r["heldout"]]), ("heldout", [r for r in every if r["heldout"]])):
         if rows_:
@@ -506,6 +507,8 @@ def main(argv=None):
     t.add_argument("--variants", type=int, default=12)
     t.add_argument("--n", type=int, default=0, help="at most this many prompts")
     t.add_argument("--repair", type=int, default=1, help="1: send a failing task back once with its test output")
+    t.add_argument("--var_offset", type=int, default=0, help="number the variations from here (a second batch)")
+    t.add_argument("--exclude", nargs="*", default=[], help="task files whose titles are not written again")
     t.add_argument("--mem", type=float, default=0.85)
     t.add_argument("--tp", type=int, default=1, help="GPUs the teacher is split over")
     r = sub.add_parser("rollout")
@@ -520,7 +523,7 @@ def main(argv=None):
     r.add_argument("--tp", type=int, default=1)
     s = sub.add_parser("sft")
     common(s)
-    s.add_argument("--runs", required=True)
+    s.add_argument("--runs", required=True, help="teacher runs, .jsonl; several comma-separated")
     s.add_argument("--chat", default=None, help="chat rows (.jsonl.gz) to mix in")
     s.add_argument("--chat_ratio", type=float, default=1.0, help="chat rows per coding conversation")
     s.add_argument("--repeat", type=int, default=2, help="copies of each coding conversation")

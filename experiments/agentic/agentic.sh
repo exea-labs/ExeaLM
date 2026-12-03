@@ -35,7 +35,7 @@ node() {  # node <name> <time> <dependency or ""> <command>: a whole node of 4 G
     --wrap "$ENV exealm; $EXP; $4"
 }
 
-case ${1:?"smoke, tasks or run"} in
+case ${1:?"smoke, tasks, run or data2"} in
 smoke)
   W=$A/smoke
   j=$(one agentic-smoke 01:00:00 "" vllm "set -e; mkdir -p $W; \
@@ -56,6 +56,15 @@ tasks)   # the task-writing stage alone on 60 prompts, with its rejects, to chec
     python -c \"import json; [print(r['kind'], '|', r['reason'], '|', r['tests'][-300:].replace(chr(10), ' / ')) \
       for r in map(json.loads, open('$W/tasks.jsonl.rejects.jsonl'))]\" | head -40")
   echo "tasks check: $j"
+  ;;
+data2)   # a second batch of tasks (new variations, titles of the first batch excluded) and the teacher's runs on them
+  j=$(one agentic-data2 05:00:00 "" vllm "set -e; \
+    $D tasks --teacher $TEACHER --tp 2 --variants 16 --var_offset 16 --seed 1 --exclude $A/tasks.jsonl \
+      --python_bin $PYBIN --scratch \$S/w --workers 22 --out $A/tasks2.jsonl; \
+    $D rollout --teacher $TEACHER --tp 2 --tasks $A/tasks2.jsonl --split all --samples 2 --python_bin $PYBIN \
+      --scratch \$S/w --workers 22 --out $A/runs_teacher2.jsonl; \
+    cp $A/tasks2.jsonl.report.json results/agentic/tasks2_report.json")
+  echo "data2: $j"
   ;;
 run)
   j1=${DATA:-}
