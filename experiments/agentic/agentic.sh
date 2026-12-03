@@ -87,7 +87,7 @@ v2)   # both batches, a real test step added to runs that never tested, fewer ch
       "bash experiments/agentic/eval_one.sh $A/runs/agentic2_${m}_3b $A/tasks_all.jsonl $A/eval2_${m}_3b.jsonl && \
        cp $A/eval2_${m}_3b.jsonl.report.json results/agentic/eval2_${m}_3b_report.json")
     echo "$m: training $t, evaluation $e"
-    [ "$m" = exealm ] && dep="afterok:$t"            # the second waits for the first's data (one writer)
+    if [ "$m" = exealm ]; then dep="afterok:$t"; fi   # the second waits for the first's data (one writer)
   done
   ;;
 run)
