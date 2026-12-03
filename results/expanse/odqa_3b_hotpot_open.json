@@ -1,0 +1,113 @@
+{
+ "arms_run": [
+  "none",
+  "ce_top3",
+  "ce_top5",
+  "chain_auto"
+ ],
+ "reused_from": null,
+ "orders": [
+  "chain=/expanse/lustre/projects/fli100/abhatia7/external/odqa/orders_chain.jsonl"
+ ],
+ "questions": {
+  "hotpot_open": 1000
+ },
+ "dense": "intfloat/e5-large-v2",
+ "reranker": "/expanse/lustre/projects/fli100/abhatia7/models/bge-reranker-v2-m3",
+ "top": 50,
+ "window": 512,
+ "answer_room": 64,
+ "answer_tokens": 48,
+ "ckpts": {
+  "ragpost_exealm_3b_final": {
+   "hotpot_open": {
+    "arms": {
+     "none": {
+      "n": 1000,
+      "bpb": 1.1693,
+      "acc": 12.57,
+      "em": 5.5,
+      "seconds": 0.0373
+     },
+     "ce_top3": {
+      "n": 1000,
+      "bpb": 1.097,
+      "acc": 16.54,
+      "em": 9.1,
+      "given_n": 2.98,
+      "seconds": 0.3793
+     },
+     "ce_top5": {
+      "n": 1000,
+      "bpb": 1.0903,
+      "acc": 17.08,
+      "em": 9.8,
+      "given_n": 4.441,
+      "seconds": 0.3793
+     },
+     "chain_auto": {
+      "n": 1000,
+      "bpb": 1.1035,
+      "acc": 17.12,
+      "em": 9.2,
+      "given_n": 0.862,
+      "seconds": 0.4033
+     }
+    },
+    "coverage": {},
+    "compare": {
+     "ce_top3/ce_top5": {
+      "bits": {
+       "ratio": 1.0062,
+       "ci95": [
+        1.0014,
+        1.011
+       ],
+       "a_better": 0.411,
+       "b_better": 0.45
+      },
+      "acc": {
+       "points": -0.53,
+       "ci95": [
+        -1.69,
+        0.55
+       ]
+      }
+     },
+     "chain_auto/ce_top5": {
+      "bits": {
+       "ratio": 1.0121,
+       "ci95": [
+        1.0005,
+        1.0253
+       ],
+       "a_better": 0.5,
+       "b_better": 0.5
+      },
+      "acc": {
+       "points": 0.04,
+       "ci95": [
+        -1.6,
+        1.76
+       ]
+      }
+     }
+    },
+    "seconds": {
+     "e5_query": 0.0007,
+     "rerank": 0.0537,
+     "answer_one_window": 0.0373,
+     "answer_two_windows": 0.3249
+    },
+    "baseline": {
+     "arm": "ce_top5",
+     "acc": 17.08,
+     "bpb": 1.0903,
+     "seconds": 0.3793,
+     "to_beat": 20.08,
+     "time_allowed": 0.7586
+    }
+   }
+  }
+ }
+}

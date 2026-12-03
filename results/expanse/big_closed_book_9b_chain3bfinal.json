@@ -1,0 +1,101 @@
+{
+ "model": "/expanse/lustre/projects/fli100/abhatia7/hf/Qwen3.5-9B-Base",
+ "ours": "ragpost_exealm_3b_final",
+ "arm": "chain_auto",
+ "answer_tokens": 48,
+ "window": 512,
+ "answer_room": 64,
+ "sets": {
+  "hotpotqa": {
+   "n": 1000,
+   "f1": {
+    "big_none0": 25.55,
+    "big_none": 17.05,
+    "big_same": 70.08,
+    "ours": 50.14,
+    "ours_none": 12.45
+   },
+   "em": {
+    "big_none0": 16.7,
+    "big_none": 10.6,
+    "big_same": 55.1,
+    "ours": 35.8,
+    "ours_none": 5.6
+   },
+   "ours_minus_big_none": {
+    "points": 33.09,
+    "ci95": [
+     29.75,
+     36.25
+    ]
+   },
+   "ours_minus_big_none0": {
+    "points": 24.58,
+    "ci95": [
+     20.91,
+     27.96
+    ]
+   },
+   "big_same_minus_ours": {
+    "points": 19.94,
+    "ci95": [
+     17.1,
+     22.69
+    ]
+   },
+   "big_same_minus_big_none": {
+    "points": 53.03,
+    "ci95": [
+     50.02,
+     55.96
+    ]
+   }
+  },
+  "musique": {
+   "n": 1000,
+   "f1": {
+    "big_none0": 9.65,
+    "big_none": 13.32,
+    "big_same": 40.91,
+    "ours": 28.4,
+    "ours_none": 6.6
+   },
+   "em": {
+    "big_none0": 2.2,
+    "big_none": 4.4,
+    "big_same": 31.3,
+    "ours": 19.7,
+    "ours_none": 0.8
+   },
+   "ours_minus_big_none": {
+    "points": 15.09,
+    "ci95": [
+     12.31,
+     17.85
+    ]
+   },
+   "ours_minus_big_none0": {
+    "points": 18.75,
+    "ci95": [
+     16.14,
+     21.32
+    ]
+   },
+   "big_same_minus_ours": {
+    "points": 12.51,
+    "ci95": [
+     9.65,
+     15.4
+    ]
+   },
+   "big_same_minus_big_none": {
+    "points": 27.59,
+    "ci95": [
+     24.41,
+     30.56
+    ]
+   }
+  }
+ },
+ "secs": 392
+}
