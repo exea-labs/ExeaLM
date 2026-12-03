@@ -389,6 +389,34 @@ def report(out, path, secs):
     print(json.dumps(rep), flush=True)
 
 
+TEST_LINES = ("Let me run the tests.", "Now I'll run the tests to check.", "Let me check that the tests pass.")
+
+
+def ran_tests(steps):
+    return any(st["tool_call"].get("name") == "bash" and "pytest" in json.dumps(st["tool_call"].get("arguments", {}))
+               for st in steps)
+
+
+def with_test_step(run, task, python_bin, scratch, rng):
+    """The run with a real test step before its final answer, if it never ran the tests: its writes and edits are
+    replayed on the starting files, `python -m pytest -q` runs there, and that call and its actual output become the
+    last step. None if the replayed files do not pass the visible tests (the run then stays as it was)."""
+    if ran_tests(run["steps"]):
+        return run
+    with tempfile.TemporaryDirectory(dir=scratch) as d:
+        write_files(d, task["files"])
+        ws = Workspace(d, python_bin, timeout=60)
+        for st in run["steps"]:
+            if st["tool_call"].get("name") in ("write", "edit"):
+                ws.run(st["tool_call"])
+        call = dict(name="bash", arguments=dict(command="python -m pytest -q"))
+        out = ws.run(call)
+    if "Command exited with code" in out or "timed out" in out:
+        return None
+    return dict(run, steps=run["steps"] + [dict(content=rng.choice(TEST_LINES), tool_call=call, result=out)],
+                test_step="added")
+
+
 def sft_stage(a):
     rng = random.Random(a.seed)
     every = [r for path in a.runs.split(",") for r in read_jsonl(path)]
@@ -398,6 +426,14 @@ def sft_stage(a):
             report(rows_, os.path.join(a.out, f"teacher_{split}.report.json"), 0)
     runs = [r for r in every if r["passed"] and r["finished"] and not r["heldout"]
             and not r["errors"] and len(r["steps"]) <= a.max_steps]
+    added = 0
+    if a.tasks:                                        # teach checking: a real test run before the final answer
+        tasks = {t["id"]: t for path in a.tasks.split(",") for t in read_jsonl(path)}
+        with ThreadPoolExecutor(a.workers) as pool:
+            new = list(pool.map(lambda r: with_test_step(r, tasks[r["id"]], a.python_bin, a.scratch,
+                                                         random.Random(f"{r['id']}/{r['k']}")), runs))
+        added = sum(1 for n in new if n is not None and n.get("test_step") == "added")
+        runs = [n if n is not None else r for r, n in zip(runs, new)]
     rows = [dict(messages=to_model_messages(r["task"], r["steps"], r["final"]), source="agentic-coding",
                  teacher=r["model"], license="Apache-2.0 (teacher output)", id=f"{r['id']}/{r['k']}") for r in runs]
     rng.shuffle(rows)
@@ -415,7 +451,9 @@ def sft_stage(a):
     os.makedirs(a.out, exist_ok=True)
     write_jsonl(os.path.join(a.out, "train.jsonl.gz"), mixed)
     write_jsonl(os.path.join(a.out, "val.jsonl.gz"), val)
-    rep = dict(passing_runs=len(runs), train_conversations=len(train), repeat=a.repeat, chat_rows=len(chat),
+    rep = dict(passing_runs=len(runs), test_steps_added=added,
+               ran_tests=sum(ran_tests(r["steps"]) for r in runs), train_conversations=len(train), repeat=a.repeat,
+               chat_rows=len(chat),
                val=len(val), steps_mean=round(sum(len(r["steps"]) for r in runs) / max(1, len(runs)), 2))
     json.dump(rep, open(os.path.join(a.out, "report.json"), "w"), indent=1)
     print(json.dumps(rep), flush=True)
@@ -527,6 +565,8 @@ def main(argv=None):
     s.add_argument("--chat", default=None, help="chat rows (.jsonl.gz) to mix in")
     s.add_argument("--chat_ratio", type=float, default=1.0, help="chat rows per coding conversation")
     s.add_argument("--repeat", type=int, default=2, help="copies of each coding conversation")
+    s.add_argument("--tasks", default=None, help="task files (comma-separated): add a real test step to runs that "
+                   "never ran the tests")
     e = sub.add_parser("eval")
     common(e)
     e.add_argument("--ckpt", required=True)

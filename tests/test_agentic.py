@@ -246,3 +246,19 @@ def test_a_failing_task_is_repaired_once(tmp_path, monkeypatch):
             str(tmp_path), "--workers", "2", "--out", str(out)])
     assert json.load(open(str(out) + ".report.json"))["dropped"] == {"the reference fails": 1}
 
+
+def test_a_real_test_step_is_added_to_runs_that_never_tested(tmp_path):
+    import random
+    run = dict(id="t0", k=0, steps=[dict(content="", tool_call=dict(name="read", arguments=dict(path="calc.py")),
+                                        result=ADD),
+                                   dict(content="", tool_call=dict(name="write", arguments=dict(
+                                       path="calc.py", content="def add(a, b):\n    return a + b\n")), result="ok")])
+    got = D.with_test_step(run, TASK, PY, str(tmp_path), random.Random(0))
+    assert got["test_step"] == "added" and len(got["steps"]) == 3
+    last = got["steps"][-1]
+    assert last["tool_call"] == dict(name="bash", arguments=dict(command="python -m pytest -q"))
+    assert "1 passed" in last["result"] and last["content"] in D.TEST_LINES
+    assert D.with_test_step(got, TASK, PY, str(tmp_path), random.Random(0)) is got            # already tested
+    wrong = dict(run, steps=run["steps"][:1])                                               # never fixed the code
+    assert D.with_test_step(wrong, TASK, PY, str(tmp_path), random.Random(0)) is None
+

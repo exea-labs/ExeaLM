@@ -40,7 +40,7 @@ node() {  # node <name> <time> <dependency or ""> <command>: a whole node of 4 G
     --wrap "$ENV exealm; $EXP; $4"
 }
 
-case ${1:?"smoke, tasks, run or data2"} in
+case ${1:?"smoke, tasks, run, data2 or v2"} in
 smoke)
   W=$A/smoke
   j=$(one agentic-smoke 01:00:00 "" vllm "set -e; mkdir -p $W; \
@@ -70,6 +70,25 @@ data2)   # a second batch of tasks (new variations, titles of the first batch ex
       --scratch \$S/w --workers 22 --out $A/runs_teacher2.jsonl; \
     cp $A/tasks2.jsonl.report.json results/agentic/tasks2_report.json")
   echo "data2: $j"
+  ;;
+v2)   # both batches, a real test step added to runs that never tested, fewer chat rows; both 3Bs, two passes;
+      # evaluation on both batches' held-out tasks. DATA2=<the data2 job> waits for it (none: it has finished).
+  dep=${DATA2:+afterok:$DATA2}
+  [ "${DATA2:-}" = none ] && dep=""
+  PREP="cat $A/tasks.jsonl $A/tasks2.jsonl > $A/tasks_all.jsonl && \
+    $D sft --runs $A/runs_teacher.jsonl,$A/runs_teacher2.jsonl --tasks $A/tasks.jsonl,$A/tasks2.jsonl \
+      --chat $CHAT --chat_ratio 0.3 --repeat 2 --python_bin $PYBIN --scratch \$S/w --workers 28 --out $A/sft_v2 && \
+    cp $A/sft_v2/report.json results/agentic/sft_v2_report.json"
+  for m in exealm qwen; do
+    t=$(node agentic2-train-$m 04:00:00 "$dep" "set -e; [ -f $A/sft_v2/train.jsonl.gz ] || { $PREP; }; \
+      MAXLEN=2048 GPUS=4 BATCH=4 ACCUM=4 PASSES=${PASSES:-2} \
+      bash experiments/agentic/train_one.sh $m $A/sft_v2 $A/runs/agentic2_${m}_3b")
+    e=$(node agentic2-eval-$m 03:00:00 "afterok:$t" \
+      "bash experiments/agentic/eval_one.sh $A/runs/agentic2_${m}_3b $A/tasks_all.jsonl $A/eval2_${m}_3b.jsonl && \
+       cp $A/eval2_${m}_3b.jsonl.report.json results/agentic/eval2_${m}_3b_report.json")
+    echo "$m: training $t, evaluation $e"
+    [ "$m" = exealm ] && dep="afterok:$t"            # the second waits for the first's data (one writer)
+  done
   ;;
 run)
   j1=${DATA:-}
