@@ -254,3 +254,57 @@ def test_a_stall_is_not_an_answer():
 def test_code_keeps_its_lines():
     e = dict(title="is palindrome (Python)", kind="code", text="```python\ndef f(s):\n    return s == s[::-1]\n```")
     assert A.paragraphs(e)[0]["text"] == e["text"]
+
+
+class Writer(Reader):
+    """Reader that reports its answer word by word through on_text, as the streaming backend does."""
+
+    on_text = None
+
+    def reply(self, messages):
+        msg, err = super().reply(messages)
+        words = msg["content"].split(" ")
+        for i in range(1, len(words) + 1):
+            if self.on_text is not None:
+                self.on_text(" ".join(words[:i]))
+        return msg, err
+
+
+def test_the_page_call_streams_sources_then_the_answer_as_it_is_written():
+    chat = A.ChatDemo(Writer, TextLibrary(ENTRIES), k=2, model_id="exealm-test", max_tokens=8192, default_tokens=600)
+    app = A.App(chat, None, dict(ckpt="test"), api_key=None, limiter=A.Limiter(0, 0))
+    httpd = A.serve(app, port=0)
+    try:
+        ctype, out = post(httpd.server_address[1], "/api/chat",
+                          dict(messages=[dict(role="user", content="How does BM25 rank documents?")], stream=True,
+                               max_tokens=4000))
+    finally:
+        httpd.shutdown()
+    assert ctype.startswith("text/event-stream")
+    lines = [x[len("data: "):] for x in out.split("\n\n") if x.startswith("data: ")]
+    assert lines[-1] == "[DONE]"
+    ev = [json.loads(x) for x in lines[:-1]]
+    kinds = [e["type"] for e in ev]
+    assert kinds[0] == "start" and kinds[1] == "sources" and kinds[-1] == "done" and kinds.count("delta") >= 3
+    assert "".join(e["text"] for e in ev if e["type"] == "delta") == "From the library: BM25."
+    assert ev[1]["sources"][0]["title"] == "BM25" and ev[-1]["answer"] == "From the library: BM25."
+
+
+def test_a_looping_answer_is_noticed():
+    assert A.looping(list(range(100)) + list(range(60)) * 2)
+    assert not A.looping(list(range(300)))
+
+
+def test_streamed_generation_is_the_same_as_plain_generation():
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__)))
+    import _tiny
+    from exealm.infer import StreamSession
+    m = _tiny.model(64)
+    a, b = StreamSession(m, 8), StreamSession(m, 8)
+    a.feed(list(range(1, 20)))
+    b.feed(list(range(1, 20)))
+    seen = []
+    plain = a.generate(30, temperature=0, stop=[])[0]
+    streamed = A.stream_generate(b, 30, 0, None, [], on_ids=lambda ids: seen.append(len(ids)))
+    assert streamed == plain[:len(streamed)] and a.ids[0][:len(b.ids[0])] == b.ids[0]
+    assert seen == list(range(1, len(streamed) + 1))

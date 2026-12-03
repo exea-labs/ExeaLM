@@ -273,6 +273,7 @@ class MergedSearch(SearchTool):
         if reranker is not None:
             self.lib_k, self.web_k = max(lib_k, 8), max(web_k, 4)
         self.seen = []
+        self.on_found = None                                     # a function of the picked entries, or None
 
     def run(self, arguments):
         q = arguments.get("query")
@@ -287,16 +288,82 @@ class MergedSearch(SearchTool):
             cands += self.web.search(q, self.web_k)
         t1 = time.time()
         best = rerank(q, cands, self.reranker, self.k) if self.reranker is not None else merge(q, cands, self.k)
-        print(f"search: {t1 - t0:.1f}s, {len(cands)} found, ranked {time.time() - t1:.1f}s;", json.dumps(q)[:100], "->", "; ".join(f"{e.get('source')}:{e.get('title')}"
-                                                         f"{' ' + str(e['score']) if 'score' in e else ''}"
-                                                         for e in best), flush=True)
+        print(f"search: {t1 - t0:.1f}s, {len(cands)} found, ranked {time.time() - t1:.1f}s;", json.dumps(q)[:100],
+              "->", "; ".join(f"{e.get('source')}:{e.get('title')}{' ' + str(e['score']) if 'score' in e else ''}"
+                              for e in best), flush=True)
         picked = [dict(e, text=e.get("text", "")[:self.per_entry]) for e in best]
         self.last = picked
         self.seen.extend(picked)
+        if self.on_found is not None:
+            self.on_found(picked)
         return format_entries(picked, self.max_chars)
 
 
 RecordingSearch = MergedSearch                                   # the library alone: MergedSearch with no web
+
+
+def source_of(rank, e):
+    """One entry the model read, as the page and the API show it."""
+    short = snippet(e.get("text"))
+    return dict(rank=rank, title=e.get("title") or "", text=short, snippet=short, url=e.get("url"),
+                source=e.get("source", "library"))
+
+
+def looping(ids, span=48, min_len=160):
+    """True when the last `span` tokens already appeared, in order, earlier in the answer: greedy decoding has fallen
+    into a loop and more tokens would only repeat it."""
+    if len(ids) < min_len:
+        return False
+    tail, head = ids[-span:], ids[:-span]
+    first = tail[0]
+    for i in range(len(head) - span + 1):
+        if head[i] == first and head[i:i + span] == tail:
+            return True
+    return False
+
+
+def stream_generate(session, max_new_tokens, temperature=0.0, top_k=None, stop=(), generator=None, on_ids=None):
+    """StreamSession.generate for one row, calling on_ids(ids so far) after each token, and stopping early when the
+    answer starts to loop (looping). The stop token is fed, not returned, as there."""
+    import torch
+    stop, out = set(int(x) for x in stop), []
+    for n in range(max_new_tokens):
+        logits = session.logits()
+        if temperature == 0:
+            t = int(logits.argmax(-1)[0])
+        else:
+            logits = logits / temperature
+            if top_k:
+                v, _ = logits.topk(min(top_k, logits.shape[-1]))
+                logits = logits.masked_fill(logits < v[:, -1:], float("-inf"))
+            t = int(torch.multinomial(logits.softmax(-1), 1, generator=generator)[0, 0])
+        session.feed([t])
+        if t in stop:
+            break
+        out.append(t)
+        if on_ids is not None:
+            on_ids(out)
+        if n % 16 == 15 and looping(out):
+            break
+    return out
+
+
+def streaming(backend_cls):
+    """backend_cls (exealm.agent.backends.ModelBackend) whose generation reports its text as it goes: set .on_text to
+    a function of the text so far; None generates as before (with the loop check)."""
+    class Streaming(backend_cls):
+        on_text = None
+
+        def reset(self):
+            super().reset()
+            session = self.session
+
+            def generate(max_new_tokens, temperature=1.0, top_k=None, stop=(), pad=None, generator=None):
+                cb = self.on_text
+                on_ids = (lambda ids: cb(self.tok.decode(ids))) if cb is not None else None
+                return [stream_generate(session, max_new_tokens, temperature, top_k, stop, generator, on_ids)]
+            session.generate = generate
+    return Streaming
 
 
 class ChatDemo:
@@ -305,14 +372,15 @@ class ChatDemo:
 
     def __init__(self, backend_factory, library=None, k=3, retrieve="always", max_steps=3, model_id="exealm-3b",
                  lock=None, max_history=6, max_question=4000, max_tokens=512, web=None, style=ANSWER_STYLE,
-                 reranker=None):
+                 reranker=None, default_tokens=None):
         self.factory, self.library, self.k, self.web, self.style = backend_factory, library, k, web, style
         self.reranker = reranker
+        self.default_tokens = min(default_tokens or max_tokens, max_tokens)
         self.retrieve, self.max_steps, self.model_id = retrieve, max_steps, model_id
         self.lock = lock or threading.Lock()
         self.max_history, self.max_question, self.max_tokens = max_history, max_question, max_tokens
 
-    def answer(self, body):
+    def answer(self, body, on_event=None):
         """{"answer", "sources", "steps", "secs"} for an OpenAI-style {"messages": [...]}: the last user message is
         the question, earlier user and assistant turns are kept as history (the last few)."""
         msgs = body.get("messages")
@@ -328,13 +396,17 @@ class ChatDemo:
         search = (MergedSearch(self.library, self.web, self.k, reranker=self.reranker)
                   if (self.library is not None or self.web) else None)
         tools = [search] if search is not None else []
+        if search is not None and on_event is not None:
+            search.on_found = lambda picked: on_event("sources", [source_of(i + 1, e) for i, e in enumerate(picked)])
         system = system_prompt(tools) + (" " + self.style if self.style else "") if tools else (self.style or None)
         t0 = time.time()
         with self.lock:
             backend = self.factory()
             if hasattr(backend, "gen"):
                 limit = body.get("max_completion_tokens") or body.get("max_tokens")
-                backend.gen["max_new_tokens"] = min(int(limit), self.max_tokens) if limit else self.max_tokens
+                backend.gen["max_new_tokens"] = min(int(limit), self.max_tokens) if limit else self.default_tokens
+            if on_event is not None and hasattr(backend, "on_text"):
+                backend.on_text = lambda text: on_event("text", text)
             agent = Agent(backend, tools, system=system, max_steps=self.max_steps if tools else 1,
                           retrieve=self.retrieve if tools and self.retrieve == "always" else None)
             out = agent.run(question, messages=agent.start(question, history=history))
@@ -352,9 +424,7 @@ class ChatDemo:
             if key in keys:
                 continue
             keys.add(key)
-            short = snippet(e.get("text"))
-            sources.append(dict(rank=len(sources) + 1, title=e.get("title") or "", text=short, snippet=short,
-                                url=e.get("url"), source=e.get("source", "library")))
+            sources.append(source_of(len(sources) + 1, e))
         secs = round(time.time() - t0, 3)
         print(f"answer: {secs:.1f}s in all, {out['steps']} steps, {len(answer.split())} words", flush=True)
         return dict(answer=tidy(answer, [s["title"] for s in sources]), sources=sources, steps=out["steps"], secs=secs)
@@ -489,6 +559,8 @@ def make_handler(app):
             try:
                 body = self._body()
                 if path == "/api/chat":
+                    if body.get("stream"):
+                        return self._stream_chat(body)
                     return self._send(200, app.chat.answer(body))
                 if body.get("tools"):
                     if app.coding is None:
@@ -508,6 +580,46 @@ def make_handler(app):
                 self._error(400, str(e))
             finally:
                 app.limiter.leave()
+
+        def _stream_chat(self, body):
+            """/api/chat with "stream": true, as server-sent events: {"type": "start"}, {"type": "sources", "sources"}
+            when the search is done, {"type": "delta", "text"} per piece of the answer as it is written (or
+            {"type": "text", "text"}: the whole text so far, when it changed other than at its end), then
+            {"type": "done", "answer", "sources", "secs"} with the final, tidied answer, or {"type": "error",
+            "message"}; then [DONE]."""
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("X-Accel-Buffering", "no")
+            self._cors()
+            self.end_headers()
+            sent = [""]
+
+            def emit(obj):
+                self.wfile.write(b"data: " + json.dumps(obj, ensure_ascii=False).encode("utf-8") + b"\n\n")
+                self.wfile.flush()
+
+            def on_event(kind, value):
+                if kind == "sources":
+                    emit(dict(type="sources", sources=value))
+                elif kind == "text":
+                    if value.startswith(sent[0]):
+                        if len(value) > len(sent[0]):
+                            emit(dict(type="delta", text=value[len(sent[0]):]))
+                    else:
+                        emit(dict(type="text", text=value))
+                    sent[0] = value
+
+            try:
+                emit(dict(type="start"))
+                try:
+                    emit(dict(type="done", **app.chat.answer(body, on_event=on_event)))
+                except (ValueError, KeyError, TypeError) as e:
+                    emit(dict(type="error", message=str(e)))
+                self.wfile.write(b"data: [DONE]\n\n")
+                self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):       # the visitor left: the answer stops with them
+                pass
 
         def log_message(self, fmt, *args):
             sys.stderr.write("%s %s\n" % (self._addr(), fmt % args))
@@ -536,7 +648,9 @@ def main(argv=None):
     ap.add_argument("--dtype", default="fp32", choices=["fp32", "bf16", "fp16"],
                     help="the weights' type in memory: bf16 halves it (12 GB to 6 GB at 3B)")
     ap.add_argument("--window", type=int, default=512)
-    ap.add_argument("--max_new_tokens", type=int, default=200, help="a chat answer's tokens at most")
+    ap.add_argument("--max_new_tokens", type=int, default=8192,
+                    help="a chat answer's tokens at most, whatever the request asks (its max_tokens)")
+    ap.add_argument("--default_tokens", type=int, default=600, help="a chat answer's tokens when the request sets none")
     ap.add_argument("--temperature", type=float, default=0.0, help="chat answers (0: greedy); tool calls are greedy")
     ap.add_argument("--no_web", action="store_true", help="the library alone: no Wikipedia, arXiv or web search")
     ap.add_argument("--web_timeout", type=float, default=3.0, help="seconds each web source may take")
@@ -575,10 +689,11 @@ def main(argv=None):
     if reranker is not None:
         print(f"re-ranker: {a.reranker} ({time.time() - t0:.0f}s)", flush=True)
     lock = threading.Lock()
-    chat = ChatDemo(lambda: ModelBackend(model, tok, a.window, a.max_new_tokens, a.temperature,
-                                         a.top_k if a.temperature > 0 else None), library,
+    Backend = streaming(ModelBackend)
+    chat = ChatDemo(lambda: Backend(model, tok, a.window, a.max_new_tokens, a.temperature,
+                                    a.top_k if a.temperature > 0 else None), library,
                     a.topk, a.retrieve, a.max_steps, a.model_id, lock, max_tokens=a.max_new_tokens, web=web,
-                    reranker=reranker)
+                    reranker=reranker, default_tokens=a.default_tokens)
     coding = None
     if not a.no_tools:
         coding = CodingService(lambda: ModelBackend(model, tok, a.window, 1024, 0, None), a.model_id,
