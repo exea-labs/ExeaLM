@@ -6,7 +6,7 @@
 #     bash experiments/agentic/agentic.sh smoke   # every stage on a few tasks, two GPUs, about 30 minutes
 #     bash experiments/agentic/agentic.sh run     # data (two GPUs), then a fine-tune of each 3B (a node of 4 GPUs
 #                                                 # each), then each one's evaluation on the held-out tasks
-# DATA=<job id>: the data job is already submitted; start the fine-tunes after it. STEPS=<n>: train this many steps
+# DATA=<job id>: the data job is already submitted; start the fine-tunes after it (DATA=none: it has finished). STEPS=<n>: train this many steps
 # (default: train_one.sh's one pass over the training file). BATCH (rows a micro-step, all GPUs) and ACCUM default to
 # 4 and 4, 16 rows a step: 2 rows of 4,096 tokens a GPU ran out of memory on the 3B (jobs 56200538 and 56200540).
 #
@@ -80,8 +80,10 @@ run)
     cp $A/runs_teacher.jsonl.report.json results/agentic/teacher_all_report.json; \
     cp $A/sft_v1/report.json results/agentic/sft_v1_report.json; \
     cp $A/sft_v1/teacher_heldout.report.json results/agentic/teacher_heldout_report.json")
+  dep="afterok:$j1"
+  [ "$j1" = none ] && dep=""                         # DATA=none: the data exists; Slurm forgets finished jobs
   for m in exealm qwen; do
-    t=$(node agentic-train-$m 04:00:00 "afterok:$j1" \
+    t=$(node agentic-train-$m 04:00:00 "$dep" \
       "${STEPS:+STEPS=$STEPS }BATCH=${BATCH:-4} ACCUM=${ACCUM:-4} bash experiments/agentic/train_one.sh $m $A/sft_v1 \
        $A/runs/agentic_${m}_3b")
     e=$(node agentic-eval-$m 03:00:00 "afterok:$t" \
