@@ -8,7 +8,7 @@ keeps its own tools, permissions and interface; the model behind it is ExeaLM 3B
 ```bash
 ssh avneh@bilbos-mac-studio.local
 cd ~/exealm_work/tools_demo
-~/exealm_work/venv/bin/python -m exealm.serve_heliod --ckpt ~/exealm_work/agentic_exealm_3b --device mps --port 8008
+~/exealm_work/venv/bin/python -m exealm.serve_heliod --ckpt ~/exealm_work/agentic2_exealm_3b --device mps --port 8008
 ```
 
 It prints `serving ... on http://127.0.0.1:8008/v1` when the model is loaded (about a minute). The 3B chat fine-tune
