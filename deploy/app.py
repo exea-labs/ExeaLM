@@ -279,13 +279,15 @@ class MergedSearch(SearchTool):
         if not isinstance(q, str) or not q.strip():
             return "error: search needs a non-empty \"query\""
         q = search_query(q)
+        t0 = time.time()
         cands = []
         if self.library is not None:
             cands += [dict(e, source="library", url=e.get("url")) for e in self.library.search(q, self.lib_k)]
         if self.web is not None:
             cands += self.web.search(q, self.web_k)
+        t1 = time.time()
         best = rerank(q, cands, self.reranker, self.k) if self.reranker is not None else merge(q, cands, self.k)
-        print("search:", json.dumps(q)[:120], "->", "; ".join(f"{e.get('source')}:{e.get('title')}"
+        print(f"search: {t1 - t0:.1f}s, {len(cands)} found, ranked {time.time() - t1:.1f}s;", json.dumps(q)[:100], "->", "; ".join(f"{e.get('source')}:{e.get('title')}"
                                                          f"{' ' + str(e['score']) if 'score' in e else ''}"
                                                          for e in best), flush=True)
         picked = [dict(e, text=e.get("text", "")[:self.per_entry]) for e in best]
@@ -353,8 +355,9 @@ class ChatDemo:
             short = snippet(e.get("text"))
             sources.append(dict(rank=len(sources) + 1, title=e.get("title") or "", text=short, snippet=short,
                                 url=e.get("url"), source=e.get("source", "library")))
-        return dict(answer=tidy(answer, [s["title"] for s in sources]), sources=sources, steps=out["steps"],
-                    secs=round(time.time() - t0, 3))
+        secs = round(time.time() - t0, 3)
+        print(f"answer: {secs:.1f}s in all, {out['steps']} steps, {len(answer.split())} words", flush=True)
+        return dict(answer=tidy(answer, [s["title"] for s in sources]), sources=sources, steps=out["steps"], secs=secs)
 
     def complete(self, body):
         """The same answer as an OpenAI chat.completion, with "sources" beside "choices"."""
