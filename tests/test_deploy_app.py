@@ -1,0 +1,152 @@
+"""deploy/: the demo server's page, its chat answers with the library entries it read, Heliod-style tool calls,
+streaming, the API key on /v1, the rate and queue limits, and the export of a fine-tune to a bf16 release folder."""
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from dataclasses import asdict
+
+import pytest
+import torch
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "deploy"))
+sys.path.insert(0, os.path.dirname(__file__))
+import app as A  # noqa: E402
+from exealm.agent.library import TextLibrary  # noqa: E402
+from exealm.serve_heliod import CodingService  # noqa: E402
+from test_serve_heliod import Stand  # noqa: E402
+
+ENTRIES = [dict(title="BM25", text="BM25 ranks documents by term frequency and inverse document frequency."),
+           dict(title="Velocity Verlet", text="Velocity Verlet integrates Newton's equations and conserves energy well."),
+           dict(title="Trie", text="A trie stores strings by their prefixes.")]
+
+
+class Reader:
+    """A stand-in chat model: answers with the first library entry's title it was shown, or "I do not know"."""
+
+    def __init__(self):
+        self.gen = dict(max_new_tokens=512, temperature=0.3, top_k=40)
+        self.shown = []
+
+    def reply(self, messages):
+        self.shown.append(messages)
+        tool = next((m["content"] for m in messages if m["role"] == "tool"), "")
+        first = tool.split("\n", 1)[0].split("] ", 1)[-1] if "<|retrieved|>" in tool else None
+        return dict(role="assistant", content=f"From the library: {first}." if first else "I do not know."), None
+
+
+def post(port, path, body, headers=None):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json", **(headers or {})})
+    with urllib.request.urlopen(req) as r:
+        return r.headers.get("Content-Type"), r.read().decode()
+
+
+@pytest.fixture
+def server():
+    chat = A.ChatDemo(Reader, TextLibrary(ENTRIES), k=2, model_id="exealm-test")
+    app = A.App(chat, CodingService(Stand, "exealm-test"), dict(ckpt="test"), api_key=None, limiter=A.Limiter(0, 0))
+    httpd = A.serve(app, port=0)
+    yield app, httpd.server_address[1]
+    httpd.shutdown()
+
+
+def test_the_page_and_health(server):
+    _, port = server
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/") as r:
+        page = r.read().decode()
+        assert r.headers.get("Content-Type").startswith("text/html")
+    assert "ExeaLM 3B with its library" in page and "trained by Exea Labs on 12B tokens; answers may be wrong" in page
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/health") as r:
+        h = json.loads(r.read())
+    assert h["ok"] and h["ckpt"] == "test" and "may be wrong" in h["note"]
+
+
+def test_the_page_call_answers_with_the_entries_it_read(server):
+    app, port = server
+    _, out = post(port, "/api/chat", dict(messages=[dict(role="user", content="How does BM25 rank documents?")]))
+    r = json.loads(out)
+    assert r["answer"] == "From the library: BM25." and r["sources"][0]["title"] == "BM25"
+    assert r["sources"][0]["snippet"].startswith("BM25 ranks documents") and len(r["sources"]) <= 2
+    _, out = post(port, "/api/chat", dict(messages=[dict(role="user", content="What is BM25?"),
+                                                    dict(role="assistant", content="A ranking."),
+                                                    dict(role="user", content="And a trie?")]))
+    r = json.loads(out)
+    assert r["answer"] == "From the library: Trie."                      # the last question is searched
+    with pytest.raises(urllib.error.HTTPError) as e:
+        post(port, "/api/chat", dict(messages=[dict(role="assistant", content="hi")]))
+    assert e.value.code == 400
+
+
+def test_v1_chat_tools_and_streaming(server):
+    _, port = server
+    _, out = post(port, "/v1/chat/completions", dict(messages=[dict(role="user", content="Velocity Verlet?")]))
+    r = json.loads(out)
+    assert r["object"] == "chat.completion" and r["choices"][0]["message"]["content"] == \
+        "From the library: Velocity Verlet." and r["sources"][0]["title"] == "Velocity Verlet"
+    tools = [dict(type="function", function=dict(name="read", parameters={}))]
+    _, out = post(port, "/v1/chat/completions", dict(messages=[dict(role="user", content="Check a.py.")], tools=tools))
+    r = json.loads(out)
+    assert r["choices"][0]["finish_reason"] == "tool_calls"
+    assert r["choices"][0]["message"]["tool_calls"][0]["function"]["name"] == "bash"
+    ctype, out = post(port, "/v1/chat/completions", dict(messages=[dict(role="user", content="Trie?")], stream=True))
+    assert ctype == "text/event-stream"
+    lines = [x[len("data: "):] for x in out.split("\n\n") if x.startswith("data: ")]
+    assert lines[-1] == "[DONE]" and json.loads(lines[0])["choices"][0]["delta"]["content"] == "From the library: Trie."
+
+
+def test_the_api_key_guards_v1_but_not_the_page():
+    chat = A.ChatDemo(Reader, TextLibrary(ENTRIES), model_id="t")
+    httpd = A.serve(A.App(chat, None, {}, api_key="sekret", limiter=A.Limiter(0, 0)), port=0)
+    port = httpd.server_address[1]
+    try:
+        body = dict(messages=[dict(role="user", content="BM25?")])
+        with pytest.raises(urllib.error.HTTPError) as e:
+            post(port, "/v1/chat/completions", body)
+        assert e.value.code == 401
+        assert json.loads(post(port, "/v1/chat/completions", body, {"Authorization": "Bearer sekret"})[1])["sources"]
+        assert json.loads(post(port, "/api/chat", body)[1])["answer"].startswith("From the library")
+        with pytest.raises(urllib.error.HTTPError) as e:                  # no coding service: tool calls refused
+            post(port, "/v1/chat/completions", dict(body, tools=[dict(type="function")]),
+                 {"Authorization": "Bearer sekret"})
+        assert e.value.code == 400
+    finally:
+        httpd.shutdown()
+
+
+def test_limits_per_address_and_in_total():
+    lim = A.Limiter(rate=2, queue=0)
+    assert lim.enter("a", 0) is None and lim.enter("a", 1) is None
+    assert lim.enter("a", 2)[0] == 429 and lim.enter("b", 2) is None      # another address is not limited
+    assert lim.enter("a", 61.5) is None                                   # a minute later: allowed again
+    busy = A.Limiter(rate=0, queue=1)
+    assert busy.enter("x") is None and busy.enter("y")[0] == 503
+    busy.leave()
+    assert busy.enter("y") is None
+
+
+def test_export_to_a_bf16_release_folder_that_loads(tmp_path):
+    import _tiny
+    from exealm.hub import load_ckpt
+    import export as E
+    tok = _tiny.tokenizer(tmp_path)
+    model = _tiny.model(tok.get_vocab_size())
+    run = tmp_path / "run"
+    run.mkdir()
+    torch.save(dict(model=model.state_dict(), opt=None, step=7, cfg=asdict(model.cfg), kind="tonn",
+                    specs=getattr(model, "specs", None)), run / "model.pt")
+    (run / "tokenizer.json").write_text(tok.to_str())
+    cfg = E.export(str(run), str(tmp_path / "out"))
+    assert cfg["kind"] == "tonn" and cfg["step"] == 7 and cfg["dtype"] == "bf16"
+    assert (tmp_path / "out" / "tokenizer.json").exists()
+    from safetensors.torch import load_file
+    w = load_file(str(tmp_path / "out" / "model.safetensors"))
+    params = {n for n, _ in model.named_parameters()}
+    assert all(w[k].dtype == torch.bfloat16 for k in params if w[k].is_floating_point())
+    loaded, tok_path, _ = load_ckpt(str(tmp_path / "out"))
+    assert tok_path.endswith("tokenizer.json")
+    x = torch.randint(0, tok.get_vocab_size(), (2, 16))
+    with torch.no_grad():
+        a, b = model(x)[0], loaded(x)[0]
+    assert (a - b).abs().max() < 0.1 * a.abs().max() + 0.05                # bf16 weights: close, not equal

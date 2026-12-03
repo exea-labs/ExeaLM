@@ -1,0 +1,319 @@
+"""ExeaLM's public demo: one process that serves a chat page, a chat endpoint that answers with the library, and the
+OpenAI-style chat call for coding harnesses (Heliod) that run their own tools.
+
+    python deploy/app.py --ckpt /models/agentic2_exealm_3b --library /data/library.jsonl.gz --device cuda --port 8080
+
+    GET  /                      the chat page (deploy/static/index.html): ask a question, read the answer and the
+                                library entries the model read
+    POST /api/chat              the page's call: {"messages": [...]} -> {"answer", "sources", "secs"}; no key needed,
+                                limited per address (--rate requests a minute) and in total (--queue waiting at once)
+    POST /v1/chat/completions   OpenAI-style. With a non-empty "tools" list, Heliod-style tool calls
+                                (exealm/serve_heliod.py: the model calls read, bash, edit or write and the client runs
+                                them); without, an answer with the library, its entries under "sources". "stream":
+                                true sends the same turn as server-sent events. --api_key, if given, is required here
+                                as "Authorization: Bearer <key>".
+    GET  /health, /v1/models    what is loaded
+
+Questions are answered as the library post-training taught the model: the library is searched for the question
+first and the entries are put before it (--retrieve always); the model may search again before it answers (at most
+--max_steps turns). One model answers one request at a time; the others wait their turn.
+
+It listens on 127.0.0.1 unless --host says otherwise: put a reverse proxy with HTTPS in front of it (deploy/README.md).
+"""
+import argparse
+import collections
+import json
+import os
+import sys
+import threading
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from exealm.agent.loop import Agent  # noqa: E402
+from exealm.agent.tools import SearchTool  # noqa: E402
+from exealm.serve_heliod import CodingService  # noqa: E402
+
+NOTE = "A 3B research model trained by Exea Labs on 12B tokens; answers may be wrong."
+
+
+def text_of(content):
+    """An OpenAI message's content as text (a string, or a list of {"type": "text", "text"} parts)."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(p.get("text", "") for p in content if isinstance(p, dict))
+    return ""
+
+
+def snippet(text, n=280):
+    t = " ".join((text or "").split())
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + " ..."
+
+
+class RecordingSearch(SearchTool):
+    """The library search tool, remembering every entry it returned in this request (the page shows them)."""
+
+    def __init__(self, library, k=3, max_chars=4000):
+        super().__init__(library, k, max_chars)
+        self.seen = []
+
+    def run(self, arguments):
+        out = super().run(arguments)
+        self.seen.extend(self.last)
+        return out
+
+
+class ChatDemo:
+    """Questions answered with the library. backend_factory() makes a fresh backend (exealm.agent.backends.
+    ModelBackend, or a stand-in with reply(messages) -> (message, error)) for each request."""
+
+    def __init__(self, backend_factory, library=None, k=3, retrieve="always", max_steps=3, model_id="exealm-3b",
+                 lock=None, max_history=6, max_question=4000, max_tokens=512):
+        self.factory, self.library, self.k = backend_factory, library, k
+        self.retrieve, self.max_steps, self.model_id = retrieve, max_steps, model_id
+        self.lock = lock or threading.Lock()
+        self.max_history, self.max_question, self.max_tokens = max_history, max_question, max_tokens
+
+    def answer(self, body):
+        """{"answer", "sources", "steps", "secs"} for an OpenAI-style {"messages": [...]}: the last user message is
+        the question, earlier user and assistant turns are kept as history (the last few)."""
+        msgs = body.get("messages")
+        if not isinstance(msgs, list) or not msgs:
+            raise ValueError("\"messages\" must be a non-empty list")
+        turns = [dict(role=m["role"], content=text_of(m.get("content")).strip()) for m in msgs
+                 if isinstance(m, dict) and m.get("role") in ("user", "assistant") and text_of(m.get("content")).strip()]
+        if not turns or turns[-1]["role"] != "user":
+            raise ValueError("the last message must be the user's question")
+        question = turns[-1]["content"][:self.max_question]
+        history = [dict(t, content=t["content"][:self.max_question]) for t in turns[:-1][-self.max_history:]]
+        search = RecordingSearch(self.library, self.k) if self.library is not None else None
+        tools = [search] if search is not None else []
+        t0 = time.time()
+        with self.lock:
+            backend = self.factory()
+            if hasattr(backend, "gen"):
+                limit = body.get("max_completion_tokens") or body.get("max_tokens")
+                backend.gen["max_new_tokens"] = min(int(limit), self.max_tokens) if limit else self.max_tokens
+            agent = Agent(backend, tools, max_steps=self.max_steps if tools else 1,
+                          retrieve=self.retrieve if tools and self.retrieve == "always" else None)
+            out = agent.run(question, messages=agent.start(question, history=history))
+        answer = out["answer"]
+        if answer is None:                                   # out of turns: its last words
+            answer = next((m["content"] for m in reversed(out["messages"]) if m["role"] == "assistant"), "")
+        sources, keys = [], set()
+        for e in (search.seen if search is not None else []):
+            key = (e.get("title"), (e.get("text") or "")[:80])
+            if key in keys:
+                continue
+            keys.add(key)
+            sources.append(dict(rank=len(sources) + 1, title=e.get("title") or "", snippet=snippet(e.get("text")),
+                                url=e.get("url")))
+        return dict(answer=(answer or "").strip(), sources=sources, steps=out["steps"], secs=round(time.time() - t0, 3))
+
+    def complete(self, body):
+        """The same answer as an OpenAI chat.completion, with "sources" beside "choices"."""
+        a = self.answer(body)
+        return dict(id="chatcmpl-" + uuid.uuid4().hex[:12], object="chat.completion", created=int(time.time()),
+                    model=self.model_id, choices=[dict(index=0, message=dict(role="assistant", content=a["answer"]),
+                                                       finish_reason="stop")],
+                    usage=dict(prompt_tokens=0, completion_tokens=len(a["answer"].split()),
+                               total_tokens=len(a["answer"].split())),
+                    sources=a["sources"], secs=a["secs"])
+
+
+def chunks(full):
+    """A chat.completion as chat.completion.chunk objects: the text, any tool calls, the finish, the usage."""
+    msg = full["choices"][0]["message"]
+    base = dict(id=full["id"], object="chat.completion.chunk", created=full["created"], model=full["model"])
+    yield dict(base, choices=[dict(index=0, delta=dict(role="assistant", content=msg.get("content") or ""),
+                                   finish_reason=None)])
+    for i, tc in enumerate(msg.get("tool_calls") or []):
+        yield dict(base, choices=[dict(index=0, delta=dict(tool_calls=[dict(index=i, **tc)]), finish_reason=None)])
+    yield dict(base, choices=[dict(index=0, delta={}, finish_reason=full["choices"][0]["finish_reason"])])
+    yield dict(base, choices=[], usage=full.get("usage", {}))
+
+
+class Limiter:
+    """At most `rate` requests a minute from one address, and at most `queue` requests waiting or running at once."""
+
+    def __init__(self, rate=12, queue=8):
+        self.rate, self.queue = rate, queue
+        self.seen = collections.defaultdict(collections.deque)
+        self.busy = 0
+        self.lock = threading.Lock()
+
+    def enter(self, addr, now=None):
+        """None if the request may go on (call leave() after it), else the HTTP status and message to refuse with."""
+        now = time.time() if now is None else now
+        with self.lock:
+            q = self.seen[addr]
+            while q and now - q[0] > 60:
+                q.popleft()
+            if self.rate and len(q) >= self.rate:
+                return 429, f"at most {self.rate} questions a minute; try again shortly"
+            if self.queue and self.busy >= self.queue:
+                return 503, "busy: too many questions at once; try again shortly"
+            q.append(now)
+            self.busy += 1
+        return None
+
+    def leave(self):
+        with self.lock:
+            self.busy = max(0, self.busy - 1)
+
+
+class App:
+    def __init__(self, chat, coding=None, info=None, api_key=None, limiter=None, page=None):
+        self.chat, self.coding, self.info, self.api_key = chat, coding, info or {}, api_key
+        self.limiter = limiter or Limiter()
+        self.page = page if page is not None else open(os.path.join(HERE, "static", "index.html"), "rb").read()
+
+
+def make_handler(app):
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        server_version = "ExeaLM"
+
+        def _send(self, code, obj=None, raw=None, ctype="application/json; charset=utf-8"):
+            data = raw if raw is not None else json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def _error(self, code, message):
+            self._send(code, dict(error=dict(message=message, code=code)))
+
+        def _addr(self):
+            fwd = self.headers.get("X-Forwarded-For")             # behind a reverse proxy, the client's address
+            return fwd.split(",")[0].strip() if fwd else self.client_address[0]
+
+        def do_GET(self):
+            path = self.path.split("?", 1)[0].rstrip("/") or "/"
+            if path in ("/", "/index.html"):
+                return self._send(200, raw=app.page, ctype="text/html; charset=utf-8")
+            if path == "/health":
+                return self._send(200, dict(ok=True, note=NOTE, **app.info))
+            if path in ("/v1/models", "/models"):
+                return self._send(200, dict(object="list", data=[dict(id=app.chat.model_id, object="model",
+                                                                      owned_by="exea-labs")]))
+            self._error(404, "not found")
+
+        def _body(self):
+            n = int(self.headers.get("Content-Length", "0"))
+            if n > 4 << 20:
+                raise OverflowError
+            return json.loads(self.rfile.read(n) or b"{}")
+
+        def do_POST(self):
+            path = self.path.split("?", 1)[0].rstrip("/")
+            if path not in ("/api/chat", "/v1/chat/completions", "/chat/completions"):
+                return self._error(404, "not found")
+            if path != "/api/chat" and app.api_key and \
+                    self.headers.get("Authorization", "") != f"Bearer {app.api_key}":
+                return self._error(401, "a valid API key is needed: Authorization: Bearer <key>")
+            refused = app.limiter.enter(self._addr())
+            if refused:
+                return self._error(*refused)
+            try:
+                body = self._body()
+                if path == "/api/chat":
+                    return self._send(200, app.chat.answer(body))
+                if body.get("tools"):
+                    if app.coding is None:
+                        return self._error(400, "tool calls are not enabled on this server")
+                    full = app.coding.complete(body)
+                else:
+                    full = app.chat.complete(body)
+                if not body.get("stream"):
+                    return self._send(200, full)
+                events = full and list(chunks(full))
+                data = b"".join(b"data: " + json.dumps(e, ensure_ascii=False).encode("utf-8") + b"\n\n"
+                                for e in events) + b"data: [DONE]\n\n"
+                self._send(200, raw=data, ctype="text/event-stream")
+            except OverflowError:
+                self._error(413, "request too large")
+            except (ValueError, KeyError, TypeError) as e:
+                self._error(400, str(e))
+            finally:
+                app.limiter.leave()
+
+        def log_message(self, fmt, *args):
+            sys.stderr.write("%s %s\n" % (self._addr(), fmt % args))
+
+    return Handler
+
+
+def serve(app, host="127.0.0.1", port=8080):
+    """Start the server in a background thread; returns it (server.server_address has the port)."""
+    httpd = ThreadingHTTPServer((host, port), make_handler(app))
+    httpd.daemon_threads = True
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    return httpd
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--ckpt", required=True, help="a chat fine-tune folder (model.pt or model.safetensors + config.json,"
+                    " with tokenizer.json beside), or any exealm.hub.load_ckpt name")
+    ap.add_argument("--tokenizer", default="auto")
+    ap.add_argument("--library", default=None, help="entries .jsonl(.gz) (deploy/build_library.py) or an index folder")
+    ap.add_argument("--topk", type=int, default=3)
+    ap.add_argument("--retrieve", default="always", choices=["always", "tool"])
+    ap.add_argument("--max_steps", type=int, default=3)
+    ap.add_argument("--device", default="auto")
+    ap.add_argument("--dtype", default="fp32", choices=["fp32", "bf16", "fp16"],
+                    help="the weights' type in memory: bf16 halves it (12 GB to 6 GB at 3B)")
+    ap.add_argument("--window", type=int, default=512)
+    ap.add_argument("--max_new_tokens", type=int, default=512)
+    ap.add_argument("--temperature", type=float, default=0.3, help="chat answers; tool calls are always greedy")
+    ap.add_argument("--top_k", type=int, default=40)
+    ap.add_argument("--no_tools", action="store_true", help="refuse Heliod-style tool calls")
+    ap.add_argument("--api_key", default=os.environ.get("EXEALM_API_KEY"), help="required on /v1 (not on the page)")
+    ap.add_argument("--rate", type=int, default=12, help="questions a minute from one address")
+    ap.add_argument("--queue", type=int, default=8, help="requests waiting or running at once")
+    ap.add_argument("--model_id", default="exealm-3b")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8080)
+    a = ap.parse_args(argv)
+    import torch
+    from exealm.agent.backends import ModelBackend
+    from exealm.agent.library import open_library
+    from exealm.chat import load_chat_model
+    from exealm.train.pretrain import pick_device
+    t0 = time.time()
+    dev = pick_device(a.device)
+    model, tok = load_chat_model(a.ckpt, a.tokenizer, dev)
+    if a.dtype != "fp32":
+        model = model.to({"bf16": torch.bfloat16, "fp16": torch.float16}[a.dtype])
+    print(f"model loaded on {dev} ({a.dtype}, {time.time() - t0:.0f}s)", flush=True)
+    library = open_library(a.library, tok) if a.library else None
+    if library is not None:
+        print(f"library: {len(library):,} entries ({time.time() - t0:.0f}s)", flush=True)
+    lock = threading.Lock()
+    chat = ChatDemo(lambda: ModelBackend(model, tok, a.window, a.max_new_tokens, a.temperature, a.top_k), library,
+                    a.topk, a.retrieve, a.max_steps, a.model_id, lock, max_tokens=a.max_new_tokens)
+    coding = None
+    if not a.no_tools:
+        coding = CodingService(lambda: ModelBackend(model, tok, a.window, 1024, 0, None), a.model_id,
+                               max_new_tokens=1024)
+        coding.lock = lock                                   # one model, one request at a time
+    info = dict(ckpt=os.path.basename(os.path.normpath(a.ckpt)), device=str(dev), dtype=a.dtype,
+                library=os.path.basename(a.library) if a.library else None,
+                entries=len(library) if library is not None else 0, tools=coding is not None)
+    app = App(chat, coding, info, a.api_key, Limiter(a.rate, a.queue))
+    httpd = serve(app, a.host, a.port)
+    print(f"ExeaLM demo on http://{a.host}:{httpd.server_address[1]}/ ({time.time() - t0:.0f}s)", flush=True)
+    try:
+        threading.Event().wait()
+    except KeyboardInterrupt:
+        httpd.shutdown()
+
+
+if __name__ == "__main__":
+    main()

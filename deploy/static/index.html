@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExeaLM 3B</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --panel: #ffffff; --ink: #1d1c1a; --muted: #6b6963; --line: #e4e1da;
+    --accent: #c2410c; --accent-soft: #fdeee6; --you: #f2f0eb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151413; --panel: #1d1c1a; --ink: #ecebe7; --muted: #a3a09a; --line: #34322e;
+      --accent: #f08a4b; --accent-soft: #2c211b; --you: #262420;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 16px 140px; }
+  h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .note { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
+  .examples button { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px;
+                     padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  .examples button:hover { border-color: var(--accent); }
+  .turn { margin: 0 0 18px; }
+  .you { background: var(--you); border-radius: 12px; padding: 10px 14px; white-space: pre-wrap; }
+  .bot { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .answer { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  details { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  ol.sources { margin: 8px 0 0; padding-left: 22px; }
+  ol.sources li { margin: 0 0 8px; font-size: 14px; }
+  ol.sources b { display: block; }
+  ol.sources span { color: var(--muted); }
+  .thinking { color: var(--muted); font-style: normal; }
+  .error { color: var(--accent); }
+  form { position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, var(--bg) 30%);
+         padding: 24px 16px 18px; }
+  .bar { max-width: 760px; margin: 0 auto; display: flex; gap: 8px; }
+  textarea { flex: 1; resize: none; min-height: 48px; max-height: 160px; border: 1px solid var(--line);
+             border-radius: 12px; padding: 12px 14px; font: inherit; background: var(--panel); color: var(--ink); }
+  textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .send { border: 0; border-radius: 12px; padding: 0 18px; background: var(--accent); color: #fff; font: inherit;
+          font-weight: 600; cursor: pointer; }
+  .send:disabled { opacity: 0.5; cursor: default; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 28px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ExeaLM 3B with its library</h1>
+  <p class="note">A 3B research model trained by Exea Labs on 12B tokens; answers may be wrong. Before it answers, it
+    searches its library of research and code entries; the entries it read are listed under each answer.</p>
+  <div class="examples" id="examples">
+    <button type="button">How does BM25 rank documents?</button>
+    <button type="button">What does the Velocity Verlet integrator conserve?</button>
+    <button type="button">Write a Python function that merges overlapping intervals.</button>
+    <button type="button">What is the gated delta rule in linear attention?</button>
+  </div>
+  <div id="log" aria-live="polite"></div>
+  <footer>Exea Labs. The model, its code and its library are open: github.com/exea-labs/ExeaLM.</footer>
+</main>
+<form id="form">
+  <div class="bar">
+    <textarea id="q" rows="1" placeholder="Ask a question" maxlength="4000"></textarea>
+    <button class="send" id="send" type="submit">Ask</button>
+  </div>
+</form>
+<script>
+  const log = document.getElementById("log"), q = document.getElementById("q"), send = document.getElementById("send");
+  const history = [];
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function addYou(text) {
+    const t = el("div", "turn");
+    t.appendChild(el("div", "you", text));
+    log.appendChild(t);
+  }
+
+  function addBot() {
+    const t = el("div", "turn"), b = el("div", "bot");
+    const a = el("div", "answer thinking", "Reading the library…");
+    b.appendChild(a);
+    t.appendChild(b);
+    log.appendChild(t);
+    t.scrollIntoView({behavior: "smooth", block: "end"});
+    return {box: b, answer: a};
+  }
+
+  function fill(slot, data, secs) {
+    slot.answer.className = "answer";
+    slot.answer.textContent = data.answer || "(no answer)";
+    slot.box.appendChild(el("div", "meta", `${secs.toFixed(1)} s`));
+    if (data.sources && data.sources.length) {
+      const d = el("details"), s = el("summary", "", `Library entries it read (${data.sources.length})`);
+      const ol = el("ol", "sources");
+      for (const src of data.sources) {
+        const li = el("li");
+        li.appendChild(el("b", "", src.title || "(untitled entry)"));
+        li.appendChild(el("span", "", src.snippet || ""));
+        ol.appendChild(li);
+      }
+      d.appendChild(s);
+      d.appendChild(ol);
+      slot.box.appendChild(d);
+    }
+  }
+
+  async function ask(text) {
+    text = text.trim();
+    if (!text || send.disabled) return;
+    send.disabled = true;
+    q.value = "";
+    addYou(text);
+    history.push({role: "user", content: text});
+    const slot = addBot(), t0 = performance.now();
+    try {
+      const r = await fetch("/api/chat", {method: "POST", headers: {"Content-Type": "application/json"},
+                                          body: JSON.stringify({messages: history.slice(-7)})});
+      const data = await r.json();
+      if (!r.ok) throw new Error((data.error && data.error.message) || `error ${r.status}`);
+      fill(slot, data, (performance.now() - t0) / 1000);
+      history.push({role: "assistant", content: data.answer || ""});
+    } catch (e) {
+      history.pop();
+      slot.answer.className = "answer error";
+      slot.answer.textContent = String(e.message || e);
+    } finally {
+      send.disabled = false;
+      q.focus();
+    }
+  }
+
+  document.getElementById("form").addEventListener("submit", (e) => { e.preventDefault(); ask(q.value); });
+  q.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(q.value); }
+  });
+  q.addEventListener("input", () => { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 160) + "px"; });
+  for (const b of document.querySelectorAll("#examples button")) b.addEventListener("click", () => ask(b.textContent));
+</script>
+</body>
+</html>
