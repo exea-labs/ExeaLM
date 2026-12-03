@@ -171,6 +171,14 @@ torchrun --nproc_per_node 4 -m exealm.train.sft <the same> --zero 1
   weights its loss by its share of the step's target tokens, because assistant tokens per row vary a lot.
 - Two processes train the same model as one (tested: a Llama to 1e-4; ExeaLM's TONN layer measures its running
   output size on each process's own rows, so it differs more, as in pretraining).
+- `--micro_rows R` runs the backward pass R rows at a time: the same batches and gradient with less memory (TONN's
+  running size is then measured on R rows, as on R-row processes). See Section 10 for why the 3B needs it on the Studio.
+- Stopping and continuing: `--save_opt 1` keeps AdamW's state in `<out>/opt.pt`. A stopped run continues with
+  `--ckpt <out>/model.pt --start_step <its last save> --opt_state <out>/opt.pt` and its other flags unchanged; it skips
+  the batches already trained on and keeps the learning-rate schedule (tested: it ends where the unbroken run ends).
+  Without the optimizer state, `--rewarm K` ramps the learning rate up over K steps instead.
+- `experiments/post/keep_best.py` watches a run and keeps a copy of the checkpoint with the lowest held-out loss,
+  since `--save_every` overwrites `model.pt`.
 
 ## 5. Chat and the server
 
@@ -343,4 +351,21 @@ RL smoke run's zero rewards in Section 9 came from the same bug.
 
 **The 3B** (`ragpost_exealm_3b_final`) started at 7:08 a.m. on 2 December with the same data (held-out loss 1.400 before training, against the 0.5B's 1.826): bf16 autocast on the
 Studio's GPU runs at 667 tokens a second against 453 in 32-bit, with the same loss after 6 steps. 2,000 steps (65M
-tokens, under one pass) take about 27 hours, a checkpoint every 250 steps.
+tokens, under one pass), a checkpoint every 250 steps. At step 250 the held-out loss was 1.062 (train 1.046), already
+below the 0.5B's best (1.220).
+
+It ran at 246 tokens a second, not 667: the speed test used rows of 1,024 tokens, the run 2,048, with all 8 rows of a
+micro-batch in one backward pass through four windows. Tested on the Studio with 3 steps each (`speed_micro`):
+
+| rows of | rows per backward pass | tokens/s |
+|---|---|---|
+| 1,024 | 8 | 687 |
+| 2,048 | 8 | 374 (246 over the first 9 hours of the run) |
+| 2,048 | 4 | 651 |
+| 2,048 | 2 | 674 |
+
+The 0.5B ran faster at 2,048 than at 1,024 (3,500 against 3,030), so this is the 3B's memory: the process held 311 GB
+of the GPU's memory with about 70 GB in use. The run was stopped after its step-250 save and continued at 6 p.m. with
+`--micro_rows 2 --start_step 250 --rewarm 25` (the same batches in the same order; AdamW's state had not been kept, so
+its moments start again under a 25-step ramp, and it is kept from here with `--save_opt 1`). The reloaded weights gave
+the same held-out loss, 1.0617. At 674 tokens a second the remaining 1,750 steps take about 24 hours.

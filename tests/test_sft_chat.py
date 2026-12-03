@@ -124,3 +124,31 @@ def test_two_processes_train_like_one(base, tmp_path, monkeypatch, kind):
     assert far < (1e-4 if kind == "llama" else 5e-2), far
     ev = [json.loads(line) for line in open(two / "log.jsonl") if '"eval"' in line]
     assert all(e["processes_in_sync"] for e in ev)
+
+
+@pytest.mark.parametrize("kind", ["llama", "tonn"])
+def test_smaller_micro_rows_and_a_resumed_run_train_like_one_run(base, tmp_path, kind):
+    """--micro_rows splits each micro-batch for the backward pass: the same gradient (TONN's running output size is
+    measured on the smaller chunks, as on several processes). A run stopped after 3 steps with --save_opt and continued
+    with --start_step 3 --opt_state ends where the unbroken run ends."""
+    d, _ = base
+    ckpt = str(d / ("base.pt" if kind == "tonn" else "llama.pt"))
+    common = ["--data", str(d / "data.jsonl"), "--batch", "4", "--accum", "2", "--pack", "1", "--max_len", "48",
+              "--seq", "16", "--lr", "1e-3", "--warmup", "1", "--decay_frac", "0", "--eval_every", "100",
+              "--device", "cpu"]
+    torch.set_num_threads(1)
+    tok = ["--tokenizer", str(d / "tokenizer")]
+    whole = sft.main(["--ckpt", ckpt, "--steps", "6", "--out", str(tmp_path / "whole")] + tok + common)
+    split = sft.main(["--ckpt", ckpt, "--steps", "6", "--micro_rows", "1", "--out", str(tmp_path / "split")] + tok +
+                     common)
+    sft.main(["--ckpt", ckpt, "--steps", "3", "--save_opt", "1", "--out", str(tmp_path / "half")] + tok + common)
+    assert (tmp_path / "half" / "opt.pt").exists()
+    resumed = sft.main(["--ckpt", str(tmp_path / "half" / "model.pt"), "--steps", "6", "--start_step", "3",
+                        "--opt_state", str(tmp_path / "half" / "opt.pt"), "--out", str(tmp_path / "resumed")] + common)
+    ref = dict(whole.named_parameters())
+    far = lambda m: max(float((p.detach() - ref[n].detach()).abs().max()) for n, p in m.named_parameters())
+    assert far(split) < (1e-4 if kind == "llama" else 5e-2), far(split)
+    assert far(resumed) < 1e-5, far(resumed)
+    start = json.loads(open(tmp_path / "resumed" / "log.jsonl").readline())
+    assert start["start_step"] == 3 and start["micro_rows"] == 4
+    assert json.loads(open(tmp_path / "split" / "log.jsonl").readline())["micro_rows"] == 1

@@ -1,0 +1,4 @@
+{"event": "start", "model": "tonn", "params": 2973682484, "device": "mps", "processes": 1, "conversations": 118702, "val_conversations": 492, "skipped_lines": 0, "dropped_after_cut": 438, "vocab_size": 32832, "pack": 1, "max_len": 2048, "seq": 512, "batch": 8, "accum": 2, "val_loss": 1.4002}
+{"event": "eval", "step": 250, "train_loss": 1.046, "val_loss": 1.0617, "val_bits_per_token": 1.5317, "lr": 5e-05, "secs": 33227.8, "tokens_per_sec": 246, "row_fill": 0.998}
+{"event": "save", "step": 250}
+{"event": "start", "model": "tonn", "params": 2973682484, "device": "mps", "processes": 1, "conversations": 118702, "val_conversations": 492, "skipped_lines": 0, "dropped_after_cut": 438, "vocab_size": 32832, "pack": 1, "max_len": 2048, "seq": 512, "batch": 8, "accum": 2, "micro_rows": 2, "start_step": 250, "val_loss": 1.0617}

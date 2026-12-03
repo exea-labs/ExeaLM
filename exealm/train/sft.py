@@ -25,6 +25,12 @@ together). --pack 1 packs whole conversations into rows of --max_len tokens, sep
 (best fit within pools of conversations), so few tokens are padding. A packed conversation can read the one before it
 in its row, as pretraining's documents do; nothing is trained on across the seam.
 
+Memory and stopping: --micro_rows R runs the backward pass R rows at a time, the same batches and gradient (TONN's
+running output size is then measured on R rows, as it is on each process under DDP). --save_opt 1 keeps AdamW's state in
+<out>/opt.pt; a stopped run continues with --ckpt <out>/model.pt --start_step <its last save> --opt_state <out>/opt.pt
+and otherwise the same flags (it skips the batches already trained on), or with --rewarm K instead of --opt_state when
+the state was not kept.
+
 Library entries before the question: rows built by exealm/data/sft_build.py already hold them (the RAG post-training
 layout). --library adds them here instead, for a share of the conversations that have none (--retrieve_frac, with
 --wrong_frac of those given another question's entries).
@@ -301,6 +307,17 @@ def main(argv=None):
     ap.add_argument("--eval_every", type=int, default=100)
     ap.add_argument("--save_every", type=int, default=0, help="also write <out>/model.pt every this many steps "
                                                               "(weights only, for long runs; 0: only at the end)")
+    ap.add_argument("--micro_rows", type=int, default=0,
+                    help="rows per forward and backward pass (0: the whole micro-batch). Same batches, same "
+                         "gradient, less memory: the 3B on the Mac Studio ran 2.7x slower at 8 rows of 2048 tokens")
+    ap.add_argument("--save_opt", type=int, default=0, help="1: also write AdamW's state to <out>/opt.pt at each save")
+    ap.add_argument("--start_step", type=int, default=0,
+                    help="continue a run stopped after this many steps (--ckpt its model.pt, the same data, seed, "
+                         "--batch, --accum, --steps): skips the batches it trained on, keeps its learning-rate schedule")
+    ap.add_argument("--opt_state", default=None, help="with --start_step: the run's opt.pt (from --save_opt)")
+    ap.add_argument("--rewarm", type=int, default=0,
+                    help="with --start_step and no --opt_state: ramp the learning rate up over this many steps, as "
+                         "AdamW starts again from empty moments")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="runs/sft")
@@ -309,6 +326,10 @@ def main(argv=None):
         ap.error("--swarm must be positive and --answer_agent must be in [0, --swarm)")
     if a.batch < 1 or a.accum < 1:
         ap.error("--batch and --accum must be positive")
+    if a.micro_rows < 0 or not 0 <= a.start_step < a.steps:
+        ap.error("--micro_rows must be >= 0 and --start_step in [0, --steps)")
+    if a.opt_state and not a.start_step:
+        ap.error("--opt_state needs --start_step")
     if a.swarm > 1:
         return _swarm_main(a)
     return _solo_main(a)
@@ -366,9 +387,25 @@ def _solo_main(a):
     emit(dict(event="start", model=kind, params=count_params(model), device=str(dev), processes=world,
               conversations=len(train), val_conversations=len(val), skipped_lines=skipped, dropped_after_cut=dropped,
               vocab_size=model.cfg.vocab_size, pack=a.pack, max_len=a.max_len, seq=a.seq, batch=a.batch,
-              accum=a.accum, val_loss=round(val_loss, 4) if val_loss is not None else None))
-    opt = zero_optimizer(model, a.lr, a.wd, fused=dev.type == "cuda") if (a.zero and world > 1) else \
+              accum=a.accum, micro_rows=a.micro_rows or per, start_step=a.start_step,
+              val_loss=round(val_loss, 4) if val_loss is not None else None))
+    zero = a.zero and world > 1
+    if zero and (a.save_opt or a.opt_state):
+        raise ValueError("--save_opt and --opt_state are for one process or plain DDP, not --zero")
+    opt = zero_optimizer(model, a.lr, a.wd, fused=dev.type == "cuda") if zero else \
         make_optimizer(model, a.lr, a.wd, fused=dev.type == "cuda")
+    if a.opt_state:
+        from .pretrain import place_optimizer_state
+        opt.load_state_dict(torch.load(a.opt_state, map_location=dev, weights_only=False)["opt"])
+        place_optimizer_state(opt)
+
+    def save_all(step):
+        save(os.path.join(a.out, "model.pt"), model, None, step, model.cfg, kind)
+        tok.save(os.path.join(a.out, "tokenizer.json"))
+        if a.save_opt:
+            tmp = os.path.join(a.out, "opt.pt.tmp")
+            torch.save(dict(opt=opt.state_dict(), step=step), tmp)
+            os.replace(tmp, os.path.join(a.out, "opt.pt"))
     warmup = a.warmup if a.warmup is not None else max(1, min(500, a.steps // 20))
     use_amp = a.amp == "bf16" or (a.amp == "auto" and dev.type == "cuda")
     amp = dict(device_type=dev.type, dtype=torch.bfloat16) if use_amp else None
@@ -379,11 +416,15 @@ def _solo_main(a):
         from torch.nn.parallel import DistributedDataParallel
         net = DistributedDataParallel(model, device_ids=[dev.index] if dev.type == "cuda" else None,
                                       find_unused_parameters=kind == "tonn", gradient_as_bucket_view=True)
+    for _ in range(a.start_step * a.accum):                  # the batches the stopped run trained on
+        next(stream)
+    rows = a.micro_rows or per
     losses, filled, t0, tick = [], [], time.time(), time.time()
     n_tok = 0
-    for step in range(a.steps):
+    for step in range(a.start_step, a.steps):
+        ramp = min(1.0, (step - a.start_step + 1) / a.rewarm) if (a.start_step and a.rewarm) else 1.0
         for g in opt.param_groups:
-            g["lr"] = lr_at(step, a.steps, a.lr, warmup, a.decay_frac)
+            g["lr"] = lr_at(step, a.steps, a.lr, warmup, a.decay_frac) * ramp
         micro = [next(stream) for _ in range(a.accum)]        # the same on every process
         total = max(1, sum(int(m[:, 1:].sum()) for _, m in micro))
         opt.zero_grad(set_to_none=True)
@@ -392,12 +433,14 @@ def _solo_main(a):
             filled.append(float((ids != pad).float().mean()))
             n_tok += ids.numel()
             ids, mask = ids[rank * per:(rank + 1) * per].to(dev), mask[rank * per:(rank + 1) * per].to(dev)
-            sync = net.no_sync() if world > 1 and k < a.accum - 1 else contextlib.nullcontext()
-            with sync:
-                with torch.autocast(**amp) if amp else torch.enable_grad():
-                    loss_sum, _ = window_loss(net, ids, mask, a.seq)
-                (loss_sum * (world / total)).backward()       # DDP averages over processes: the step's token mean
-            done += float(loss_sum.detach()) / total
+            for j in range(0, per, rows):
+                last = k == a.accum - 1 and j + rows >= per
+                sync = net.no_sync() if world > 1 and not last else contextlib.nullcontext()
+                with sync:
+                    with torch.autocast(**amp) if amp else torch.enable_grad():
+                        loss_sum, _ = window_loss(net, ids[j:j + rows], mask[j:j + rows], a.seq)
+                    (loss_sum * (world / total)).backward()   # DDP averages over processes: the step's token mean
+                done += float(loss_sum.detach()) / total
         if world > 1:
             import torch.distributed as dist
             t = torch.tensor([done], dtype=torch.float64, device=dev)
@@ -424,12 +467,12 @@ def _solo_main(a):
                 emit(rec)
             losses, filled, n_tok, tick = [], [], 0, time.time()
         if a.save_every and rank == 0 and (step + 1) % a.save_every == 0 and step + 1 < a.steps:
-            save(os.path.join(a.out, "model.pt"), model, None, step + 1, model.cfg, kind)
-            tok.save(os.path.join(a.out, "tokenizer.json"))
+            save_all(step + 1)
             emit(dict(event="save", step=step + 1))
     if rank == 0:
-        save(os.path.join(a.out, "model.pt"), model, None, a.steps, model.cfg, kind)
-        tok.save(os.path.join(a.out, "tokenizer.json"))
+        save_all(a.steps)
+        if a.save_every:                                  # every save logged, the last too (keep_best.py reads them)
+            emit(dict(event="save", step=a.steps))
     if world > 1:
         import torch.distributed as dist
         dist.barrier()
