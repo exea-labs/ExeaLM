@@ -38,19 +38,23 @@ if [ -n "${CANDS_ONLY:-}" ]; then                # the search alone, to compare 
     --items $O/items.jsonl --library '$LIB' --exclude $EXC --cand ${CAND:-10} --out $O/cands$TAG.jsonl")
   echo "cands$TAG $j"; exit 0
 fi
-j1=$(one odqa-cands 03:00:00 "" exealm "python experiments/external/general_search.py cands --items $O/items.jsonl \
-  --library '$LIB' --exclude $EXC --cand ${CAND:-10} --out $O/cands$TAG.jsonl")
-j2=$(one odqa-chain 01:30:00 "afterok:$j1" vllm "python experiments/gate/chain.py order \
+if [ -n "${SKIP_CANDS:-}" ] && [ -f $O/cands$TAG.jsonl ]; then   # SKIP_CANDS=1: the search already ran
+  j1=""
+else
+  j1=$(one odqa-cands 03:00:00 "" exealm "python experiments/external/general_search.py cands \
+    --items $O/items.jsonl --library '$LIB' --exclude $EXC --cand ${CAND:-10} --out $O/cands$TAG.jsonl")
+fi
+j2=$(one odqa-chain$TAG 01:30:00 "${j1:+afterok:$j1}" vllm "python experiments/gate/chain.py order \
   --pools library=$O/cands$TAG.jsonl --reranker $CE --chain $P/models/chain_v1 --out $O/orders_chain$TAG.jsonl")
 deps=""
 for s in $SETS; do
-  j=$(one odqa-3b-$s 03:00:00 "afterok:$j2" vllm "python experiments/baseline/text_rag.py run \
+  j=$(one odqa$TAG-3b-$s 03:00:00 "afterok:$j2" vllm "python experiments/baseline/text_rag.py run \
     --pools library=$O/cands$TAG.jsonl --sets $s --reranker $CE --ckpts $CK --arms none,ce_top3,ce_top5,chain_auto \
     --orders chain=$O/orders_chain$TAG.jsonl --out results/expanse/odqa${TAG}_3b_$s.json \
     --rows_out $O/rows${TAG}_3b_$s.jsonl")
   deps=${deps:+$deps:}$j
 done
-j4=$(one odqa-9b 02:00:00 "afterok:$deps" vllm "cat $O/rows${TAG}_3b_*.jsonl > $O/rows${TAG}_3b_all.jsonl && \
+j4=$(one odqa$TAG-9b 02:00:00 "afterok:$deps" vllm "cat $O/rows${TAG}_3b_*.jsonl > $O/rows${TAG}_3b_all.jsonl && \
   python experiments/baseline/big_closed_book.py --pools library=$O/cands$TAG.jsonl --rows $O/rows${TAG}_3b_all.jsonl \
   --ckpt_name ragpost_exealm_3b_final --arm ce_top3 --shot_items $O/shots.jsonl --model $P/hf/Qwen3.5-9B-Base \
   --out results/expanse/odqa${TAG}_9b.json --rows_out $O/rows${TAG}_9b.jsonl")
