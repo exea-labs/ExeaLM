@@ -54,6 +54,8 @@ ANSWER_STYLE = ("Answer the question directly in a few sentences, grounded in th
                 "hold the answer, say so briefly.")
 STALL = re.compile(r"(i['\u2019]?ll|i will|let me|i need to|i should|i can)\s+(use|search|look|call|run|find|check)\b"
                    r"[^.!?]{0,80}([:.]|$)\s*$", re.I | re.S)
+QUOTE_STYLE = ("This question is about you, ExeaLM. Answer by quoting the sentences of the retrieved entries that answer "
+               "it, word for word, and add nothing else.")
 ANSWER_NOW = "Answer the question now from the retrieved entries above, in a few sentences, without a tool call."
 PRIORITY = {"Wikipedia": 0, "library": 1, "arXiv": 2, "Web": 3}       # ties go to Wikipedia, then the library
 
@@ -486,7 +488,8 @@ class ChatDemo:
         tools = [search] if search is not None else []
         if search is not None and on_event is not None:
             search.on_found = lambda picked: on_event("sources", [source_of(i + 1, e) for i, e in enumerate(picked)])
-        system = system_prompt(tools) + (" " + self.style if self.style else "") if tools else (self.style or None)
+        style = QUOTE_STYLE if (ABOUT_ME.search(question) or "exealm" in question.lower()) else self.style
+        system = system_prompt(tools) + (" " + style if style else "") if tools else (style or None)
         t0 = time.time()
         with self.lock:
             backend = self.factory()
