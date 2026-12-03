@@ -2,8 +2,8 @@
 
 One process serves the 3B coding and chat fine-tune (`experiments/agentic`, the second version) with its library:
 
-- **a web page** at `/`: people type a research or coding question, read ExeaLM's answer and, under it, the library
-  entries it read;
+- **a web page** at `/`: people type a research or coding question, read ExeaLM's answer and, under it, what it read:
+  library entries, Wikipedia articles and arXiv abstracts, each with its link;
 - **an OpenAI-compatible endpoint** at `/v1/chat/completions` for Heliod and other clients: with `tools` in the
   request it returns Heliod-style tool calls (read, bash, edit, write), without them an answer with the library.
 
@@ -96,7 +96,36 @@ then `sudo systemctl reload caddy`, and point the name's DNS A record at the ser
 `/api/chat` on the same name. One model answers one question at a time (a few seconds to a minute each); the server
 refuses more than 12 questions a minute from one address (`--rate`) and more than 8 waiting at once (`--queue`).
 
-## 5. Calling it from another site
+## 5. Web search beside the library
+
+Before each chat answer, one search step looks up the question in three places at once and keeps the best 3 results
+of all of them for the model (our models answer better from 2 or 3 good paragraphs than from 5):
+
+- **the library** file (`--library`);
+- **Wikipedia**: the MediaWiki API's search for the question's content words, then the top pages' introductions
+  (`en.wikipedia.org/w/api.php`, `list=search`, then `prop=extracts&exintro&explaintext`);
+- **arXiv**: the export API's title and abstract of the best-matching papers (`export.arxiv.org/api/query`).
+
+Wikipedia and arXiv need no key. A general web engine joins when its key is in the environment, and stays off
+otherwise: `BRAVE_API_KEY` (Brave Search API) or `TAVILY_API_KEY` (Tavily), the first one set.
+
+The results are ranked by how many of the question's content words they hold (title words count more), ties going to
+Wikipedia, then the library, and given to the model in the retrieved-entry format it was trained to read. Each one
+comes back in `sources` with `source` ("Wikipedia", "arXiv", "library" or "Web") and its `url`. Every request has a
+3-second timeout (`--web_timeout`), results are cached in memory for six hours, and a source that fails or is slow is
+skipped: the answer goes on with what came back, the library at least. The requests carry the User-Agent
+`ExeaLM-demo/0.1 (+https://github.com/exea-labs/ExeaLM)`. `--no_web` turns web search off.
+
+Visitors' questions (their content words) are sent to Wikipedia and arXiv, and to Brave or Tavily when a key is set;
+say so on the page if that matters for your audience.
+
+Answers: the model is told to answer directly in a few sentences grounded in what it read, decodes greedily
+(`--temperature 0`), writes at most 200 tokens (`--max_new_tokens`), and the answer is cut after its last full
+sentence.
+
+On a 16 GB GPU (an RTX A4000, for example) run with `EXEALM_DTYPE=bf16`: the 3B's weights take about 6 GB.
+
+## 6. Calling it from another site
 
 A separate site (for example a static page on another domain) can call the API from visitors' browsers. Every
 response carries CORS headers, and OPTIONS preflights are answered:
@@ -111,15 +140,16 @@ read beside `choices`:
 ```json
 {"object": "chat.completion", "choices": [{"index": 0, "message": {"role": "assistant", "content": "..."},
   "finish_reason": "stop"}],
- "sources": [{"rank": 1, "title": "BM25", "text": "BM25 ranks documents by ...", "url": null}], "secs": 4.2}
+ "sources": [{"rank": 1, "title": "Okapi BM25", "text": "Okapi BM25 is a ranking function ...",
+              "url": "https://en.wikipedia.org/wiki/Okapi_BM25", "source": "Wikipedia"}], "secs": 4.2}
 ```
 
-`text` is a short snippet (about 280 characters) of each entry. With `EXEALM_API_KEY` set, a browser call to `/v1`
+`text` is a short snippet (about 280 characters) of each entry; `source` and `url` say where it came from (section 5). With `EXEALM_API_KEY` set, a browser call to `/v1`
 needs the key in `Authorization: Bearer <key>`, which a public page would expose; a public site can call `/api/chat`
 instead (no key; the same answer and sources, rate-limited), or the server can run without a key behind the rate
 limits.
 
-## 6. Heliod against the demo server
+## 7. Heliod against the demo server
 
 `/v1/chat/completions` speaks the OpenAI chat call with tool calls, as `exealm/serve_heliod.py` does
 (`experiments/agentic/DEMO.md`). In a separate Heliod home, `~/.heliod-exealm/agent/models.json`:
@@ -135,7 +165,7 @@ limits.
 HELIOD_HOME=~/.heliod-exealm heliod --model exealm/exealm-3b --tools read,bash,edit,write
 ```
 
-## 7. On the Mac Studio
+## 8. On the Mac Studio
 
 ```bash
 cd ~/exealm_work/tools_demo
@@ -146,10 +176,11 @@ cd ~/exealm_work/tools_demo
 From the laptop: `ssh -N -L 8010:127.0.0.1:8010 avneh@bilbos-mac-studio.local`, then open http://localhost:8010/.
 The 3B chat fine-tune also trains on the Studio's GPU, so answers are slower while it runs.
 
-## 8. What to say about it
+## 9. What to say about it
 
 - ExeaLM 3B: pretrained on 12.0B tokens, post-trained to read its library, then fine-tuned overnight on 2 December
   2026 as a coding agent and chat model (runs of an open model, Qwen3-30B-A3B-Instruct-2507, on small Python tasks).
 - The library on this server is the written tier: about 200,000 entries on research and code topics, written by open
-  models (DeepSeek-V4-Flash, Qwen3). The full library the benchmarks search also holds 18.8B tokens of human text.
+  models (DeepSeek-V4-Flash, Qwen3), searched together with Wikipedia and arXiv live. The full library the benchmarks
+  search also holds 18.8B tokens of human text.
 - On unseen coding tasks it passes 15%; quote that beside any demo.

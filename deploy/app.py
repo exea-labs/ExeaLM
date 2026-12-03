@@ -15,9 +15,13 @@ OpenAI-style chat call for coding harnesses (Heliod) that run their own tools.
                                 as "Authorization: Bearer <key>".
     GET  /health, /v1/models    what is loaded
 
-Questions are answered as the library post-training taught the model: the library is searched for the question
-first and the entries are put before it (--retrieve always); the model may search again before it answers (at most
---max_steps turns). One model answers one request at a time; the others wait their turn.
+Questions are answered as the library post-training taught the model: before it answers, one search step looks up
+the question in the library and on the web (deploy/websearch.py: Wikipedia and arXiv, no key needed; Brave Search or
+Tavily when BRAVE_API_KEY or TAVILY_API_KEY is set; --no_web for the library alone), keeps the best 3 of all of them
+by how many of the question's words they hold (ties to Wikipedia, then the library), and puts them before the
+question as retrieved entries (--retrieve always). The model may search again (at most --max_steps turns). It is told
+to answer directly in a few sentences grounded in the entries, decodes greedily, writes at most --max_new_tokens
+(200), and the answer is cut after its last full sentence. One model answers one request at a time.
 
 Every response carries CORS headers (Access-Control-Allow-Origin from --cors_origin, "*" by default; methods GET, POST,
 OPTIONS; headers Content-Type, Authorization) and OPTIONS preflights are answered, so a site on another origin can call
@@ -29,6 +33,7 @@ import argparse
 import collections
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -38,10 +43,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 from exealm.agent.loop import Agent  # noqa: E402
-from exealm.agent.tools import SearchTool  # noqa: E402
+from exealm.agent.tools import SearchTool, system_prompt  # noqa: E402
+from exealm.chat_format import format_entries  # noqa: E402
 from exealm.serve_heliod import CodingService  # noqa: E402
+from websearch import WebSearch, content_words  # noqa: E402
 
 NOTE = "A 3B research model trained by Exea Labs on 12B tokens; answers may be wrong."
+ANSWER_STYLE = ("Answer the question directly in a few sentences, grounded in the retrieved entries; if they do not "
+                "hold the answer, say so briefly.")
+PRIORITY = {"Wikipedia": 0, "library": 1, "arXiv": 2, "Web": 3}       # ties go to Wikipedia, then the library
 
 
 def text_of(content):
@@ -58,17 +68,85 @@ def snippet(text, n=280):
     return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + " ..."
 
 
-class RecordingSearch(SearchTool):
-    """The library search tool, remembering every entry it returned in this request (the page shows them)."""
+def clean_end(text):
+    """The answer cut after its last full sentence when the generation stopped mid-sentence (code is left whole)."""
+    t = (text or "").strip()
+    if not t or "```" in t or t[-1] in ".!?\u3002\uff01\uff1f\"')]":
+        return t
+    last = None
+    for last in re.finditer(r"[.!?\u3002\uff01\uff1f](?=\s|$)", t):
+        pass
+    if last is None:
+        return t
+    keep = last.end() >= 0.3 * len(t) or len(t) - last.end() <= 40     # never throw most of a long answer away
+    return t[:last.end()] if keep else t
 
-    def __init__(self, library, k=3, max_chars=4000):
+
+def stem(w):
+    """A word without a plain English ending, so rank, ranks and ranking match."""
+    for suf in ("ing", "ed", "es", "s"):
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            return w[:-len(suf)]
+    return w
+
+
+def word_set(text):
+    return {stem(w.rstrip(".-")) for w in re.findall(r"[\w][\w\-+.#]*", (text or "").lower())}
+
+
+def overlap(qwords, e):
+    """How many of the question's content words an entry holds (title words count half again), per question word."""
+    if not qwords:
+        return 0.0
+    q = [stem(w) for w in qwords]
+    title, body = word_set(e.get("title")), word_set((e.get("text") or "")[:4000])
+    return (sum(w in title or w in body for w in q) + 0.5 * sum(w in title for w in q)) / len(q)
+
+
+def merge(question, cands, k=3):
+    """The best k of library entries and web results for a question: most content words held, ties to Wikipedia,
+    then the library; one entry per title."""
+    q = content_words(question, n=12)
+    order = sorted(range(len(cands)), key=lambda i: (-round(overlap(q, cands[i]), 3),
+                                                     PRIORITY.get(cands[i].get("source"), 9), i))
+    out, titles = [], set()
+    for i in order:
+        t = (cands[i].get("title") or "").strip().lower()
+        if t in titles:
+            continue
+        titles.add(t)
+        out.append(cands[i])
+        if len(out) == k:
+            break
+    return out
+
+
+class MergedSearch(SearchTool):
+    """The model's search tool: the library and the web searched for the same query, merged, the best k given in the
+    retrieved-entry format the model was trained to read (exealm.chat_format.format_entries), each cut to per_entry
+    characters. Every entry given in this request is remembered for "sources"."""
+
+    def __init__(self, library=None, web=None, k=3, max_chars=4000, per_entry=1300, lib_k=5, web_k=3):
         super().__init__(library, k, max_chars)
+        self.web, self.per_entry, self.lib_k, self.web_k = web, per_entry, lib_k, web_k
         self.seen = []
 
     def run(self, arguments):
-        out = super().run(arguments)
-        self.seen.extend(self.last)
-        return out
+        q = arguments.get("query")
+        if not isinstance(q, str) or not q.strip():
+            return "error: search needs a non-empty \"query\""
+        cands = []
+        if self.library is not None:
+            cands += [dict(e, source="library", url=e.get("url")) for e in self.library.search(q, self.lib_k)]
+        if self.web is not None:
+            cands += self.web.search(q, self.web_k)
+        picked = [dict(e, text=e.get("text", "")[:self.per_entry]) for e in merge(q, cands, self.k)]
+        self.last = picked
+        self.seen.extend(picked)
+        return format_entries(picked, self.max_chars)
+
+
+RecordingSearch = MergedSearch                                   # the library alone: MergedSearch with no web
 
 
 class ChatDemo:
@@ -76,8 +154,8 @@ class ChatDemo:
     ModelBackend, or a stand-in with reply(messages) -> (message, error)) for each request."""
 
     def __init__(self, backend_factory, library=None, k=3, retrieve="always", max_steps=3, model_id="exealm-3b",
-                 lock=None, max_history=6, max_question=4000, max_tokens=512):
-        self.factory, self.library, self.k = backend_factory, library, k
+                 lock=None, max_history=6, max_question=4000, max_tokens=512, web=None, style=ANSWER_STYLE):
+        self.factory, self.library, self.k, self.web, self.style = backend_factory, library, k, web, style
         self.retrieve, self.max_steps, self.model_id = retrieve, max_steps, model_id
         self.lock = lock or threading.Lock()
         self.max_history, self.max_question, self.max_tokens = max_history, max_question, max_tokens
@@ -95,15 +173,16 @@ class ChatDemo:
             raise ValueError("the last message must be the user's question")
         question = turns[-1]["content"][:self.max_question]
         history = [dict(t, content=t["content"][:self.max_question]) for t in turns[:-1][-self.max_history:]]
-        search = RecordingSearch(self.library, self.k) if self.library is not None else None
+        search = MergedSearch(self.library, self.web, self.k) if (self.library is not None or self.web) else None
         tools = [search] if search is not None else []
+        system = system_prompt(tools) + (" " + self.style if self.style else "") if tools else (self.style or None)
         t0 = time.time()
         with self.lock:
             backend = self.factory()
             if hasattr(backend, "gen"):
                 limit = body.get("max_completion_tokens") or body.get("max_tokens")
                 backend.gen["max_new_tokens"] = min(int(limit), self.max_tokens) if limit else self.max_tokens
-            agent = Agent(backend, tools, max_steps=self.max_steps if tools else 1,
+            agent = Agent(backend, tools, system=system, max_steps=self.max_steps if tools else 1,
                           retrieve=self.retrieve if tools and self.retrieve == "always" else None)
             out = agent.run(question, messages=agent.start(question, history=history))
         answer = out["answer"]
@@ -117,8 +196,8 @@ class ChatDemo:
             keys.add(key)
             short = snippet(e.get("text"))
             sources.append(dict(rank=len(sources) + 1, title=e.get("title") or "", text=short, snippet=short,
-                                url=e.get("url")))
-        return dict(answer=(answer or "").strip(), sources=sources, steps=out["steps"], secs=round(time.time() - t0, 3))
+                                url=e.get("url"), source=e.get("source", "library")))
+        return dict(answer=clean_end(answer), sources=sources, steps=out["steps"], secs=round(time.time() - t0, 3))
 
     def complete(self, body):
         """The same answer as an OpenAI chat.completion, with "sources" beside "choices"."""
@@ -292,13 +371,15 @@ def main(argv=None):
     ap.add_argument("--library", default=None, help="entries .jsonl(.gz) (deploy/build_library.py) or an index folder")
     ap.add_argument("--topk", type=int, default=3)
     ap.add_argument("--retrieve", default="always", choices=["always", "tool"])
-    ap.add_argument("--max_steps", type=int, default=3)
+    ap.add_argument("--max_steps", type=int, default=2, help="the model's turns: it may search once more")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--dtype", default="fp32", choices=["fp32", "bf16", "fp16"],
                     help="the weights' type in memory: bf16 halves it (12 GB to 6 GB at 3B)")
     ap.add_argument("--window", type=int, default=512)
-    ap.add_argument("--max_new_tokens", type=int, default=512)
-    ap.add_argument("--temperature", type=float, default=0.3, help="chat answers; tool calls are always greedy")
+    ap.add_argument("--max_new_tokens", type=int, default=200, help="a chat answer's tokens at most")
+    ap.add_argument("--temperature", type=float, default=0.0, help="chat answers (0: greedy); tool calls are greedy")
+    ap.add_argument("--no_web", action="store_true", help="the library alone: no Wikipedia, arXiv or web search")
+    ap.add_argument("--web_timeout", type=float, default=3.0, help="seconds each web source may take")
     ap.add_argument("--top_k", type=int, default=40)
     ap.add_argument("--no_tools", action="store_true", help="refuse Heliod-style tool calls")
     ap.add_argument("--api_key", default=os.environ.get("EXEALM_API_KEY"), help="required on /v1 (not on the page)")
@@ -324,9 +405,13 @@ def main(argv=None):
     library = open_library(a.library, tok) if a.library else None
     if library is not None:
         print(f"library: {len(library):,} entries ({time.time() - t0:.0f}s)", flush=True)
+    web = None if a.no_web else WebSearch(timeout=a.web_timeout)
+    if web is not None:
+        print(f"web search: {', '.join(web.names)}", flush=True)
     lock = threading.Lock()
-    chat = ChatDemo(lambda: ModelBackend(model, tok, a.window, a.max_new_tokens, a.temperature, a.top_k), library,
-                    a.topk, a.retrieve, a.max_steps, a.model_id, lock, max_tokens=a.max_new_tokens)
+    chat = ChatDemo(lambda: ModelBackend(model, tok, a.window, a.max_new_tokens, a.temperature,
+                                         a.top_k if a.temperature > 0 else None), library,
+                    a.topk, a.retrieve, a.max_steps, a.model_id, lock, max_tokens=a.max_new_tokens, web=web)
     coding = None
     if not a.no_tools:
         coding = CodingService(lambda: ModelBackend(model, tok, a.window, 1024, 0, None), a.model_id,
@@ -334,7 +419,8 @@ def main(argv=None):
         coding.lock = lock                                   # one model, one request at a time
     info = dict(ckpt=os.path.basename(os.path.normpath(a.ckpt)), device=str(dev), dtype=a.dtype,
                 library=os.path.basename(a.library) if a.library else None,
-                entries=len(library) if library is not None else 0, tools=coding is not None)
+                entries=len(library) if library is not None else 0, tools=coding is not None,
+                web=web.names if web is not None else [])
     app = App(chat, coding, info, a.api_key, Limiter(a.rate, a.queue), cors_origin=a.cors_origin or None)
     httpd = serve(app, a.host, a.port)
     print(f"ExeaLM demo on http://{a.host}:{httpd.server_address[1]}/ ({time.time() - t0:.0f}s)", flush=True)

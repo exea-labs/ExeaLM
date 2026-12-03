@@ -35,6 +35,10 @@
   ol.sources { margin: 8px 0 0; padding-left: 22px; }
   ol.sources li { margin: 0 0 8px; font-size: 14px; }
   ol.sources b { display: block; }
+  ol.sources a { color: inherit; text-decoration: underline; text-decoration-color: var(--line); }
+  ol.sources a:hover { text-decoration-color: var(--accent); }
+  .tag { display: inline-block; font-size: 12px; color: var(--accent); border: 1px solid var(--accent-soft);
+         background: var(--accent-soft); border-radius: 6px; padding: 0 6px; margin-right: 6px; font-weight: 600; }
   ol.sources span { color: var(--muted); }
   .thinking { color: var(--muted); font-style: normal; }
   .error { color: var(--accent); }
@@ -54,7 +58,8 @@
 <main>
   <h1>ExeaLM 3B with its library</h1>
   <p class="note">A 3B research model trained by Exea Labs on 12B tokens; answers may be wrong. Before it answers, it
-    searches its library of research and code entries; the entries it read are listed under each answer.</p>
+    searches its library of research and code entries and the web (Wikipedia, arXiv); what it read is listed under
+    each answer.</p>
   <div class="examples" id="examples">
     <button type="button">How does BM25 rank documents?</button>
     <button type="button">What does the Velocity Verlet integrator conserve?</button>
@@ -102,12 +107,23 @@
     slot.answer.textContent = data.answer || "(no answer)";
     slot.box.appendChild(el("div", "meta", `${secs.toFixed(1)} s`));
     if (data.sources && data.sources.length) {
-      const d = el("details"), s = el("summary", "", `Library entries it read (${data.sources.length})`);
+      const d = el("details"), s = el("summary", "", `What it read (${data.sources.length})`);
       const ol = el("ol", "sources");
       for (const src of data.sources) {
-        const li = el("li");
-        li.appendChild(el("b", "", src.title || "(untitled entry)"));
-        li.appendChild(el("span", "", src.snippet || ""));
+        const li = el("li"), b = el("b");
+        b.appendChild(el("span", "tag", src.source || "library"));
+        const title = src.title || "(untitled entry)";
+        if (src.url && /^https?:\/\//.test(src.url)) {
+          const a = el("a", "", title);
+          a.href = src.url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          b.appendChild(a);
+        } else {
+          b.appendChild(document.createTextNode(title));
+        }
+        li.appendChild(b);
+        li.appendChild(el("span", "", src.text || src.snippet || ""));
         ol.appendChild(li);
       }
       d.appendChild(s);

@@ -58,6 +58,7 @@ def test_the_page_and_health(server):
         page = r.read().decode()
         assert r.headers.get("Content-Type").startswith("text/html")
     assert "ExeaLM 3B with its library" in page and "trained by Exea Labs on 12B tokens; answers may be wrong" in page
+    assert "Wikipedia, arXiv" in page
     with urllib.request.urlopen(f"http://127.0.0.1:{port}/health") as r:
         h = json.loads(r.read())
     assert h["ok"] and h["ckpt"] == "test" and "may be wrong" in h["note"]
