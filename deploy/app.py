@@ -52,7 +52,7 @@ from websearch import WebSearch, content_words  # noqa: E402
 NOTE = "A 3B research model trained by Exea Labs on 12B tokens; answers may be wrong."
 ANSWER_STYLE = ("Answer the question directly in a few sentences, grounded in the retrieved entries; if they do not "
                 "hold the answer, say so briefly.")
-STALL = re.compile(r"(i'?ll|i will|let me|i need to|i should|i can)\s+(use|search|look|call|run|find|check)\b"
+STALL = re.compile(r"(i['\u2019]?ll|i will|let me|i need to|i should|i can)\s+(use|search|look|call|run|find|check)\b"
                    r"[^.!?]{0,80}([:.]|$)\s*$", re.I | re.S)
 ANSWER_NOW = "Answer the question now from the retrieved entries above, in a few sentences, without a tool call."
 PRIORITY = {"Wikipedia": 0, "library": 1, "arXiv": 2, "Web": 3}       # ties go to Wikipedia, then the library
