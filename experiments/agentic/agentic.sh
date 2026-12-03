@@ -6,7 +6,8 @@
 #     bash experiments/agentic/agentic.sh smoke   # every stage on a few tasks, two GPUs, about 30 minutes
 #     bash experiments/agentic/agentic.sh run     # data (two GPUs), then a fine-tune of each 3B (a node of 4 GPUs
 #                                                 # each), then each one's evaluation on the held-out tasks
-# DATA=<job id>: the data job is already submitted; start the fine-tunes after it.
+# DATA=<job id>: the data job is already submitted; start the fine-tunes after it. STEPS=<n>: train this many steps
+# (default: train_one.sh's one pass over the training file).
 #
 # Both 3Bs start from their library post-trained checkpoints (ragpost_*_3b_final) and get the same data, steps and
 # settings, so the comparison is the architecture's. The teacher's own pass rate on the same held-out tasks is the
@@ -80,7 +81,7 @@ run)
     cp $A/sft_v1/teacher_heldout.report.json results/agentic/teacher_heldout_report.json")
   for m in exealm qwen; do
     t=$(node agentic-train-$m 04:00:00 "afterok:$j1" \
-      "bash experiments/agentic/train_one.sh $m $A/sft_v1 $A/runs/agentic_${m}_3b")
+      "${STEPS:+STEPS=$STEPS }bash experiments/agentic/train_one.sh $m $A/sft_v1 $A/runs/agentic_${m}_3b")
     e=$(node agentic-eval-$m 03:00:00 "afterok:$t" \
       "bash experiments/agentic/eval_one.sh $A/runs/agentic_${m}_3b $A/tasks.jsonl $A/eval_${m}_3b.jsonl && \
        cp $A/eval_${m}_3b.jsonl.report.json results/agentic/eval_${m}_3b_report.json")
