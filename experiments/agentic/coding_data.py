@@ -100,6 +100,16 @@ writing files outside the project folder, no input(). Imports in tests work when
 (put an empty conftest.py at the root). The tests must fail on the starting files and pass with the solution."""
 
 
+REPAIR_PROMPT = """I ran your task. {what}
+
+The test output was:
+{tail}
+
+Fix the task so that the tests fail on the starting files and pass with the solution: correct the solution, the tests
+or the starting files, whichever is wrong. Keep the same theme and kind. Reply with the whole task again as JSON in
+one ```json block, with the same keys."""
+
+
 # --------------------------------------------------------------------------------------------------------- teacher
 class Teacher:
     """vLLM's offline engine with the chat template; chat(conversations, tools) -> texts."""
@@ -162,6 +172,27 @@ def parse_task(text):
         return None
     if not any(is_test(p) for p in t["files"]) and not t["hidden_tests"]:
         return None
+    return normalize_task(t)
+
+
+def normalize_task(t):
+    """Hidden tests as the teacher often writes them: a snippet meant to follow the visible test file (same path), or
+    a file that uses the names the visible tests import. The first is appended to the visible file; the second gets
+    the visible tests' import lines."""
+    imports = []
+    for p, c in t["files"].items():
+        if is_test(p):
+            for line in c.split("\n"):
+                if re.match(r"(import|from)\s+\S+", line) and line not in imports:
+                    imports.append(line)
+    hidden = {}
+    for p, c in t["hidden_tests"].items():
+        if p in t["files"]:
+            hidden[p] = t["files"][p].rstrip("\n") + "\n\n\n" + c
+        else:
+            missing = [line for line in imports if line not in c]
+            hidden[p] = ("\n".join(missing) + "\n\n" if missing else "") + c
+    t["hidden_tests"] = hidden
     return t
 
 
@@ -228,8 +259,8 @@ def tasks_stage(a):
                for th, k, v in seeds]
     texts = teacher.chat(prompts, temperature=0.9, max_tokens=6144)
     print(f"{len(texts)} tasks written ({time.time() - t0:.0f}s)", flush=True)
-    kept, why, titles, cand = [], {}, set(), []
-    for (th, k, v), text in zip(seeds, texts):
+    kept, why, titles, cand, repaired = [], {}, set(), [], 0
+    for j, ((th, k, v), text) in enumerate(zip(seeds, texts)):
         t = parse_task(text)
         if t is None:
             why["parse"] = why.get("parse", 0) + 1
@@ -238,12 +269,37 @@ def tasks_stage(a):
             why["duplicate"] = why.get("duplicate", 0) + 1
             continue
         titles.add(t["title"].strip().lower())
-        cand.append(((th, k, v), t))
+        cand.append(((th, k, v), t, j))
     with ThreadPoolExecutor(a.workers) as pool:
         checks = list(pool.map(lambda c: check_task(c[1], a.python_bin, a.scratch), cand))
     print(f"{len(cand)} parsed, {sum(c[0] for c in checks)} pass their check ({time.time() - t0:.0f}s)", flush=True)
+    if a.repair:                                       # one round: show the teacher the failing tests
+        bad = [i for i, c in enumerate(checks) if not c[0]]
+        convs = [prompts[cand[i][2]] + [dict(role="assistant", content=texts[cand[i][2]]), dict(
+            role="user", content=REPAIR_PROMPT.format(
+                what="The tests passed on the starting files, so they do not test the change."
+                if checks[i][1].startswith("the tests pass") else "With your solution, the tests failed.",
+                tail=checks[i][2][-1500:]))] for i in bad]
+        fixed = teacher.chat(convs, temperature=0.3, max_tokens=6144) if convs else []
+        redo = []
+        for i, text in zip(bad, fixed):
+            t = parse_task(text)
+            if t is not None:
+                redo.append((i, t))
+        with ThreadPoolExecutor(a.workers) as pool:
+            again = list(pool.map(lambda r: check_task(r[1], a.python_bin, a.scratch), redo))
+        n_fixed = 0
+        for (i, t), c in zip(redo, again):
+            if c[0]:
+                t["title"] = cand[i][1]["title"]              # the same task: its held-out side does not move
+                cand[i] = (cand[i][0], t, cand[i][2])
+                checks[i] = c
+                n_fixed += 1
+        repaired = n_fixed
+        print(f"repair: {len(bad)} sent back, {len(redo)} parsed, {n_fixed} now pass ({time.time() - t0:.0f}s)",
+              flush=True)
     rejects = []
-    for ((th, k, v), t), (ok, reason, tail) in zip(cand, checks):
+    for ((th, k, v), t, _), (ok, reason, tail) in zip(cand, checks):
         if not ok:
             why[reason] = why.get(reason, 0) + 1
             rejects.append(dict(title=t["title"], theme=th, kind=k, reason=reason, tests=tail))
@@ -253,7 +309,8 @@ def tasks_stage(a):
         kept.append(t)
     write_jsonl(a.out, kept)
     write_jsonl(a.out + ".rejects.jsonl", rejects)
-    rep = dict(written=len(texts), kept=len(kept), heldout=sum(t["heldout"] for t in kept), dropped=why,
+    rep = dict(written=len(texts), kept=len(kept), repaired=repaired, heldout=sum(t["heldout"] for t in kept),
+               dropped=why,
                by_kind={k: sum(t["kind"] == k for t in kept) for k in KINDS}, secs=round(time.time() - t0))
     json.dump(rep, open(a.out + ".report.json", "w"), indent=1)
     print(json.dumps(rep), flush=True)
@@ -448,6 +505,7 @@ def main(argv=None):
     t.add_argument("--teacher", required=True)
     t.add_argument("--variants", type=int, default=12)
     t.add_argument("--n", type=int, default=0, help="at most this many prompts")
+    t.add_argument("--repair", type=int, default=1, help="1: send a failing task back once with its test output")
     t.add_argument("--mem", type=float, default=0.85)
     t.add_argument("--tp", type=int, default=1, help="GPUs the teacher is split over")
     r = sub.add_parser("rollout")

@@ -208,3 +208,41 @@ def test_rollout_sft_and_eval_with_stand_ins(tmp_path, monkeypatch):
 @pytest.mark.parametrize("cmd", ["python -m pytest -q", "ls -la tests", "grep -n def calc.py | head -3"])
 def test_ordinary_commands_pass_the_check(cmd):
     assert K.check_command(cmd) is None
+
+
+def test_hidden_tests_get_the_visible_imports_or_join_the_visible_file():
+    t = D.normalize_task(dict(TASK, hidden_tests={"tests/test_more.py": "def test_neg():\n    assert add(-1, 1) == 0\n",
+                                                  "tests/test_calc.py": "def test_zero():\n    assert add(0, 0) == 0\n"}))
+    assert t["hidden_tests"]["tests/test_more.py"].startswith("from calc import add\n\ndef test_neg")
+    joined = t["hidden_tests"]["tests/test_calc.py"]
+    assert joined.startswith(TEST.rstrip("\n")) and joined.endswith("def test_zero():\n    assert add(0, 0) == 0\n")
+
+
+def test_a_failing_task_is_repaired_once(tmp_path, monkeypatch):
+    broken = dict(TASK, solution={"calc.py": "def add(a, b):\n    return a * b\n"})      # the reference is wrong
+
+    class Writer:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def chat(self, convs, temperature=0.7, max_tokens=2048, tools=None):
+            out = []
+            for c in convs:
+                if len(c) == 1:
+                    out.append("```json\n" + json.dumps(broken) + "\n```")
+                else:
+                    assert "With your solution, the tests failed." in c[-1]["content"] and "assert" in c[-1]["content"]
+                    out.append("```json\n" + json.dumps(dict(TASK, title="Renamed")) + "\n```")
+            return out
+
+    monkeypatch.setattr(D, "Teacher", Writer)
+    out = tmp_path / "tasks.jsonl"
+    D.main(["tasks", "--teacher", "stand-in", "--n", "1", "--python_bin", PY, "--scratch", str(tmp_path),
+            "--workers", "2", "--out", str(out)])
+    rep = json.load(open(str(out) + ".report.json"))
+    assert rep["kept"] == 1 and rep["repaired"] == 1 and rep["dropped"] == {}
+    assert D.read_jsonl(str(out))[0]["title"] == "Add two numbers"                     # the title is kept
+    D.main(["tasks", "--teacher", "stand-in", "--n", "1", "--repair", "0", "--python_bin", PY, "--scratch",
+            str(tmp_path), "--workers", "2", "--out", str(out)])
+    assert json.load(open(str(out) + ".report.json"))["dropped"] == {"the reference fails": 1}
+

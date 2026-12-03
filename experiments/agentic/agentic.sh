@@ -60,9 +60,10 @@ tasks)   # the task-writing stage alone on 60 prompts, with its rejects, to chec
 run)
   j1=${DATA:-}
   [ -n "$j1" ] || j1=$(one agentic-data 06:00:00 "" vllm "set -e; \
-    $D tasks --teacher $TEACHER --tp 2 --python_bin $PYBIN --scratch \$S/w --workers 22 --out $A/tasks.jsonl; \
-    $D rollout --teacher $TEACHER --tp 2 --tasks $A/tasks.jsonl --split all --python_bin $PYBIN --scratch \$S/w \
-      --workers 22 --out $A/runs_teacher.jsonl; \
+    $D tasks --teacher $TEACHER --tp 2 --variants 16 --python_bin $PYBIN --scratch \$S/w --workers 22 \
+      --out $A/tasks.jsonl; \
+    $D rollout --teacher $TEACHER --tp 2 --tasks $A/tasks.jsonl --split all --samples 2 --python_bin $PYBIN \
+      --scratch \$S/w --workers 22 --out $A/runs_teacher.jsonl; \
     $D sft --runs $A/runs_teacher.jsonl --chat $CHAT --chat_ratio 1 --repeat 2 --out $A/sft_v1; \
     cp $A/tasks.jsonl.report.json results/agentic/tasks_report.json; \
     cp $A/runs_teacher.jsonl.report.json results/agentic/teacher_all_report.json; \
