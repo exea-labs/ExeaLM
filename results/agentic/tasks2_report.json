@@ -1,0 +1,18 @@
+{
+ "written": 4896,
+ "kept": 624,
+ "repaired": 217,
+ "heldout": 72,
+ "dropped": {
+  "parse": 271,
+  "duplicate": 1170,
+  "the reference fails": 2564,
+  "the tests pass on the starting files": 267
+ },
+ "by_kind": {
+  "implement": 212,
+  "fix": 210,
+  "feature": 202
+ },
+ "secs": 2643
+}

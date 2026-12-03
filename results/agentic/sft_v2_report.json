@@ -1,0 +1,10 @@
+{
+ "passing_runs": 1426,
+ "test_steps_added": 1293,
+ "ran_tests": 1330,
+ "train_conversations": 1398,
+ "repeat": 2,
+ "chat_rows": 419,
+ "val": 28,
+ "steps_mean": 3.9
+}

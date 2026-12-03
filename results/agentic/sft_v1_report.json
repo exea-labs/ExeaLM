@@ -1,0 +1,8 @@
+{
+ "passing_runs": 745,
+ "train_conversations": 731,
+ "repeat": 2,
+ "chat_rows": 731,
+ "val": 14,
+ "steps_mean": 3.0
+}

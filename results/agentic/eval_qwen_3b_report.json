@@ -1,0 +1,22 @@
+{
+ "runs": 68,
+ "passed": 0.0441,
+ "finished": 0.8529,
+ "steps_mean": 4.68,
+ "valid_calls": 0.8428,
+ "by_kind": {
+  "implement": {
+   "runs": 22,
+   "passed": 1
+  },
+  "fix": {
+   "runs": 19,
+   "passed": 1
+  },
+  "feature": {
+   "runs": 27,
+   "passed": 1
+  }
+ },
+ "secs": 0
+}
