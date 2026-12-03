@@ -15,7 +15,9 @@ size, answering from its own weights? And, beside it: what is the same evidence 
 Our 3B answers zero-shot: its library post-training taught it this question-and-answer format, which the base 9B never
 saw. The first version of this script scored the 9B's first line, which was empty for 95% of HotpotQA questions (the
 9B starts its answer on a new line); every 9B answer is now its first non-empty line. Our 3B's first line is empty
-for 1 or 2 questions a set, so the rule is the same in effect.
+for 1 or 2 questions a set, so the rule is the same in effect. Qwen3.5-9B-Base also opens many answers with
+"<think>" (it was trained to reason before answering) and cannot finish in 48 tokens; the second run scored those as
+empty (HotpotQA, three examples: 3.9 F1), so the think tags are now forbidden and it answers directly.
 
 The arm is fixed before the 9B is run, one for every set: ce_top2, the re-ranker's top 2 (sections 39 and 40). Every
 answer is the first line of a greedy continuation of at most 48 tokens, scored with text_rag.f1_em against the same
@@ -157,7 +159,7 @@ def main(argv=None):
     build(rows, ours, a.arm, ntok, a.window, a.answer_room, shots)
     from vllm import LLM, SamplingParams
     llm = LLM(model=a.model, dtype="bfloat16", max_model_len=4096, gpu_memory_utilization=a.gpu_mem)
-    sp = SamplingParams(temperature=0, max_tokens=a.answer_tokens)
+    sp = SamplingParams(temperature=0, max_tokens=a.answer_tokens, bad_words=["<think>", "</think>"])
     arms = ("none0", "none", "same")
     outs = llm.generate([r[f"prompt_{x}"] for x in arms for r in rows], sp)
     texts = [first_line(o.outputs[0].text) for o in outs]
