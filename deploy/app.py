@@ -154,6 +154,45 @@ ABOUT_ME = re.compile(r"\b(who|what)\s+(are|r)\s+(you|u)\b|\b(built|made|created
 YOU = re.compile(r"\b(you|u|yours|yourself|your)\b", re.I)
 
 
+TASK_VERB = re.compile(r"\b(explain|write|implement|code up|show me|give me|describe|compute|solve|summari[sz]e|"
+                       r"translate|define|derive|prove|list|compare \w+ (and|with|to) \w+)\b", re.I)
+GENERIC = {"you", "your", "yours", "yourself", "are", "can", "could", "would", "will", "have", "has", "does", "did",
+           "what", "who", "how", "why", "when", "where", "which", "the", "and", "for", "with", "that", "this", "any",
+           "really", "actually", "tell", "about", "like", "much", "many", "some", "able", "there", "kind", "sort"}
+ABOUT_PICK = [   # (words in a question about the model, the two About entries that answer it), the first match wins
+    (r"qwen|llama|gpt|claude|compare|better|benchmark|score|beat|9b|bigger|vs\b|versus",
+     ["ExeaLM 3B against Qwen3.5-9B", "ExeaLM 3B (this model)"]),
+    (r"cod(e|ing)|program|agent|heliod|tool|python|debug", ["ExeaLM as a coding agent", "What ExeaLM can do"]),
+    (r"librar|data|know|search|source|wikipedia|arxiv|remember|learn",
+     ["The ExeaLM library", "ExeaLM 3B (this model)"]),
+    (r"who|made|built|creat|company|lab|team|fund|open|exea labs|behind", ["Exea Labs", "ExeaLM 3B (this model)"]),
+    (r"can you|able|help|do for|use you|good at|limit|wrong|weak", ["What ExeaLM can do", "ExeaLM 3B (this model)"]),
+    (r"", ["ExeaLM 3B (this model)", "What ExeaLM can do"]),
+]
+
+
+def about_me(question):
+    """Whether a question is about the model itself ("Who built you?", "Do you have a library?", "Are you better
+    than GPT-4?") rather than a task put to it ("Can you explain BM25?")."""
+    q = question or ""
+    if ABOUT_ME.search(q) or re.search(r"\bexea", q, re.I):
+        return True
+    if not YOU.search(q) or TASK_VERB.search(q):
+        return False
+    words = [w for w in re.findall(r"[a-z][a-z0-9+#.\-]*", q.lower()) if len(w) > 2 and w not in GENERIC]
+    return len(words) <= 4
+
+
+def about_pick(question, about):
+    """The two About entries that answer a question about the model, by its words (the re-ranker scores a question
+    that says "you" low against entries that say "ExeaLM"); experiments/agentic/chat_data.py trains on the same pick."""
+    by_title = {e["title"]: e for e in about or []}
+    for pattern, titles in ABOUT_PICK:
+        if re.search(pattern, (question or "").lower()):
+            return [dict(title=t, text=by_title[t]["text"], source="library") for t in titles if t in by_title]
+    return []
+
+
 def search_query(question):
     """The question as searched: a question about the model itself ("Who built you?") is searched as one about
     ExeaLM, so its library entries about itself are found; any other question as it is."""
@@ -293,8 +332,10 @@ class MergedSearch(SearchTool):
     without one, the best k entries by the question's words held. Every entry given in this request is remembered for
     "sources"."""
 
-    def __init__(self, library=None, web=None, k=3, max_chars=4000, per_entry=1300, lib_k=5, web_k=3, reranker=None):
+    def __init__(self, library=None, web=None, k=3, max_chars=4000, per_entry=1300, lib_k=5, web_k=3, reranker=None,
+                 about=None):
         super().__init__(library, k, max_chars)
+        self.about = about or []
         self.web, self.per_entry, self.lib_k, self.web_k = web, per_entry, lib_k, web_k
         self.reranker = reranker
         if reranker is not None:
@@ -306,6 +347,14 @@ class MergedSearch(SearchTool):
         q = arguments.get("query")
         if not isinstance(q, str) or not q.strip():
             return "error: search needs a non-empty \"query\""
+        if self.about and about_me(q):                          # about the model: its About entries, no search
+            picked = [dict(e, text=e["text"][:self.per_entry]) for e in about_pick(q, self.about)][:self.k]
+            print("search: about the model ->", "; ".join(e["title"] for e in picked), flush=True)
+            self.last = picked
+            self.seen.extend(picked)
+            if self.on_found is not None:
+                self.on_found(picked)
+            return format_entries(picked, self.max_chars)
         q = search_query(q)
         t0 = time.time()
         cands = []
@@ -461,9 +510,9 @@ class ChatDemo:
 
     def __init__(self, backend_factory, library=None, k=3, retrieve="always", max_steps=3, model_id="exealm-3b",
                  lock=None, max_history=6, max_question=4000, max_tokens=512, web=None, style=ANSWER_STYLE,
-                 reranker=None, default_tokens=None):
+                 reranker=None, default_tokens=None, about=None):
         self.factory, self.library, self.k, self.web, self.style = backend_factory, library, k, web, style
-        self.reranker = reranker
+        self.reranker, self.about = reranker, about
         self.default_tokens = min(default_tokens or max_tokens, max_tokens)
         self.retrieve, self.max_steps, self.model_id = retrieve, max_steps, model_id
         self.lock = lock or threading.Lock()
@@ -482,7 +531,7 @@ class ChatDemo:
             raise ValueError("the last message must be the user's question")
         question = turns[-1]["content"][:self.max_question]
         history = [dict(t, content=t["content"][:self.max_question]) for t in turns[:-1][-self.max_history:]]
-        search = (MergedSearch(self.library, self.web, self.k, reranker=self.reranker)
+        search = (MergedSearch(self.library, self.web, self.k, reranker=self.reranker, about=self.about)
                   if (self.library is not None or self.web) else None)
         tools = [search] if search is not None else []
         if search is not None and on_event is not None:
@@ -776,6 +825,8 @@ def main(argv=None):
     ap.add_argument("--temperature", type=float, default=0.0, help="chat answers (0: greedy); tool calls are greedy")
     ap.add_argument("--no_web", action="store_true", help="the library alone: no Wikipedia, arXiv or web search")
     ap.add_argument("--web_timeout", type=float, default=3.0, help="seconds each web source may take")
+    ap.add_argument("--about", default=os.path.join(HERE, "about_entries.jsonl"),
+                    help="facts about the model (title, text per line), read for questions about it; '' for none")
     ap.add_argument("--reranker", default=os.environ.get("EXEALM_RERANKER"),
                     help="a cross-encoder (BAAI/bge-reranker-v2-m3, as in the benchmarks) to pick the best paragraphs "
                     "of the library and web results; needs transformers. Without it, the question's words decide")
@@ -817,7 +868,8 @@ def main(argv=None):
     chat = ChatDemo(lambda: Backend(model, tok, a.window, a.max_new_tokens, a.temperature,
                                     a.top_k if a.temperature > 0 else None), library,
                     a.topk, a.retrieve, a.max_steps, a.model_id, lock, max_tokens=a.max_new_tokens, web=web,
-                    reranker=reranker, default_tokens=a.default_tokens)
+                    reranker=reranker, default_tokens=a.default_tokens,
+                    about=[json.loads(x) for x in open(a.about, encoding="utf-8") if x.strip()] if a.about else None)
     coding = None
     if not a.no_tools:
         coding = CodingService(lambda: ModelBackend(model, tok, a.window, 1024, 0, None), a.model_id,

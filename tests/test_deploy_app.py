@@ -361,3 +361,19 @@ class _Fixed:
 
     def feed(self, ids):
         self.n += len(ids)
+
+
+def test_questions_about_the_model_get_its_about_entries():
+    for q in ("Who built you?", "Do you have a library of tools or functions?", "Are you better than GPT-4?",
+              "are you open source", "What is ExeaLM?", "what are your limits?"):
+        assert A.about_me(q), q
+    for q in ("Can you explain BM25?", "Can you write a Python function that checks palindromes?",
+              "How does BM25 rank documents?", "What is the capital of Australia?"):
+        assert not A.about_me(q), q
+    about = [dict(title=t, text=t + " text") for t in ("ExeaLM 3B (this model)", "ExeaLM 3B against Qwen3.5-9B",
+                                                        "The ExeaLM library", "Exea Labs", "What ExeaLM can do",
+                                                        "ExeaLM as a coding agent")]
+    assert [e["title"] for e in A.about_pick("How do you compare to Qwen?", about)][0] == "ExeaLM 3B against Qwen3.5-9B"
+    s = A.MergedSearch(None, None, k=2, about=about)
+    out = s.run(dict(query="Who built you?"))
+    assert "Exea Labs" in out and [e["title"] for e in s.seen] == ["Exea Labs", "ExeaLM 3B (this model)"]
