@@ -96,7 +96,30 @@ then `sudo systemctl reload caddy`, and point the name's DNS A record at the ser
 `/api/chat` on the same name. One model answers one question at a time (a few seconds to a minute each); the server
 refuses more than 12 questions a minute from one address (`--rate`) and more than 8 waiting at once (`--queue`).
 
-## 5. Heliod against the demo server
+## 5. Calling it from another site
+
+A separate site (for example a static page on another domain) can call the API from visitors' browsers. Every
+response carries CORS headers, and OPTIONS preflights are answered:
+
+- `Access-Control-Allow-Origin`: `--cors_origin` (or `EXEALM_CORS_ORIGIN`), `*` by default; set it to the site's
+  origin, such as `https://exealabs.org`, to allow only that site, or to `''` for no CORS headers;
+- `Access-Control-Allow-Methods: GET, POST, OPTIONS` and `Access-Control-Allow-Headers: Content-Type, Authorization`.
+
+A chat answer (no `tools` in the request) comes back as an OpenAI `chat.completion` with the library entries the model
+read beside `choices`:
+
+```json
+{"object": "chat.completion", "choices": [{"index": 0, "message": {"role": "assistant", "content": "..."},
+  "finish_reason": "stop"}],
+ "sources": [{"rank": 1, "title": "BM25", "text": "BM25 ranks documents by ...", "url": null}], "secs": 4.2}
+```
+
+`text` is a short snippet (about 280 characters) of each entry. With `EXEALM_API_KEY` set, a browser call to `/v1`
+needs the key in `Authorization: Bearer <key>`, which a public page would expose; a public site can call `/api/chat`
+instead (no key; the same answer and sources, rate-limited), or the server can run without a key behind the rate
+limits.
+
+## 6. Heliod against the demo server
 
 `/v1/chat/completions` speaks the OpenAI chat call with tool calls, as `exealm/serve_heliod.py` does
 (`experiments/agentic/DEMO.md`). In a separate Heliod home, `~/.heliod-exealm/agent/models.json`:
@@ -112,7 +135,7 @@ refuses more than 12 questions a minute from one address (`--rate`) and more tha
 HELIOD_HOME=~/.heliod-exealm heliod --model exealm/exealm-3b --tools read,bash,edit,write
 ```
 
-## On the Mac Studio
+## 7. On the Mac Studio
 
 ```bash
 cd ~/exealm_work/tools_demo
@@ -123,7 +146,7 @@ cd ~/exealm_work/tools_demo
 From the laptop: `ssh -N -L 8010:127.0.0.1:8010 avneh@bilbos-mac-studio.local`, then open http://localhost:8010/.
 The 3B chat fine-tune also trains on the Studio's GPU, so answers are slower while it runs.
 
-## What to say about it
+## 8. What to say about it
 
 - ExeaLM 3B: pretrained on 12.0B tokens, post-trained to read its library, then fine-tuned overnight on 2 December
   2026 as a coding agent and chat model (runs of an open model, Qwen3-30B-A3B-Instruct-2507, on small Python tasks).

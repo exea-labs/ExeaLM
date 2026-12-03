@@ -9,7 +9,8 @@ OpenAI-style chat call for coding harnesses (Heliod) that run their own tools.
                                 limited per address (--rate requests a minute) and in total (--queue waiting at once)
     POST /v1/chat/completions   OpenAI-style. With a non-empty "tools" list, Heliod-style tool calls
                                 (exealm/serve_heliod.py: the model calls read, bash, edit or write and the client runs
-                                them); without, an answer with the library, its entries under "sources". "stream":
+                                them); without, an answer with the library, the entries it read beside "choices" as
+                                "sources": [{"title", "text" (a short snippet), "rank", "url"}]. "stream":
                                 true sends the same turn as server-sent events. --api_key, if given, is required here
                                 as "Authorization: Bearer <key>".
     GET  /health, /v1/models    what is loaded
@@ -17,6 +18,10 @@ OpenAI-style chat call for coding harnesses (Heliod) that run their own tools.
 Questions are answered as the library post-training taught the model: the library is searched for the question
 first and the entries are put before it (--retrieve always); the model may search again before it answers (at most
 --max_steps turns). One model answers one request at a time; the others wait their turn.
+
+Every response carries CORS headers (Access-Control-Allow-Origin from --cors_origin, "*" by default; methods GET, POST,
+OPTIONS; headers Content-Type, Authorization) and OPTIONS preflights are answered, so a site on another origin can call
+/v1/chat/completions from the browser.
 
 It listens on 127.0.0.1 unless --host says otherwise: put a reverse proxy with HTTPS in front of it (deploy/README.md).
 """
@@ -110,7 +115,8 @@ class ChatDemo:
             if key in keys:
                 continue
             keys.add(key)
-            sources.append(dict(rank=len(sources) + 1, title=e.get("title") or "", snippet=snippet(e.get("text")),
+            short = snippet(e.get("text"))
+            sources.append(dict(rank=len(sources) + 1, title=e.get("title") or "", text=short, snippet=short,
                                 url=e.get("url")))
         return dict(answer=(answer or "").strip(), sources=sources, steps=out["steps"], secs=round(time.time() - t0, 3))
 
@@ -167,8 +173,12 @@ class Limiter:
 
 
 class App:
-    def __init__(self, chat, coding=None, info=None, api_key=None, limiter=None, page=None):
+    """cors_origin: the Access-Control-Allow-Origin of every response ("*": any site may call the API from a
+    browser; a site's origin to allow only that one; None or "" for no CORS headers)."""
+
+    def __init__(self, chat, coding=None, info=None, api_key=None, limiter=None, page=None, cors_origin="*"):
         self.chat, self.coding, self.info, self.api_key = chat, coding, info or {}, api_key
+        self.cors_origin = cors_origin
         self.limiter = limiter or Limiter()
         self.page = page if page is not None else open(os.path.join(HERE, "static", "index.html"), "rb").read()
 
@@ -184,8 +194,24 @@ def make_handler(app):
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("X-Content-Type-Options", "nosniff")
+            self._cors()
             self.end_headers()
             self.wfile.write(data)
+
+        def _cors(self):
+            if app.cors_origin:
+                self.send_header("Access-Control-Allow-Origin", app.cors_origin)
+                self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+                self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+                if app.cors_origin != "*":
+                    self.send_header("Vary", "Origin")
+
+        def do_OPTIONS(self):                                  # a browser's preflight before a cross-site POST
+            self.send_response(204)
+            self._cors()
+            self.send_header("Access-Control-Max-Age", "600")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
 
         def _error(self, code, message):
             self._send(code, dict(error=dict(message=message, code=code)))
@@ -276,6 +302,8 @@ def main(argv=None):
     ap.add_argument("--top_k", type=int, default=40)
     ap.add_argument("--no_tools", action="store_true", help="refuse Heliod-style tool calls")
     ap.add_argument("--api_key", default=os.environ.get("EXEALM_API_KEY"), help="required on /v1 (not on the page)")
+    ap.add_argument("--cors_origin", default=os.environ.get("EXEALM_CORS_ORIGIN", "*"),
+                    help="Access-Control-Allow-Origin: * (any site), a site such as https://exealabs.org, or '' (none)")
     ap.add_argument("--rate", type=int, default=12, help="questions a minute from one address")
     ap.add_argument("--queue", type=int, default=8, help="requests waiting or running at once")
     ap.add_argument("--model_id", default="exealm-3b")
@@ -307,7 +335,7 @@ def main(argv=None):
     info = dict(ckpt=os.path.basename(os.path.normpath(a.ckpt)), device=str(dev), dtype=a.dtype,
                 library=os.path.basename(a.library) if a.library else None,
                 entries=len(library) if library is not None else 0, tools=coding is not None)
-    app = App(chat, coding, info, a.api_key, Limiter(a.rate, a.queue))
+    app = App(chat, coding, info, a.api_key, Limiter(a.rate, a.queue), cors_origin=a.cors_origin or None)
     httpd = serve(app, a.host, a.port)
     print(f"ExeaLM demo on http://{a.host}:{httpd.server_address[1]}/ ({time.time() - t0:.0f}s)", flush=True)
     try:

@@ -150,3 +150,30 @@ def test_export_to_a_bf16_release_folder_that_loads(tmp_path):
     with torch.no_grad():
         a, b = model(x)[0], loaded(x)[0]
     assert (a - b).abs().max() < 0.1 * a.abs().max() + 0.05                # bf16 weights: close, not equal
+
+
+def test_cors_preflight_headers_and_sources_for_another_site(server):
+    app, port = server
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", method="OPTIONS",
+                                 headers={"Origin": "https://site.example", "Access-Control-Request-Method": "POST"})
+    with urllib.request.urlopen(req) as r:
+        assert r.status == 204 and r.headers["Access-Control-Allow-Origin"] == "*"
+        assert r.headers["Access-Control-Allow-Methods"] == "GET, POST, OPTIONS"
+        assert r.headers["Access-Control-Allow-Headers"] == "Content-Type, Authorization"
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", headers={
+        "Content-Type": "application/json", "Origin": "https://site.example"},
+        data=json.dumps(dict(messages=[dict(role="user", content="What is BM25?")])).encode())
+    with urllib.request.urlopen(req) as r:
+        assert r.headers["Access-Control-Allow-Origin"] == "*"
+        body = json.loads(r.read())
+    src = body["sources"][0]
+    assert src["title"] == "BM25" and src["text"].startswith("BM25 ranks documents") and "choices" in body
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/health") as r:
+        assert r.headers["Access-Control-Allow-Origin"] == "*"
+    app.cors_origin = "https://site.example"
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/health") as r:
+        assert r.headers["Access-Control-Allow-Origin"] == "https://site.example" and r.headers["Vary"] == "Origin"
+    app.cors_origin = None
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/health") as r:
+        assert r.headers.get("Access-Control-Allow-Origin") is None
+
