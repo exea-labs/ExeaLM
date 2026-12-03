@@ -7,6 +7,7 @@
 #                                             # text_rag.py on the 0.5B and the 3B with arms chain_auto (main),
 #                                             # chain_top2 and chain_top3; every other arm reused from the runs that
 #                                             # set the bars (text_rag_<model>_topk)
+#     bash experiments/gate/chain.sh smoke    # every stage below on a few questions (outputs in $G/smoke)
 #     bash experiments/gate/chain.sh gate     # the gate over chains (experiments/gate/chain_gate.py): candidate sets
 #                                             # and the 0.5B reader's labels on the odd half of the train documents
 #                                             # (the selector trained on the even half) and on the evaluation sets,
@@ -41,7 +42,7 @@ one() {   # one <name> <time> <dependency or ""> <command>: one GPU of the share
     --cpus-per-task=8 --mem=120G -t "$2" ${3:+-d "$3"} -J "exealm-$1" -o "logs/expanse/%x-%j.out" --wrap "$VLLM; $4"
 }
 
-case ${1:?"setup, run or gate"} in
+case ${1:?"setup, smoke, run or gate"} in
 setup)
   export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 ARROW_NUM_THREADS=1   # the login node's limits
   source experiments/expanse/env.sh
@@ -73,6 +74,30 @@ run)
   done
   echo "training: $j1   orders: $j2"
   echo "then: SELECTOR=$j1 CHAINEVAL=$evals bash experiments/gate/chain.sh gate"
+  ;;
+smoke)   # every stage on a few questions, outputs under $G/smoke, about 30 minutes on one GPU
+  S=$G/smoke
+  mkdir -p $S
+  CG="python experiments/gate/chain_gate.py"
+  TR="python experiments/baseline/text_rag.py run --pools $EVAL --limit 20 --sets $SETS --reranker $CE --ckpts $READER"
+  j=$(one chain-smoke 01:00:00 "" "set -e; python experiments/gate/chain.py train --pools $TRAIN_POOLS --docs even \
+      --limit 60 --every 5 --reranker $CE --init $CE --out $S/chain --log $S/chain_train.json; \
+    python experiments/gate/chain.py order --pools $EVAL --limit 20 --reranker $CE --chain $S/chain \
+      --out $S/orders_chain.jsonl; \
+    $TR --arms chain_auto,chain_top2 --orders chain=$S/orders_chain.jsonl --reuse $E/text_rag_500m_topk.jsonl \
+      --reuse_json results/expanse/text_rag_500m_topk.json --out $S/chain_500m.json --rows_out $S/chain_500m_rows.jsonl; \
+    $CG cands --pools $TRAIN_POOLS --docs odd --limit 30 --reranker $CE --chain $S/chain --out $S/cg_train_cands.jsonl; \
+    $CG label --cands $S/cg_train_cands.jsonl --ckpt $READER --out $S/cg_train_labels.jsonl; \
+    $CG cands --pools $EVAL --limit 20 --reranker $CE --chain $S/chain --out $S/cg_eval_cands.jsonl; \
+    $CG label --cands $S/cg_eval_cands.jsonl --ckpt $READER --out $S/cg_eval_labels.jsonl; \
+    $CG train --labels $S/cg_train_labels.jsonl --init $S/chain --every 5 --out $S/cgate --log $S/cgate_train.json; \
+    $CG order --rows $S/cg_eval_cands.jsonl --pick gate --gate $S/cgate --out $S/orders_cgate.jsonl; \
+    $CG order --rows $S/cg_eval_labels.jsonl --pick labels --out $S/orders_chind.jsonl; \
+    $TR --arms cgate_auto,chind_auto --orders chain=$S/orders_chain.jsonl cgate=$S/orders_cgate.jsonl \
+      chind=$S/orders_chind.jsonl --compare cgate_auto/chain_auto --reuse $S/chain_500m_rows.jsonl \
+      --reuse_json $S/chain_500m.json --out $S/cgate_500m.json --rows_out $S/cgate_500m_rows.jsonl; \
+    echo smoke passed")
+  echo "smoke: $j"
   ;;
 gate)
   if [ -z "${SELECTOR:-}" ]; then
@@ -106,6 +131,6 @@ gate)
   echo "candidates and labels: $j1   training and orders: $j2"
   ;;
 *)
-  echo "setup, run or gate"; exit 1
+  echo "setup, smoke, run or gate"; exit 1
   ;;
 esac
