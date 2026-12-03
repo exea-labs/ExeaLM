@@ -149,8 +149,8 @@ read beside `choices`:
               "url": "https://en.wikipedia.org/wiki/Okapi_BM25", "source": "Wikipedia"}], "secs": 4.2}
 ```
 
-`text` is a short snippet (about 280 characters) of each entry; `source` and `url` say where it came from (section 5). With `EXEALM_API_KEY` set, a browser call to `/v1`
-needs the key in `Authorization: Bearer <key>`, which a public page would expose; a public site can call `/api/chat`
+`text` is a short snippet (about 280 characters) of each entry; `source` and `url` say where it came from (section
+5). With `EXEALM_API_KEY` set, a browser call to `/v1` needs the key in `Authorization: Bearer <key>`, which a public page would expose; a public site can call `/api/chat`
 instead (no key; the same answer and sources, rate-limited), or the server can run without a key behind the rate
 limits.
 
