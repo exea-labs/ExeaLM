@@ -67,7 +67,22 @@ def key_terms(text, n=3):
     return out[:n]
 
 
-def wikipedia(query, k=3, timeout=3.0, lang="en", terms=False):
+END_SECTIONS = re.compile(r"\n==+ ?(See also|References|Notes|External links|Further reading|Bibliography|Sources|"
+                          r"Works cited|Citations) ?==+", re.I)
+
+
+def article_text(text, max_chars=15000):
+    """A plain-text Wikipedia article without its end matter (See also, References ...), headings dropped, cut to
+    max_chars: the introduction and the first sections, where most questions' answers are."""
+    m = END_SECTIONS.search(text or "")
+    body = (text or "")[:m.start()] if m else (text or "")
+    lines = [ln for ln in body.split("\n") if ln.strip() and not re.match(r"^\s*==.*==\s*$", ln)]
+    return "\n".join(lines)[:max_chars]
+
+
+def wikipedia(query, k=3, timeout=3.0, lang="en", terms=False, full=False):
+    """The top k articles for the question's words: their introductions, or with full=True most of each article
+    (article_text; one request per article, as the API gives whole articles one at a time)."""
     words = key_terms(query) if terms else content_words(query)
     if not words:
         return []
@@ -78,10 +93,20 @@ def wikipedia(query, k=3, timeout=3.0, lang="en", terms=False):
     titles = [h["title"] for h in hits[:k]]
     if not titles:
         return []
-    q = urllib.parse.urlencode(dict(action="query", prop="extracts", exintro=1, explaintext=1, redirects=1,
-                                    titles="|".join(titles), format="json", utf8=1))
-    pages = json.loads(http_get(f"{api}?{q}", timeout=timeout)).get("query", {}).get("pages", {})
-    by_title = {p.get("title"): p.get("extract", "") for p in pages.values()}
+    by_title = {}
+    if full:
+        def one(t):
+            q = urllib.parse.urlencode(dict(action="query", prop="extracts", explaintext=1, redirects=1, titles=t,
+                                            format="json", utf8=1))
+            pages = json.loads(http_get(f"{api}?{q}", timeout=timeout)).get("query", {}).get("pages", {})
+            return t, article_text(next(iter(pages.values()), {}).get("extract", ""))
+        with ThreadPoolExecutor(max_workers=len(titles)) as ex:
+            by_title = dict(ex.map(one, titles))
+    else:
+        q = urllib.parse.urlencode(dict(action="query", prop="extracts", exintro=1, explaintext=1, redirects=1,
+                                        titles="|".join(titles), format="json", utf8=1))
+        pages = json.loads(http_get(f"{api}?{q}", timeout=timeout)).get("query", {}).get("pages", {})
+        by_title = {p.get("title"): p.get("extract", "") for p in pages.values()}
     out = []
     for t in titles:
         text = (by_title.get(t) or "").strip()
@@ -136,10 +161,16 @@ class WebSearch:
     for `ttl` seconds. search() never raises: a failed or slow source gives nothing."""
 
     def __init__(self, sources=("wikipedia_terms", "wikipedia", "arxiv"), timeout=3.0, ttl=6 * 3600, cache_size=2000,
-                 env=None):
+                 env=None, full_articles=False):
         env = os.environ if env is None else env
         self.timeout, self.ttl, self.cache_size = timeout, ttl, cache_size
+        self.wait = 2 * timeout + 0.5 if full_articles else timeout + 0.5     # a search, then the articles
         self.fns = {name: globals()[name] for name in sources}
+        if full_articles:                                        # whole articles, for a re-ranker to pick paragraphs
+            if "wikipedia" in self.fns:
+                self.fns["wikipedia"] = lambda q, k, timeout: wikipedia(q, k, timeout, full=True)
+            if "wikipedia_terms" in self.fns:
+                self.fns["wikipedia_terms"] = lambda q, k, timeout: wikipedia(q, k, timeout, terms=True, full=True)
         if env.get("BRAVE_API_KEY"):
             self.fns["brave"] = lambda q, k, timeout: brave(q, k, timeout, key=env["BRAVE_API_KEY"])
         elif env.get("TAVILY_API_KEY"):
@@ -176,7 +207,7 @@ class WebSearch:
 
     def search(self, query, k=3):
         futures = {self.pool.submit(self._one, name, query, k): name for name in self.fns}
-        done, _ = wait(futures, timeout=self.timeout + 0.5)
+        done, _ = wait(futures, timeout=self.wait)
         out, seen = [], set()
         for name in self.fns:                                    # a fixed order: Wikipedia, arXiv, then the web
             f = next((f for f, n in futures.items() if n == name), None)

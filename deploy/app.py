@@ -83,6 +83,51 @@ def clean_end(text):
     return t[:last.end()] if keep else t
 
 
+NEXT_TURN = re.compile(r"\n\s*(Q|Question|User|Human|Assistant)\s*:", re.I)
+
+
+def tidy(answer, titles=()):
+    """The answer without what greedy decoding sometimes adds: a made-up next question ("Q: ..."), a first line that
+    only repeats a source's title, and sentences it already wrote (prose only; code is left alone). Then clean_end."""
+    t = (answer or "").strip()
+    m = NEXT_TURN.search(t)
+    if m and m.start() > 0:
+        t = t[:m.start()].strip()
+    first, _, rest = t.partition("\n")
+    if rest.strip() and first.strip() in {x.strip() for x in titles if x}:
+        t = rest.strip()
+    if "```" not in t:
+        paras, seen = [], set()
+        for p in re.split(r"\n\s*\n", t):
+            keep = []
+            for s in re.split(r"(?<=[.!?])\s+", p.strip()):
+                key = " ".join(s.lower().split())
+                if not key or key in seen:
+                    continue
+                seen.add(key)
+                keep.append(s)
+            if keep:
+                paras.append(" ".join(keep))
+        t = "\n\n".join(paras)
+    return clean_end(t)
+
+
+ABOUT_ME = re.compile(r"\b(who|what)\s+(are|r)\s+(you|u)\b|\b(built|made|created|trained|developed|designed|"
+                      r"programmed)\s+(you|u)\b|\b(were|are)\s+you\s+(built|made|created|trained|developed|designed)\b"
+                      r"|\byourself\b|\byour\s+(name|architecture|library|training|model|size|parameters|creators?|"
+                      r"makers?|team|company|lab|benchmarks?|results?)\b|\bhow\s+do\s+you\s+(work|compare)\b|"
+                      r"\bwhat\s+can\s+you\s+do\b", re.I)
+YOU = re.compile(r"\b(you|u|yours|yourself|your)\b", re.I)
+
+
+def search_query(question):
+    """The question as searched: a question about the model itself ("Who built you?") is searched as one about
+    ExeaLM, so its library entries about itself are found; any other question as it is."""
+    if not ABOUT_ME.search(question or ""):
+        return question
+    return YOU.sub(lambda m: "ExeaLM's" if m.group(1).lower() in ("your", "yours") else "ExeaLM", question)
+
+
 def stem(w):
     """A word without a plain English ending, so rank, ranks and ranking match."""
     for suf in ("ing", "ed", "es", "s"):
@@ -214,6 +259,7 @@ class MergedSearch(SearchTool):
         q = arguments.get("query")
         if not isinstance(q, str) or not q.strip():
             return "error: search needs a non-empty \"query\""
+        q = search_query(q)
         cands = []
         if self.library is not None:
             cands += [dict(e, source="library", url=e.get("url")) for e in self.library.search(q, self.lib_k)]
@@ -280,7 +326,8 @@ class ChatDemo:
             short = snippet(e.get("text"))
             sources.append(dict(rank=len(sources) + 1, title=e.get("title") or "", text=short, snippet=short,
                                 url=e.get("url"), source=e.get("source", "library")))
-        return dict(answer=clean_end(answer), sources=sources, steps=out["steps"], secs=round(time.time() - t0, 3))
+        return dict(answer=tidy(answer, [s["title"] for s in sources]), sources=sources, steps=out["steps"],
+                    secs=round(time.time() - t0, 3))
 
     def complete(self, body):
         """The same answer as an OpenAI chat.completion, with "sources" beside "choices"."""
@@ -491,7 +538,7 @@ def main(argv=None):
     library = open_library(a.library, tok) if a.library else None
     if library is not None:
         print(f"library: {len(library):,} entries ({time.time() - t0:.0f}s)", flush=True)
-    web = None if a.no_web else WebSearch(timeout=a.web_timeout)
+    web = None if a.no_web else WebSearch(timeout=a.web_timeout, full_articles=bool(a.reranker))
     if web is not None:
         print(f"web search: {', '.join(web.names)}", flush=True)
     reranker = Reranker(a.reranker, dev) if a.reranker else None

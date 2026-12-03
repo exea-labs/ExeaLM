@@ -161,3 +161,9 @@ def test_answers_end_at_a_full_sentence():
     assert A.clean_end("```python\nx = 1\n```\nand then") .startswith("```python")        # code is left whole
     assert A.clean_end("A. " + "b" * 50) == "A. " + "b" * 50                              # too little would be left
     assert A.overlap(["rank", "documents"], dict(title="X", text="It ranks documents.")) == 1.0   # endings, dots
+
+
+def test_article_text_drops_headings_and_end_matter():
+    from websearch import article_text
+    t = "Intro line.\n\n== Early life ==\nHe studied at Oxford.\n\n== See also ==\nOther page\n== References ==\nx"
+    assert article_text(t) == "Intro line.\nHe studied at Oxford."

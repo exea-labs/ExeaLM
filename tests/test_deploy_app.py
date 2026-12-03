@@ -210,3 +210,18 @@ def test_the_reranker_picks_the_best_paragraphs_at_most_two_a_title():
     assert [b["score"] for b in best] == sorted([b["score"] for b in best], reverse=True)
     s = A.MergedSearch(None, None, k=2, reranker=WordReranker())
     assert s.lib_k >= 8 and s.web_k >= 4                                       # more candidates for the re-ranker
+
+
+def test_tidy_cuts_a_made_up_next_question_a_title_line_and_repeats():
+    a = A.tidy("Ada Lovelace\nShe was a mathematician. She wrote the first program.\n\nShe was a mathematician.\n"
+               "Q: What did she write?", titles=["Ada Lovelace"])
+    assert a == "She was a mathematician. She wrote the first program."
+    code = "```python\nx = 1\nx = 1\n```"
+    assert A.tidy(code) == code                                            # code is left alone
+
+
+def test_questions_about_the_model_search_for_exealm():
+    assert A.search_query("Who built you?") == "Who built ExeaLM?"
+    assert A.search_query("What is your architecture?") == "What is ExeaLM's architecture?"
+    assert A.search_query("How do you compare to Qwen 9B?") == "How do ExeaLM compare to Qwen 9B?"
+    assert A.search_query("Can you explain how BM25 works?") == "Can you explain how BM25 works?"   # left as it is
