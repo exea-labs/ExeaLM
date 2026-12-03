@@ -225,3 +225,20 @@ def test_questions_about_the_model_search_for_exealm():
     assert A.search_query("What is your architecture?") == "What is ExeaLM's architecture?"
     assert A.search_query("How do you compare to Qwen 9B?") == "How do ExeaLM compare to Qwen 9B?"
     assert A.search_query("Can you explain how BM25 works?") == "Can you explain how BM25 works?"   # left as it is
+
+
+def test_tidy_keeps_unfenced_code_and_repairs_a_cut_code_block():
+    code = "def f(s):\n    return s == s[::-1]\n\nIt checks a palindrome."
+    assert A.tidy(code) == code
+    cut = "Use read_csv:\n\n```python\nimport pandas as pd\n```\n\nThen pass encoding:\n\n```"
+    assert A.tidy(cut).endswith("```\n\nThen pass encoding:")                 # the empty last block dropped
+    assert A.tidy("Read it like this:\n\n```python\nimport pandas as pd\ndf = pd.read_csv(p)").endswith("\n```")
+
+
+def test_a_weak_second_passage_is_left_out():
+    pad = " This sentence pads the paragraph past the length at which short paragraphs are joined to the next one."
+    cands = [dict(title="BM25", text="bm25 rank documents query" + pad), dict(title="Cats", text="cats" + pad)]
+    class Far:
+        def scores(self, q, ps):
+            return [5.0 if "bm25" in p else -4.0 for p in ps]
+    assert [b["title"] for b in A.rerank("bm25?", cands, Far(), k=2)] == ["BM25"]

@@ -52,6 +52,7 @@ from websearch import WebSearch, content_words  # noqa: E402
 NOTE = "A 3B research model trained by Exea Labs on 12B tokens; answers may be wrong."
 ANSWER_STYLE = ("Answer the question directly in a few sentences, grounded in the retrieved entries; if they do not "
                 "hold the answer, say so briefly.")
+ANSWER_NOW = "Answer the question now from the retrieved entries above, in a few sentences, without a tool call."
 PRIORITY = {"Wikipedia": 0, "library": 1, "arXiv": 2, "Web": 3}       # ties go to Wikipedia, then the library
 
 
@@ -83,6 +84,7 @@ def clean_end(text):
     return t[:last.end()] if keep else t
 
 
+CODE = re.compile(r"```|^( {2,}|\t)\S|^(def|class|import|from|select|SELECT|for|while|if|return)\b.*[:;(]", re.M)
 NEXT_TURN = re.compile(r"\n\s*(Q|Question|User|Human|Assistant)\s*:", re.I)
 
 
@@ -96,7 +98,7 @@ def tidy(answer, titles=()):
     first, _, rest = t.partition("\n")
     if rest.strip() and first.strip() in {x.strip() for x in titles if x}:
         t = rest.strip()
-    if "```" not in t:
+    if not CODE.search(t):
         paras, seen = [], set()
         for p in re.split(r"\n\s*\n", t):
             keep = []
@@ -109,6 +111,9 @@ def tidy(answer, titles=()):
             if keep:
                 paras.append(" ".join(keep))
         t = "\n\n".join(paras)
+    if t.count("```") % 2:                                   # a code block cut off by the token limit
+        head, _, tail = t.rpartition("```")
+        t = head.rstrip() if len([x for x in tail.split("\n") if x.strip()]) < 2 else t.rstrip() + "\n```"
     return clean_end(t)
 
 
@@ -221,9 +226,10 @@ class Reranker:
         return out
 
 
-def rerank(question, cands, reranker, k=3, per_title=2):
+def rerank(question, cands, reranker, k=3, per_title=2, margin=3.0):
     """The best k passages of all the candidates' paragraphs by the re-ranker's score, at most per_title from one
-    title, each with its score."""
+    title and none scoring more than `margin` below the best (a weak second passage misleads a small model more than
+    it helps), each with its score."""
     paras = [p for e in cands for p in paragraphs(e)]
     if not paras:
         return []
@@ -233,6 +239,8 @@ def rerank(question, cands, reranker, k=3, per_title=2):
         t = (paras[i].get("title") or "").strip().lower()
         if per_title and held[t] >= per_title:
             continue
+        if out and margin is not None and s[i] < out[0]["score"] - margin:
+            break
         held[t] += 1
         out.append(dict(paras[i], score=round(s[i], 3)))
         if len(out) == k:
@@ -266,6 +274,9 @@ class MergedSearch(SearchTool):
         if self.web is not None:
             cands += self.web.search(q, self.web_k)
         best = rerank(q, cands, self.reranker, self.k) if self.reranker is not None else merge(q, cands, self.k)
+        print("search:", json.dumps(q)[:120], "->", "; ".join(f"{e.get('source')}:{e.get('title')}"
+                                                         f"{' ' + str(e['score']) if 'score' in e else ''}"
+                                                         for e in best), flush=True)
         picked = [dict(e, text=e.get("text", "")[:self.per_entry]) for e in best]
         self.last = picked
         self.seen.extend(picked)
@@ -314,9 +325,12 @@ class ChatDemo:
             agent = Agent(backend, tools, system=system, max_steps=self.max_steps if tools else 1,
                           retrieve=self.retrieve if tools and self.retrieve == "always" else None)
             out = agent.run(question, messages=agent.start(question, history=history))
-        answer = out["answer"]
-        if answer is None:                                   # out of turns: its last words
-            answer = next((m["content"] for m in reversed(out["messages"]) if m["role"] == "assistant"), "")
+            answer = out["answer"]
+            if answer is None:                               # out of turns (it asked to search again): one more turn,
+                msg, _ = backend.reply(out["messages"] + [dict(role="user", content=ANSWER_NOW)])   # told to answer
+                answer = msg.get("content") if not msg.get("tool_call") else None
+            if not answer:                                   # still none: its last words
+                answer = next((m["content"] for m in reversed(out["messages"]) if m["role"] == "assistant"), "")
         sources, keys = [], set()
         for e in (search.seen if search is not None else []):
             key = (e.get("title"), (e.get("text") or "")[:80])
