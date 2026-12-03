@@ -242,12 +242,38 @@ def rank_stage(a):
     write_jsonl(a.out, out)
 
 
+ABOUT_PICK = [   # (words in a question about the model, the two About entries that answer it), the first match wins
+    (r"qwen|llama|gpt|claude|compare|better|benchmark|score|beat|9b|bigger|vs\b|versus", ["ExeaLM 3B against Qwen3.5-9B",
+                                                                                         "ExeaLM 3B (this model)"]),
+    (r"cod(e|ing)|program|agent|heliod|tool|python|debug", ["ExeaLM as a coding agent", "What ExeaLM can do"]),
+    (r"librar|data|know|search|source|wikipedia|arxiv|remember|learn", ["The ExeaLM library", "ExeaLM 3B (this model)"]),
+    (r"who|made|built|creat|company|lab|team|fund|open|exea labs|behind", ["Exea Labs", "ExeaLM 3B (this model)"]),
+    (r"can you|able|help|do for|use you|good at|limit|wrong|weak", ["What ExeaLM can do", "ExeaLM 3B (this model)"]),
+    (r"", ["ExeaLM 3B (this model)", "What ExeaLM can do"]),
+]
+
+
+def about_pick(question, about):
+    """The two About ExeaLM entries for a question about the model (the re-ranker scores a question that says "you"
+    low against entries that say "ExeaLM", so these are picked by its words)."""
+    by_title = {e["title"]: e for e in about}
+    for pattern, titles in ABOUT_PICK:
+        if re.search(pattern, question.lower()):
+            return [dict(title=t, text=by_title[t]["text"][:1300]) for t in titles if t in by_title]
+    return []
+
+
 def passages_text(picked):
     return "\n\n".join(f"Passage {i + 1}: {e['title']}\n{e['text']}" for i, e in enumerate(picked)) or "(none)"
 
 
 def answer_stage(a):
     rows = [r for r in read_jsonl(a.ranked) if good_question(r)]
+    about = read_jsonl(a.about)
+    for r in rows:
+        if r["kind"] == "about":
+            r["picked"] = about_pick(r["question"], about)
+            r.pop("wrong", None)
     teacher = Teacher(a.teacher, max_len=8192, tp=a.tp, seed=a.seed)
     t0 = time.time()
     texts = teacher.chat([[dict(role="user", content=ANSWER_PROMPT.format(passages=passages_text(r["picked"]),
