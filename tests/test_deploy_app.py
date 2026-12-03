@@ -249,3 +249,8 @@ def test_a_stall_is_not_an_answer():
     assert A.STALL.match("Let me search for that.")
     assert not A.STALL.match("I'll use the search tool. BM25 ranks documents by term frequency and rarity.")
     assert not A.STALL.match("Retrieval-augmented generation combines a retriever with a generator.")
+
+
+def test_code_keeps_its_lines():
+    e = dict(title="is palindrome (Python)", kind="code", text="```python\ndef f(s):\n    return s == s[::-1]\n```")
+    assert A.paragraphs(e)[0]["text"] == e["text"]

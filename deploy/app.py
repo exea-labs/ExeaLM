@@ -186,7 +186,16 @@ def merge(question, cands, k=3, per_source=2):
 
 def paragraphs(e, max_chars=700, min_chars=120):
     """An entry split into passages of at most max_chars: its paragraphs, short ones joined to the next, long ones cut
-    after a sentence. Each passage keeps the entry's title, source and url."""
+    after a sentence. Each passage keeps the entry's title, source and url. Code (a code entry, or text with a code
+    block or code lines) stays one passage with its lines as written, cut to twice max_chars at a line end."""
+    text = e.get("text") or ""
+    if e.get("kind") == "code" or CODE.search(text):
+        t = text.strip()
+        if len(t) > 2 * max_chars:
+            t = t[:2 * max_chars].rsplit("\n", 1)[0]
+        if t.count("```") % 2:
+            t += "\n```"
+        return [dict(e, text=t)] if t else []
     parts = [" ".join(p.split()) for p in re.split(r"\n+", e.get("text") or "") if p.strip()]
     out, cur = [], ""
     for p in parts:
