@@ -377,8 +377,8 @@ class Lookup:
 
 def stream_generate(session, max_new_tokens, temperature=0.0, top_k=None, stop=(), generator=None, on_ids=None,
                     draft=24):
-    """StreamSession.generate for one row, calling on_ids(ids so far) as tokens come, and stopping early when the
-    answer starts to loop (looping). The stop token is fed, not returned, as there.
+    """StreamSession.generate for one row, calling on_ids(ids so far) as tokens come (a true return stops it), and
+    stopping early when the answer starts to loop (looping). The stop token is fed, not returned, as there.
 
     Greedy answers use prompt-lookup decoding: up to `draft` guessed tokens (Lookup) are read in the same pass as the
     open window, and every guess that matches the model's own choice is kept, plus the model's next token. A pass
@@ -401,8 +401,8 @@ def stream_generate(session, max_new_tokens, temperature=0.0, top_k=None, stop=(
             if t in stop:
                 break
             out.append(t)
-            if on_ids is not None:
-                on_ids(out)
+            if on_ids is not None and on_ids(out):
+                break
             if n % 16 == 15 and looping(out):
                 break
         return out
@@ -425,8 +425,8 @@ def stream_generate(session, max_new_tokens, temperature=0.0, top_k=None, stop=(
         session.feed(new)
         look.extend(new)
         out += [t for t in new if t not in stop]
-        if on_ids is not None and out:
-            on_ids(out)
+        if on_ids is not None and out and on_ids(out):
+            break
         if ended:
             break
         if len(out) - checked >= 16:
@@ -438,7 +438,8 @@ def stream_generate(session, max_new_tokens, temperature=0.0, top_k=None, stop=(
 
 def streaming(backend_cls):
     """backend_cls (exealm.agent.backends.ModelBackend) whose generation reports its text as it goes: set .on_text to
-    a function of the text so far; None generates as before (with the loop check)."""
+    a function of the text so far (a true return stops the answer there); None generates as before (with the loop
+    check)."""
     class Streaming(backend_cls):
         on_text = None
 
@@ -493,8 +494,8 @@ class ChatDemo:
             if hasattr(backend, "gen"):
                 limit = body.get("max_completion_tokens") or body.get("max_tokens")
                 backend.gen["max_new_tokens"] = min(int(limit), self.max_tokens) if limit else self.default_tokens
-            if on_event is not None and hasattr(backend, "on_text"):
-                backend.on_text = lambda text: on_event("text", text)
+            if hasattr(backend, "on_text"):
+                backend.on_text = self._watch(question, search, on_event)
             agent = Agent(backend, tools, system=system, max_steps=self.max_steps if tools else 1,
                           retrieve=self.retrieve if tools and self.retrieve == "always" else None)
             out = agent.run(question, messages=agent.start(question, history=history))
@@ -527,6 +528,25 @@ class ChatDemo:
         secs = round(time.time() - t0, 3)
         print(f"answer: {secs:.1f}s in all, {out['steps']} steps, {len(answer.split())} words", flush=True)
         return dict(answer=tidy(answer, [s["title"] for s in sources]), sources=sources, steps=out["steps"], secs=secs)
+
+    @staticmethod
+    def _watch(question, search, on_event, every=240, after=600):
+        """The answer as it is written: sent on (on_event "text"), and stopped once a finished paragraph drifts into
+        unrelated text (cut_drift), checked every `every` characters after the first `after`."""
+        state = dict(checked=0)
+
+        def on_text(text):
+            if on_event is not None:
+                on_event("text", text)
+            if len(text) < after or len(text) - state["checked"] < every:
+                return False
+            state["checked"] = len(text)
+            done, _, _ = text.rpartition("\n\n")             # finished paragraphs only
+            if not done:
+                return False
+            context = question + "\n" + "\n".join(e.get("text") or "" for e in (search.seen if search else []))
+            return len(cut_drift(done, context)) < len(done.rstrip())
+        return on_text
 
     def complete(self, body):
         """The same answer as an OpenAI chat.completion, with "sources" beside "choices"."""

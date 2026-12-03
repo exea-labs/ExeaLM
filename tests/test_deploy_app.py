@@ -330,3 +330,34 @@ def test_drift_into_unrelated_text_is_cut():
     out = A.cut_drift(a, ctx)
     assert out.endswith("does not matter.") and "```python" in out
     assert A.cut_drift("Paris is the capital of France.", "capital France") == "Paris is the capital of France."
+
+
+def test_a_drifting_answer_is_stopped_while_it_is_written():
+    seen = []
+    watch = A.ChatDemo._watch("cosine similarity of two vectors", None, lambda kind, text: seen.append(text),
+                              every=10, after=10)
+    good = "Cosine similarity compares two vectors by the angle between them, using their dot product."
+    assert not watch(good)
+    drift = good + ("\n\nSionnx generates unit tests for ONNX conformance, reshaping tensors with numpy operators "
+                    "and transposes in DepthToSpace reference algorithms.\n\nMore")
+    assert watch(drift) and seen[-1] == drift
+    stops = []
+    out = A.stream_generate(_Fixed([5, 6, 7, 8]), 10, on_ids=lambda ids: stops.append(len(ids)) or len(ids) >= 2,
+                            draft=0)
+    assert out == [5, 6] and stops == [1, 2]
+
+
+class _Fixed:
+    """A stand-in session that predicts the next of a fixed list of tokens."""
+
+    def __init__(self, toks):
+        import torch
+        self.toks, self.n, self.torch = toks, 0, torch
+
+    def logits(self):
+        x = self.torch.zeros(1, 16)
+        x[0, self.toks[min(self.n, len(self.toks) - 1)]] = 1.0
+        return x
+
+    def feed(self, ids):
+        self.n += len(ids)
