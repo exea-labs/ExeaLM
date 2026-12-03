@@ -530,9 +530,10 @@ class ChatDemo:
         return dict(answer=tidy(answer, [s["title"] for s in sources]), sources=sources, steps=out["steps"], secs=secs)
 
     @staticmethod
-    def _watch(question, search, on_event, every=240, after=600):
-        """The answer as it is written: sent on (on_event "text"), and stopped once a finished paragraph drifts into
-        unrelated text (cut_drift), checked every `every` characters after the first `after`."""
+    def _watch(question, search, on_event, every=100, after=400):
+        """The answer as it is written: sent on (on_event "text"), and stopped as soon as a paragraph, finished or
+        being written (once it has 12 words), drifts into unrelated text (cut_drift), checked every `every`
+        characters after the first `after`."""
         state = dict(checked=0)
 
         def on_text(text):
@@ -541,7 +542,9 @@ class ChatDemo:
             if len(text) < after or len(text) - state["checked"] < every:
                 return False
             state["checked"] = len(text)
-            done, _, _ = text.rpartition("\n\n")             # finished paragraphs only
+            done, _, last = text.rpartition("\n\n")
+            if len(last.split()) >= 12:                          # the paragraph being written counts once it has 12
+                done = text                                      # words
             if not done:
                 return False
             context = question + "\n" + "\n".join(e.get("text") or "" for e in (search.seen if search else []))
