@@ -178,3 +178,35 @@ def test_cors_preflight_headers_and_sources_for_another_site(server):
     with urllib.request.urlopen(f"http://127.0.0.1:{port}/health") as r:
         assert r.headers.get("Access-Control-Allow-Origin") is None
 
+
+
+class WordReranker:
+    """A stand-in re-ranker: a passage scores the number of the question's words it holds."""
+
+    def scores(self, question, passages):
+        q = set(question.lower().replace("?", "").split())
+        return [float(len(q & set(p.lower().split()))) for p in passages]
+
+
+def test_paragraphs_split_long_entries_and_keep_the_title():
+    e = dict(title="T", source="Wikipedia", url="u", text="Short.\n" + "A sentence here. " * 80 +
+             "\nLast part is long enough to stand on its own as a paragraph of the entry, more than the minimum.")
+    ps = A.paragraphs(e, max_chars=300)
+    assert len(ps) >= 4 and all(len(p["text"]) <= 300 for p in ps[:-1])
+    assert all(p["title"] == "T" and p["source"] == "Wikipedia" and p["url"] == "u" for p in ps)
+    assert ps[0]["text"].startswith("Short. A sentence here.")                # a short paragraph joins the next
+
+
+def test_the_reranker_picks_the_best_paragraphs_at_most_two_a_title():
+    pad = " This sentence pads the paragraph past the length at which short paragraphs are joined to the next one."
+    cands = [dict(title="Okapi BM25", source="Wikipedia", text="BM25 ranks documents by term frequency." + pad +
+                  "\n\nIt was developed at City University." + pad + "\n\nBM25 ranks documents with inverse "
+                  "document frequency." + pad),
+             dict(title="Cats", source="library", text="Cats sleep a lot." + pad),
+             dict(title="BM25 at scale", source="arXiv", text="We rank documents with BM25 at billion scale." + pad)]
+    best = A.rerank("How does BM25 rank documents?", cands, WordReranker(), k=3)
+    assert sorted(b["title"] for b in best) == ["BM25 at scale", "Okapi BM25", "Okapi BM25"]   # two a title at most
+    assert not any(b["text"].startswith("It was developed") for b in best) and all("score" in b for b in best)
+    assert [b["score"] for b in best] == sorted([b["score"] for b in best], reverse=True)
+    s = A.MergedSearch(None, None, k=2, reranker=WordReranker())
+    assert s.lib_k >= 8 and s.web_k >= 4                                       # more candidates for the re-ranker

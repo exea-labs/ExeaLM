@@ -132,14 +132,82 @@ def merge(question, cands, k=3, per_source=2):
     return out
 
 
+def paragraphs(e, max_chars=700, min_chars=120):
+    """An entry split into passages of at most max_chars: its paragraphs, short ones joined to the next, long ones cut
+    after a sentence. Each passage keeps the entry's title, source and url."""
+    parts = [" ".join(p.split()) for p in re.split(r"\n+", e.get("text") or "") if p.strip()]
+    out, cur = [], ""
+    for p in parts:
+        while len(p) > max_chars:
+            cut = max((m.end() for m in re.finditer(r"[.!?](?=\s)", p[:max_chars])), default=0) or max_chars
+            out.append((cur + " " + p[:cut]).strip() if cur and len(cur) < min_chars else p[:cut].strip())
+            cur = "" if cur and len(cur) < min_chars else cur
+            p = p[cut:].strip()
+        cur = (cur + " " + p).strip() if cur else p
+        if len(cur) >= min_chars:
+            out.append(cur)
+            cur = ""
+    if cur:
+        out.append(cur)
+    return [dict(e, text=t) for t in out if t]
+
+
+class Reranker:
+    """A cross-encoder scoring (question, passage) pairs: BAAI/bge-reranker-v2-m3, the re-ranker of the benchmark
+    arms (ce_top3: the re-ranker's top 3 paragraphs). fp16 on a GPU."""
+
+    def __init__(self, name, device="cuda", max_len=512, batch=32):
+        import torch
+        from transformers import AutoModelForSequenceClassification, AutoTokenizer
+        self.torch, self.device, self.max_len, self.batch = torch, device, max_len, batch
+        half = str(device).startswith("cuda")
+        self.tok = AutoTokenizer.from_pretrained(name)
+        self.model = AutoModelForSequenceClassification.from_pretrained(
+            name, torch_dtype=torch.float16 if half else torch.float32).to(device).eval()
+
+    def scores(self, question, passages):
+        out = []
+        with self.torch.no_grad():
+            for i in range(0, len(passages), self.batch):
+                part = passages[i:i + self.batch]
+                enc = self.tok([question] * len(part), part, padding=True, truncation="only_second",
+                               max_length=self.max_len, return_tensors="pt").to(self.device)
+                out += self.model(**enc).logits.view(-1).float().tolist()
+        return out
+
+
+def rerank(question, cands, reranker, k=3, per_title=2):
+    """The best k passages of all the candidates' paragraphs by the re-ranker's score, at most per_title from one
+    title, each with its score."""
+    paras = [p for e in cands for p in paragraphs(e)]
+    if not paras:
+        return []
+    s = reranker.scores(question, [f"{p.get('title') or ''}\n{p['text']}" for p in paras])
+    out, held = [], collections.Counter()
+    for i in sorted(range(len(paras)), key=lambda i: -s[i]):
+        t = (paras[i].get("title") or "").strip().lower()
+        if per_title and held[t] >= per_title:
+            continue
+        held[t] += 1
+        out.append(dict(paras[i], score=round(s[i], 3)))
+        if len(out) == k:
+            break
+    return out
+
+
 class MergedSearch(SearchTool):
     """The model's search tool: the library and the web searched for the same query, merged, the best k given in the
     retrieved-entry format the model was trained to read (exealm.chat_format.format_entries), each cut to per_entry
-    characters. Every entry given in this request is remembered for "sources"."""
+    characters. With a re-ranker, the best k paragraphs of all candidates by its score (more candidates are fetched);
+    without one, the best k entries by the question's words held. Every entry given in this request is remembered for
+    "sources"."""
 
-    def __init__(self, library=None, web=None, k=3, max_chars=4000, per_entry=1300, lib_k=5, web_k=3):
+    def __init__(self, library=None, web=None, k=3, max_chars=4000, per_entry=1300, lib_k=5, web_k=3, reranker=None):
         super().__init__(library, k, max_chars)
         self.web, self.per_entry, self.lib_k, self.web_k = web, per_entry, lib_k, web_k
+        self.reranker = reranker
+        if reranker is not None:
+            self.lib_k, self.web_k = max(lib_k, 8), max(web_k, 4)
         self.seen = []
 
     def run(self, arguments):
@@ -151,7 +219,8 @@ class MergedSearch(SearchTool):
             cands += [dict(e, source="library", url=e.get("url")) for e in self.library.search(q, self.lib_k)]
         if self.web is not None:
             cands += self.web.search(q, self.web_k)
-        picked = [dict(e, text=e.get("text", "")[:self.per_entry]) for e in merge(q, cands, self.k)]
+        best = rerank(q, cands, self.reranker, self.k) if self.reranker is not None else merge(q, cands, self.k)
+        picked = [dict(e, text=e.get("text", "")[:self.per_entry]) for e in best]
         self.last = picked
         self.seen.extend(picked)
         return format_entries(picked, self.max_chars)
@@ -165,8 +234,10 @@ class ChatDemo:
     ModelBackend, or a stand-in with reply(messages) -> (message, error)) for each request."""
 
     def __init__(self, backend_factory, library=None, k=3, retrieve="always", max_steps=3, model_id="exealm-3b",
-                 lock=None, max_history=6, max_question=4000, max_tokens=512, web=None, style=ANSWER_STYLE):
+                 lock=None, max_history=6, max_question=4000, max_tokens=512, web=None, style=ANSWER_STYLE,
+                 reranker=None):
         self.factory, self.library, self.k, self.web, self.style = backend_factory, library, k, web, style
+        self.reranker = reranker
         self.retrieve, self.max_steps, self.model_id = retrieve, max_steps, model_id
         self.lock = lock or threading.Lock()
         self.max_history, self.max_question, self.max_tokens = max_history, max_question, max_tokens
@@ -184,7 +255,8 @@ class ChatDemo:
             raise ValueError("the last message must be the user's question")
         question = turns[-1]["content"][:self.max_question]
         history = [dict(t, content=t["content"][:self.max_question]) for t in turns[:-1][-self.max_history:]]
-        search = MergedSearch(self.library, self.web, self.k) if (self.library is not None or self.web) else None
+        search = (MergedSearch(self.library, self.web, self.k, reranker=self.reranker)
+                  if (self.library is not None or self.web) else None)
         tools = [search] if search is not None else []
         system = system_prompt(tools) + (" " + self.style if self.style else "") if tools else (self.style or None)
         t0 = time.time()
@@ -391,6 +463,9 @@ def main(argv=None):
     ap.add_argument("--temperature", type=float, default=0.0, help="chat answers (0: greedy); tool calls are greedy")
     ap.add_argument("--no_web", action="store_true", help="the library alone: no Wikipedia, arXiv or web search")
     ap.add_argument("--web_timeout", type=float, default=3.0, help="seconds each web source may take")
+    ap.add_argument("--reranker", default=os.environ.get("EXEALM_RERANKER"),
+                    help="a cross-encoder (BAAI/bge-reranker-v2-m3, as in the benchmarks) to pick the best paragraphs "
+                    "of the library and web results; needs transformers. Without it, the question's words decide")
     ap.add_argument("--top_k", type=int, default=40)
     ap.add_argument("--no_tools", action="store_true", help="refuse Heliod-style tool calls")
     ap.add_argument("--api_key", default=os.environ.get("EXEALM_API_KEY"), help="required on /v1 (not on the page)")
@@ -419,10 +494,14 @@ def main(argv=None):
     web = None if a.no_web else WebSearch(timeout=a.web_timeout)
     if web is not None:
         print(f"web search: {', '.join(web.names)}", flush=True)
+    reranker = Reranker(a.reranker, dev) if a.reranker else None
+    if reranker is not None:
+        print(f"re-ranker: {a.reranker} ({time.time() - t0:.0f}s)", flush=True)
     lock = threading.Lock()
     chat = ChatDemo(lambda: ModelBackend(model, tok, a.window, a.max_new_tokens, a.temperature,
                                          a.top_k if a.temperature > 0 else None), library,
-                    a.topk, a.retrieve, a.max_steps, a.model_id, lock, max_tokens=a.max_new_tokens, web=web)
+                    a.topk, a.retrieve, a.max_steps, a.model_id, lock, max_tokens=a.max_new_tokens, web=web,
+                    reranker=reranker)
     coding = None
     if not a.no_tools:
         coding = CodingService(lambda: ModelBackend(model, tok, a.window, 1024, 0, None), a.model_id,
@@ -431,7 +510,7 @@ def main(argv=None):
     info = dict(ckpt=os.path.basename(os.path.normpath(a.ckpt)), device=str(dev), dtype=a.dtype,
                 library=os.path.basename(a.library) if a.library else None,
                 entries=len(library) if library is not None else 0, tools=coding is not None,
-                web=web.names if web is not None else [])
+                web=web.names if web is not None else [], reranker=a.reranker)
     app = App(chat, coding, info, a.api_key, Limiter(a.rate, a.queue), cors_origin=a.cors_origin or None)
     httpd = serve(app, a.host, a.port)
     print(f"ExeaLM demo on http://{a.host}:{httpd.server_address[1]}/ ({time.time() - t0:.0f}s)", flush=True)
