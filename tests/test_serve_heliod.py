@@ -95,3 +95,37 @@ def test_models_health_and_bad_requests(server):
         with pytest.raises(urllib.error.HTTPError) as e:
             post(port, body)
         assert e.value.code == 400
+
+
+class Looper:
+    """A stand-in that repeats its last call when greedy and reads tests/test_x.py when sampling."""
+
+    def __init__(self):
+        self.gen = dict(temperature=0, top_k=None)
+        self.seen, self.draws = [], []
+
+    def reply(self, messages):
+        self.draws.append(self.gen["temperature"])
+        path = "tests/test_x.py" if self.gen["temperature"] > 0 else "tests/test_main.py"
+        msg = dict(role="assistant", content="", tool_call=dict(name="read", arguments=dict(path=path)))
+        self.seen = list(messages) + [msg]
+        return msg, None
+
+
+def test_a_call_that_just_failed_is_drawn_again_with_sampling():
+    from exealm.serve_heliod import failed_calls
+    service = CodingService(Looper, "t")
+    first = service.complete(dict(messages=[dict(role="user", content="Fix it.")]))
+    call = first["choices"][0]["message"]["tool_calls"][0]
+    assert json.loads(call["function"]["arguments"]) == dict(path="tests/test_main.py")
+    conv = [dict(role="user", content="Fix it."), first["choices"][0]["message"],
+            dict(role="tool", tool_call_id=call["id"], content="ENOENT: no such file or directory")]
+    again = service.complete(dict(messages=conv))
+    args = json.loads(again["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"])
+    assert args == dict(path="tests/test_x.py")                        # not the failed call again
+    b = service.pool[-1]
+    assert b.draws[-2:] == [0, 0.8] and b.gen == dict(temperature=0, top_k=None)   # greedy restored
+    ok = [dict(tool_call=dict(name="read", arguments=dict(path="a")), result="x = 1")]
+    assert failed_calls(ok) == [] and failed_calls(ok + [dict(tool_call=dict(name="bash", arguments={}),
+                                                              result="Command exited with code 1")])
+

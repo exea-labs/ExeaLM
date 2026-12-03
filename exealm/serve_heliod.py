@@ -26,14 +26,24 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .agent.coding import NAMES, from_openai, to_model_messages
 
+FAILED = ("error", "Error", "No such file", "ENOENT", "not found", "Could not find", "Command exited with code",
+          "timed out")
+
+
+def failed_calls(steps, last=4):
+    """The tool calls among the last few steps whose results look like failures."""
+    return [st["tool_call"] for st in steps[-last:]
+            if st.get("tool_call") is not None and any(m in (st.get("result") or "") for m in FAILED)]
+
 
 class CodingService:
     """The model behind the endpoint. backend_factory() makes a fresh backend (exealm.agent.backends.ModelBackend, or
     a stand-in with reply(messages) -> (message, error)); a few are kept, each holding one conversation."""
 
-    def __init__(self, backend_factory, model_id="exealm-3b", sessions=4, max_new_tokens=1024):
+    def __init__(self, backend_factory, model_id="exealm-3b", sessions=4, max_new_tokens=1024, retries=3,
+                 retry_temperature=0.8):
         self.factory, self.model_id, self.size = backend_factory, model_id, sessions
-        self.max_new_tokens = max_new_tokens
+        self.max_new_tokens, self.retries, self.retry_temperature = max_new_tokens, retries, retry_temperature
         self.pool = []                                       # backends, the most recently used last
         self.lock = threading.Lock()
 
@@ -66,6 +76,16 @@ class CodingService:
                 b.gen["max_new_tokens"] = min(int(limit), self.max_new_tokens)
             before = len(getattr(b, "session", ()) or ())
             msg, err = b.reply(msgs)
+            bad = failed_calls(steps)                      # greedy decoding repeats a call that just failed:
+            tries = 0                                      # draw that turn again with some randomness
+            while msg.get("tool_call") is not None and msg["tool_call"] in bad and tries < self.retries \
+                    and hasattr(b, "gen"):
+                saved = dict(b.gen)
+                b.gen.update(temperature=self.retry_temperature, top_k=40)
+                msg, err = b.reply(msgs)
+                b.gen.clear()
+                b.gen.update(saved)
+                tries += 1
             after = len(getattr(b, "session", ()) or ())
             self.pool.append(b)
         call = msg.get("tool_call")
