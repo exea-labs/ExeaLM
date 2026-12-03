@@ -1,0 +1,247 @@
+{
+ "groups": 67214,
+ "foreign": 5029,
+ "questions": 20119,
+ "held_out_questions": 1051,
+ "before": {
+  "held_out": {
+   "hotpotqa": {
+    "n": 494,
+    "exact": 0.4211,
+    "recall": 0.913,
+    "precision": 0.7829,
+    "length": 2.5405,
+    "reranker_exact": 0.751
+   },
+   "musique": {
+    "n": 427,
+    "exact": 0.2295,
+    "recall": 0.7603,
+    "precision": 0.7082,
+    "length": 2.5808,
+    "reranker_exact": 0.4169
+   },
+   "qasper_paper": {
+    "n": 32,
+    "exact": 0.0312,
+    "recall": 0.625,
+    "precision": 0.2187,
+    "length": 3.4375,
+    "reranker_exact": 0.3125
+   }
+  },
+  "abstains_own": 0.0,
+  "abstains_foreign": 0.2137
+ },
+ "steps": [
+  {
+   "step": 1000,
+   "loss": 0.2972,
+   "held_out": {
+    "hotpotqa": {
+     "n": 494,
+     "exact": 0.8826,
+     "recall": 0.9393,
+     "precision": 0.9599,
+     "length": 1.9534,
+     "reranker_exact": 0.751
+    },
+    "musique": {
+     "n": 427,
+     "exact": 0.7752,
+     "recall": 0.9003,
+     "precision": 0.9278,
+     "length": 2.1405,
+     "reranker_exact": 0.4169
+    },
+    "qasper_paper": {
+     "n": 32,
+     "exact": 0.4688,
+     "recall": 0.4844,
+     "precision": 0.5,
+     "length": 1.0,
+     "reranker_exact": 0.3125
+    }
+   },
+   "abstains_own": 0.0019,
+   "abstains_foreign": 1.0
+  },
+  {
+   "step": 2000,
+   "loss": 0.4746,
+   "held_out": {
+    "hotpotqa": {
+     "n": 494,
+     "exact": 0.915,
+     "recall": 0.9605,
+     "precision": 0.9673,
+     "length": 1.9879,
+     "reranker_exact": 0.751
+    },
+    "musique": {
+     "n": 427,
+     "exact": 0.8571,
+     "recall": 0.9428,
+     "precision": 0.9573,
+     "length": 2.1944,
+     "reranker_exact": 0.4169
+    },
+    "qasper_paper": {
+     "n": 32,
+     "exact": 0.4688,
+     "recall": 0.4844,
+     "precision": 0.5,
+     "length": 1.0,
+     "reranker_exact": 0.3125
+    }
+   },
+   "abstains_own": 0.0,
+   "abstains_foreign": 1.0
+  },
+  {
+   "step": 3000,
+   "loss": 0.3992,
+   "held_out": {
+    "hotpotqa": {
+     "n": 494,
+     "exact": 0.913,
+     "recall": 0.9534,
+     "precision": 0.9636,
+     "length": 1.9656,
+     "reranker_exact": 0.751
+    },
+    "musique": {
+     "n": 427,
+     "exact": 0.8852,
+     "recall": 0.9489,
+     "precision": 0.9627,
+     "length": 2.1756,
+     "reranker_exact": 0.4169
+    },
+    "qasper_paper": {
+     "n": 32,
+     "exact": 0.5625,
+     "recall": 0.5938,
+     "precision": 0.625,
+     "length": 1.0,
+     "reranker_exact": 0.3125
+    }
+   },
+   "abstains_own": 0.0048,
+   "abstains_foreign": 1.0
+  },
+  {
+   "step": 4000,
+   "loss": 0.0822,
+   "held_out": {
+    "hotpotqa": {
+     "n": 494,
+     "exact": 0.9231,
+     "recall": 0.9615,
+     "precision": 0.9622,
+     "length": 1.9919,
+     "reranker_exact": 0.751
+    },
+    "musique": {
+     "n": 427,
+     "exact": 0.8852,
+     "recall": 0.9524,
+     "precision": 0.9561,
+     "length": 2.2061,
+     "reranker_exact": 0.4169
+    },
+    "qasper_paper": {
+     "n": 32,
+     "exact": 0.5312,
+     "recall": 0.5469,
+     "precision": 0.5625,
+     "length": 1.0,
+     "reranker_exact": 0.3125
+    }
+   },
+   "abstains_own": 0.0038,
+   "abstains_foreign": 1.0
+  },
+  {
+   "step": 4201,
+   "loss": 0.6865,
+   "held_out": {
+    "hotpotqa": {
+     "n": 494,
+     "exact": 0.9231,
+     "recall": 0.9605,
+     "precision": 0.9629,
+     "length": 1.9879,
+     "reranker_exact": 0.751
+    },
+    "musique": {
+     "n": 427,
+     "exact": 0.8876,
+     "recall": 0.9539,
+     "precision": 0.9584,
+     "length": 2.2061,
+     "reranker_exact": 0.4169
+    },
+    "qasper_paper": {
+     "n": 32,
+     "exact": 0.5312,
+     "recall": 0.5469,
+     "precision": 0.5625,
+     "length": 1.0,
+     "reranker_exact": 0.3125
+    }
+   },
+   "abstains_own": 0.0038,
+   "abstains_foreign": 1.0
+  }
+ ],
+ "after": {
+  "held_out": {
+   "hotpotqa": {
+    "n": 494,
+    "exact": 0.9231,
+    "recall": 0.9605,
+    "precision": 0.9629,
+    "length": 1.9879,
+    "reranker_exact": 0.751
+   },
+   "musique": {
+    "n": 427,
+    "exact": 0.8876,
+    "recall": 0.9539,
+    "precision": 0.9584,
+    "length": 2.2061,
+    "reranker_exact": 0.4169
+   },
+   "qasper_paper": {
+    "n": 32,
+    "exact": 0.5312,
+    "recall": 0.5469,
+    "precision": 0.5625,
+    "length": 1.0,
+    "reranker_exact": 0.3125
+   }
+  },
+  "abstains_own": 0.0038,
+  "abstains_foreign": 1.0
+ },
+ "stopped_early_at": null,
+ "steps_planned": 4201,
+ "seconds": 3747,
+ "init": "/expanse/lustre/projects/fli100/abhatia7/models/bge-reranker-v2-m3",
+ "lr": 1e-05,
+ "epochs": 1,
+ "groups_per_step": 16,
+ "max_len": 512,
+ "k": 10,
+ "max_hops": 4,
+ "cut": 600,
+ "noise": 0.2,
+ "negatives": 0.25,
+ "pools": [
+  "hotpotqa=/expanse/lustre/projects/fli100/abhatia7/external/gate/hotpotqa_train_items.jsonl",
+  "musique=/expanse/lustre/projects/fli100/abhatia7/external/gate/musique_train_items.jsonl",
+  "paper=/expanse/lustre/projects/fli100/abhatia7/external/gate/qasper_train_items.jsonl"
+ ],
+ "limit": 0
+}

@@ -1,0 +1,86 @@
+{
+ "results": {
+  "arc_challenge": {
+   "name": "arc_challenge",
+   "alias": "arc_challenge",
+   "sample_len": 1172,
+   "acc,none": 0.29436860068259385,
+   "acc_stderr,none": "N/A",
+   "acc_norm,none": 0.32764505119453924,
+   "acc_norm_stderr,none": "N/A"
+  },
+  "arc_easy": {
+   "name": "arc_easy",
+   "alias": "arc_easy",
+   "sample_len": 2376,
+   "acc,none": 0.6401515151515151,
+   "acc_stderr,none": "N/A",
+   "acc_norm,none": 0.585016835016835,
+   "acc_norm_stderr,none": "N/A"
+  },
+  "hellaswag": {
+   "name": "hellaswag",
+   "alias": "hellaswag",
+   "sample_len": 10042,
+   "acc,none": 0.45210117506472813,
+   "acc_stderr,none": "N/A",
+   "acc_norm,none": 0.5912168890659231,
+   "acc_norm_stderr,none": "N/A"
+  },
+  "lambada_openai": {
+   "name": "lambada_openai",
+   "alias": "lambada_openai",
+   "sample_len": 5153,
+   "perplexity,none": 5.200120511082028,
+   "perplexity_stderr,none": "N/A",
+   "acc,none": 0.6384630312439356,
+   "acc_stderr,none": "N/A"
+  },
+  "piqa": {
+   "name": "piqa",
+   "alias": "piqa",
+   "sample_len": 1838,
+   "acc,none": 0.7388465723612623,
+   "acc_stderr,none": "N/A",
+   "acc_norm,none": 0.7393906420021763,
+   "acc_norm_stderr,none": "N/A"
+  },
+  "sciq": {
+   "name": "sciq",
+   "alias": "sciq",
+   "sample_len": 1000,
+   "acc,none": 0.887,
+   "acc_stderr,none": "N/A",
+   "acc_norm,none": 0.835,
+   "acc_norm_stderr,none": "N/A"
+  },
+  "winogrande": {
+   "name": "winogrande",
+   "alias": "winogrande",
+   "sample_len": 1267,
+   "acc,none": 0.5832675611681136,
+   "acc_stderr,none": "N/A"
+  }
+ },
+ "n-shot": {
+  "arc_challenge": 0,
+  "arc_easy": 0,
+  "hellaswag": 0,
+  "lambada_openai": 0,
+  "piqa": 0,
+  "sciq": 0,
+  "winogrande": 0
+ },
+ "versions": {
+  "arc_challenge": 1.0,
+  "arc_easy": 1.0,
+  "hellaswag": 1.0,
+  "lambada_openai": 1.0,
+  "piqa": 1.0,
+  "sciq": 1.0,
+  "winogrande": 1.0
+ },
+ "lm_eval_version": "0.4.13",
+ "date": 1796265045.9776778,
+ "model_path": "/expanse/lustre/projects/fli100/abhatia7/hf/pythia-2.8b"
+}

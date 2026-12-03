@@ -1,0 +1,133 @@
+{
+ "tasks": [
+  "arc_challenge",
+  "arc_easy",
+  "hellaswag",
+  "lambada_openai",
+  "piqa",
+  "sciq",
+  "winogrande"
+ ],
+ "rule": "acc_norm where the task has it, else acc; equal-weight mean",
+ "rows": [
+  {
+   "name": "ExeaLM 3B",
+   "tokens_b": 12.0,
+   "params_b": 3.0,
+   "kind": "ours",
+   "per_task": {
+    "arc_challenge": 0.2944,
+    "arc_easy": 0.5404,
+    "hellaswag": 0.4141,
+    "lambada_openai": 0.4295,
+    "piqa": 0.6409,
+    "sciq": 0.807,
+    "winogrande": 0.5375
+   },
+   "mean": 0.5234,
+   "source": "results/expanse/bench_exealm_3b_4.1x_s0.json"
+  },
+  {
+   "name": "Qwen3.5-style 3B (our baseline)",
+   "tokens_b": 12.0,
+   "params_b": 3.0,
+   "kind": "baseline",
+   "per_task": {
+    "arc_challenge": 0.2858,
+    "arc_easy": 0.5168,
+    "hellaswag": 0.3985,
+    "lambada_openai": 0.4071,
+    "piqa": 0.6589,
+    "sciq": 0.761,
+    "winogrande": 0.5146
+   },
+   "mean": 0.5061,
+   "source": "results/expanse/bench_qwen_3b_4.1x_s0.json"
+  },
+  {
+   "name": "Pythia-2.8B at 12.6B tokens",
+   "tokens_b": 12.6,
+   "params_b": 2.8,
+   "kind": "same data",
+   "per_task": {
+    "arc_challenge": 0.2449,
+    "arc_easy": 0.4411,
+    "hellaswag": 0.359,
+    "lambada_openai": 0.4295,
+    "piqa": 0.6551,
+    "sciq": 0.702,
+    "winogrande": 0.5138
+   },
+   "mean": 0.4779,
+   "source": "results/expanse/pitch/public_bench_pythia-2.8b-step6000.json"
+  },
+  {
+   "name": "OLMo-2-1B at 21B tokens",
+   "tokens_b": 21,
+   "params_b": 1.5,
+   "kind": "same data",
+   "per_task": {
+    "arc_challenge": 0.2688,
+    "arc_easy": 0.4996,
+    "hellaswag": 0.4267,
+    "lambada_openai": 0.4539,
+    "piqa": 0.6861,
+    "sciq": 0.741,
+    "winogrande": 0.5004
+   },
+   "mean": 0.5109,
+   "source": "results/expanse/pitch/public_bench_OLMo-2-1B-tokens21B.json"
+  },
+  {
+   "name": "Pythia-2.8B",
+   "tokens_b": 300,
+   "params_b": 2.8,
+   "kind": "released",
+   "per_task": {
+    "arc_challenge": 0.3276,
+    "arc_easy": 0.585,
+    "hellaswag": 0.5912,
+    "lambada_openai": 0.6385,
+    "piqa": 0.7394,
+    "sciq": 0.835,
+    "winogrande": 0.5833
+   },
+   "mean": 0.6143,
+   "source": "results/expanse/pitch/public_bench_pythia-2.8b.json"
+  },
+  {
+   "name": "SmolLM3-3B",
+   "tokens_b": 11200,
+   "params_b": 3.1,
+   "kind": "released",
+   "per_task": {
+    "arc_challenge": 0.5213,
+    "arc_easy": 0.7698,
+    "hellaswag": 0.7517,
+    "lambada_openai": 0.6973,
+    "piqa": 0.7889,
+    "sciq": 0.922,
+    "winogrande": 0.6819
+   },
+   "mean": 0.7333,
+   "source": "results/expanse/pitch/public_bench_SmolLM3-3B-Base.json"
+  },
+  {
+   "name": "Qwen2.5-3B",
+   "tokens_b": 18000,
+   "params_b": 3.1,
+   "kind": "released",
+   "per_task": {
+    "arc_challenge": 0.471,
+    "arc_easy": 0.7315,
+    "hellaswag": 0.7359,
+    "lambada_openai": 0.6672,
+    "piqa": 0.7835,
+    "sciq": 0.955,
+    "winogrande": 0.6819
+   },
+   "mean": 0.718,
+   "source": "results/expanse/pitch/public_bench_Qwen2.5-3B.json"
+  }
+ ]
+}

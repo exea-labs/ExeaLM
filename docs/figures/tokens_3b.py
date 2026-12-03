@@ -67,7 +67,8 @@ def main():
         mk = "o" if r["kind"] in ("ours", "baseline", "released") else "s"
         ax.plot(r["tokens_b"], r["mean"], mk, color=c, ms=11 if r["kind"] == "ours" else 7,
                 mfc=c if r["kind"] != "same data" else "white", mew=1.6)
-        ax.text(r["tokens_b"] * 1.25, r["mean"], r["name"], va="center", fontsize=8.5,
+        dy = {"OLMo-2-1B at 21B tokens": 0.006, "Qwen3.5-style 3B (our baseline)": -0.005}.get(r["name"], 0.0)
+        ax.text(r["tokens_b"] * 1.25, r["mean"] + dy, r["name"], va="center", fontsize=8.5,
                 color=BLUE if r["kind"] == "ours" else "#333333", fontweight="bold" if r["kind"] == "ours" else None)
     ax.set_xscale("log")
     ax.set_xlim(5, 2e5)

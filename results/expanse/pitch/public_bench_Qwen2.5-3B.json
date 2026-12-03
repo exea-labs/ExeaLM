@@ -1,0 +1,86 @@
+{
+ "results": {
+  "arc_challenge": {
+   "name": "arc_challenge",
+   "alias": "arc_challenge",
+   "sample_len": 1172,
+   "acc,none": 0.4522184300341297,
+   "acc_stderr,none": "N/A",
+   "acc_norm,none": 0.4709897610921502,
+   "acc_norm_stderr,none": "N/A"
+  },
+  "arc_easy": {
+   "name": "arc_easy",
+   "alias": "arc_easy",
+   "sample_len": 2376,
+   "acc,none": 0.7748316498316499,
+   "acc_stderr,none": "N/A",
+   "acc_norm,none": 0.7314814814814815,
+   "acc_norm_stderr,none": "N/A"
+  },
+  "hellaswag": {
+   "name": "hellaswag",
+   "alias": "hellaswag",
+   "sample_len": 10042,
+   "acc,none": 0.5500896235809599,
+   "acc_stderr,none": "N/A",
+   "acc_norm,none": 0.7359091814379606,
+   "acc_norm_stderr,none": "N/A"
+  },
+  "lambada_openai": {
+   "name": "lambada_openai",
+   "alias": "lambada_openai",
+   "sample_len": 5153,
+   "perplexity,none": 4.552911191960221,
+   "perplexity_stderr,none": "N/A",
+   "acc,none": 0.6671841645643315,
+   "acc_stderr,none": "N/A"
+  },
+  "piqa": {
+   "name": "piqa",
+   "alias": "piqa",
+   "sample_len": 1838,
+   "acc,none": 0.7818280739934712,
+   "acc_stderr,none": "N/A",
+   "acc_norm,none": 0.7834602829162133,
+   "acc_norm_stderr,none": "N/A"
+  },
+  "sciq": {
+   "name": "sciq",
+   "alias": "sciq",
+   "sample_len": 1000,
+   "acc,none": 0.96,
+   "acc_stderr,none": "N/A",
+   "acc_norm,none": 0.955,
+   "acc_norm_stderr,none": "N/A"
+  },
+  "winogrande": {
+   "name": "winogrande",
+   "alias": "winogrande",
+   "sample_len": 1267,
+   "acc,none": 0.6819258089976322,
+   "acc_stderr,none": "N/A"
+  }
+ },
+ "n-shot": {
+  "arc_challenge": 0,
+  "arc_easy": 0,
+  "hellaswag": 0,
+  "lambada_openai": 0,
+  "piqa": 0,
+  "sciq": 0,
+  "winogrande": 0
+ },
+ "versions": {
+  "arc_challenge": 1.0,
+  "arc_easy": 1.0,
+  "hellaswag": 1.0,
+  "lambada_openai": 1.0,
+  "piqa": 1.0,
+  "sciq": 1.0,
+  "winogrande": 1.0
+ },
+ "lm_eval_version": "0.4.13",
+ "date": 1796265381.0993125,
+ "model_path": "/expanse/lustre/projects/fli100/abhatia7/hf/Qwen2.5-3B"
+}

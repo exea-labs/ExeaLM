@@ -1,0 +1,320 @@
+{
+ "arms_run": [
+  "none",
+  "ce_top2"
+ ],
+ "reused_from": null,
+ "orders": [],
+ "questions": {
+  "qasper_paper": 1372,
+  "hotpotqa": 1000,
+  "musique": 1000,
+  "qasper": 400
+ },
+ "dense": "intfloat/e5-large-v2",
+ "reranker": "/expanse/lustre/projects/fli100/abhatia7/models/bge-reranker-v2-m3",
+ "top": 50,
+ "window": 512,
+ "answer_room": 64,
+ "answer_tokens": 48,
+ "ckpts": {
+  "ragpost_exealm_3b_final": {
+   "qasper_paper": {
+    "arms": {
+     "none": {
+      "n": 1372,
+      "bpb": 1.1832,
+      "acc": 10.74,
+      "em": 1.6,
+      "seconds": 0.0619
+     },
+     "ce_top2": {
+      "n": 1372,
+      "bpb": 0.7932,
+      "acc": 21.98,
+      "em": 6.63,
+      "given_any": 0.4435,
+      "given_all": 0.3379,
+      "given_n": 2.0,
+      "seconds": 0.3773
+     }
+    },
+    "coverage": {
+     "e5": {
+      "3": {
+       "any": 0.5492,
+       "all": 0.4024
+      },
+      "5": {
+       "any": 0.6613,
+       "all": 0.5016
+      },
+      "10": {
+       "any": 0.8194,
+       "all": 0.6597
+      },
+      "20": {
+       "any": 0.9452,
+       "all": 0.8387
+      }
+     },
+     "ce": {
+      "3": {
+       "any": 0.5427,
+       "all": 0.4113
+      },
+      "5": {
+       "any": 0.6839,
+       "all": 0.5315
+      },
+      "10": {
+       "any": 0.8508,
+       "all": 0.6976
+      },
+      "20": {
+       "any": 0.9532,
+       "all": 0.8565
+      }
+     }
+    },
+    "compare": {},
+    "seconds": {
+     "e5_query": 0.0006,
+     "rerank": 0.0266,
+     "answer_one_window": 0.0619,
+     "answer_two_windows": 0.3501
+    },
+    "baseline": {
+     "arm": "ce_top2",
+     "acc": 21.98,
+     "bpb": 0.7932,
+     "seconds": 0.3773,
+     "to_beat": 24.98,
+     "time_allowed": 0.7546
+    }
+   },
+   "hotpotqa": {
+    "arms": {
+     "none": {
+      "n": 1000,
+      "bpb": 1.1689,
+      "acc": 12.45,
+      "em": 5.6,
+      "seconds": 0.0319
+     },
+     "ce_top2": {
+      "n": 1000,
+      "bpb": 0.4771,
+      "acc": 43.44,
+      "em": 30.3,
+      "given_any": 0.989,
+      "given_all": 0.735,
+      "given_n": 2.0,
+      "seconds": 0.2486
+     }
+    },
+    "coverage": {
+     "e5": {
+      "3": {
+       "any": 0.988,
+       "all": 0.716
+      },
+      "5": {
+       "any": 0.997,
+       "all": 0.867
+      },
+      "10": {
+       "any": 1.0,
+       "all": 1.0
+      },
+      "20": {
+       "any": 1.0,
+       "all": 1.0
+      }
+     },
+     "ce": {
+      "3": {
+       "any": 0.994,
+       "all": 0.855
+      },
+      "5": {
+       "any": 0.999,
+       "all": 0.938
+      },
+      "10": {
+       "any": 1.0,
+       "all": 1.0
+      },
+      "20": {
+       "any": 1.0,
+       "all": 1.0
+      }
+     }
+    },
+    "compare": {},
+    "seconds": {
+     "e5_query": 0.0004,
+     "rerank": 0.0056,
+     "answer_one_window": 0.0319,
+     "answer_two_windows": 0.2426
+    },
+    "baseline": {
+     "arm": "ce_top2",
+     "acc": 43.44,
+     "bpb": 0.4771,
+     "seconds": 0.2486,
+     "to_beat": 46.44,
+     "time_allowed": 0.4972
+    }
+   },
+   "musique": {
+    "arms": {
+     "none": {
+      "n": 1000,
+      "bpb": 1.2804,
+      "acc": 6.6,
+      "em": 0.8,
+      "seconds": 0.0285
+     },
+     "ce_top2": {
+      "n": 1000,
+      "bpb": 0.8561,
+      "acc": 22.84,
+      "em": 13.5,
+      "given_any": 0.944,
+      "given_all": 0.193,
+      "given_n": 2.0,
+      "seconds": 0.3121
+     }
+    },
+    "coverage": {
+     "e5": {
+      "3": {
+       "any": 0.931,
+       "all": 0.225
+      },
+      "5": {
+       "any": 0.975,
+       "all": 0.391
+      },
+      "10": {
+       "any": 0.998,
+       "all": 0.647
+      },
+      "20": {
+       "any": 1.0,
+       "all": 1.0
+      }
+     },
+     "ce": {
+      "3": {
+       "any": 0.969,
+       "all": 0.343
+      },
+      "5": {
+       "any": 0.989,
+       "all": 0.524
+      },
+      "10": {
+       "any": 1.0,
+       "all": 0.746
+      },
+      "20": {
+       "any": 1.0,
+       "all": 1.0
+      }
+     }
+    },
+    "compare": {},
+    "seconds": {
+     "e5_query": 0.0004,
+     "rerank": 0.0104,
+     "answer_one_window": 0.0285,
+     "answer_two_windows": 0.3013
+    },
+    "baseline": {
+     "arm": "ce_top2",
+     "acc": 22.84,
+     "bpb": 0.8561,
+     "seconds": 0.3121,
+     "to_beat": 25.84,
+     "time_allowed": 0.6242
+    }
+   },
+   "qasper": {
+    "arms": {
+     "none": {
+      "n": 400,
+      "bpb": 1.1801,
+      "acc": 11.01,
+      "em": 2.75,
+      "seconds": 0.0634
+     },
+     "ce_top2": {
+      "n": 400,
+      "bpb": 1.0374,
+      "acc": 16.84,
+      "em": 5.0,
+      "given_any": 0.2254,
+      "given_all": 0.1831,
+      "given_n": 2.0,
+      "seconds": 0.3956
+     }
+    },
+    "coverage": {
+     "e5": {
+      "3": {
+       "any": 0.2113,
+       "all": 0.1831
+      },
+      "5": {
+       "any": 0.2958,
+       "all": 0.2394
+      },
+      "10": {
+       "any": 0.4789,
+       "all": 0.3803
+      },
+      "20": {
+       "any": 0.6761,
+       "all": 0.5915
+      }
+     },
+     "ce": {
+      "3": {
+       "any": 0.2817,
+       "all": 0.2394
+      },
+      "5": {
+       "any": 0.4085,
+       "all": 0.338
+      },
+      "10": {
+       "any": 0.5493,
+       "all": 0.4507
+      },
+      "20": {
+       "any": 0.6761,
+       "all": 0.6056
+      }
+     }
+    },
+    "compare": {},
+    "seconds": {
+     "e5_query": 0.0008,
+     "rerank": 0.0387,
+     "answer_one_window": 0.0634,
+     "answer_two_windows": 0.3561
+    },
+    "baseline": {
+     "arm": "ce_top2",
+     "acc": 16.84,
+     "bpb": 1.0374,
+     "seconds": 0.3956,
+     "to_beat": 19.84,
+     "time_allowed": 0.7912
+    }
+   }
+  }
+ }
+}
