@@ -18,7 +18,7 @@ from exealm.serve_heliod import CodingService  # noqa: E402
 from test_serve_heliod import Stand  # noqa: E402
 
 ENTRIES = [dict(title="BM25", text="BM25 ranks documents by term frequency and inverse document frequency."),
-           dict(title="Velocity Verlet", text="Velocity Verlet integrates Newton's equations and conserves energy well."),
+           dict(title="Velocity Verlet", text="Velocity Verlet integrates Newton's equations, conserving energy well."),
            dict(title="Trie", text="A trie stores strings by their prefixes.")]
 
 

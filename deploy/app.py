@@ -84,7 +84,8 @@ class ChatDemo:
         if not isinstance(msgs, list) or not msgs:
             raise ValueError("\"messages\" must be a non-empty list")
         turns = [dict(role=m["role"], content=text_of(m.get("content")).strip()) for m in msgs
-                 if isinstance(m, dict) and m.get("role") in ("user", "assistant") and text_of(m.get("content")).strip()]
+                 if isinstance(m, dict) and m.get("role") in ("user", "assistant")
+                 and text_of(m.get("content")).strip()]
         if not turns or turns[-1]["role"] != "user":
             raise ValueError("the last message must be the user's question")
         question = turns[-1]["content"][:self.max_question]
@@ -259,8 +260,8 @@ def serve(app, host="127.0.0.1", port=8080):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--ckpt", required=True, help="a chat fine-tune folder (model.pt or model.safetensors + config.json,"
-                    " with tokenizer.json beside), or any exealm.hub.load_ckpt name")
+    ap.add_argument("--ckpt", required=True, help="a chat fine-tune folder (model.pt, or model.safetensors and "
+                    "config.json, with tokenizer.json beside), or any exealm.hub.load_ckpt name")
     ap.add_argument("--tokenizer", default="auto")
     ap.add_argument("--library", default=None, help="entries .jsonl(.gz) (deploy/build_library.py) or an index folder")
     ap.add_argument("--topk", type=int, default=3)
