@@ -16,8 +16,9 @@ file holds three worked examples a set from its training split (PopQA has none: 
 sample), for scoring a base model with examples (big_closed_book.py).
 
     python experiments/external/odqa_items.py --hotpot $E/hotpotqa_dev_items.jsonl \\
-        --musique $E/musique_dev_items.jsonl --hotpot_train $G/hotpotqa_train_items.jsonl --musique_train $G/musique_train_items.jsonl \\
-        --out $E/odqa/items.jsonl --shots_out $E/odqa/shots.jsonl         # login node: downloads from Hugging Face
+        --musique $E/musique_dev_items.jsonl --hotpot_train $G/hotpotqa_train_items.jsonl \\
+        --musique_train $G/musique_train_items.jsonl --out $E/odqa/items.jsonl \\
+        --shots_out $E/odqa/shots.jsonl                  # login node, the exealm environment: downloads from the Hub
 """
 import argparse
 import json

@@ -1,0 +1,49 @@
+#!/bin/bash
+# Open-domain questions through the library: our finished, library-post-trained 3B searching the library against
+# Qwen3.5-9B-Base answering from memory, on the same 5,000 questions (odqa_items.py: NQ-open, TriviaQA, PopQA, and
+# HotpotQA and MuSiQue asked without their paragraphs). From the repo root on the login node, after
+# `python experiments/external/odqa_items.py ...` (its docstring):
+#
+#     bash experiments/external/odqa.sh
+#
+# 1. cands   general_search.py: the top 10 keyword-search passages of each library tier (written; human: Wikipedia,
+#            arXiv, code and the rest) for each question, split into paragraphs, with the usual exclusions
+# 2. chain   the chain selector's order (experiments/gate/chain.py) over the re-ranker's top 10
+# 3. ours    text_rag.py, one job a set: arms none, ce_top3 (the main arm, fixed before any score: the re-ranker's top 3
+#            paragraphs), ce_top5, and chain_auto
+# 4. 9B      big_closed_book.py: Qwen3.5-9B-Base with no evidence, zero-shot and with three worked examples from each
+#            set's training split, scored against the 3B's ce_top3
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+P=/expanse/lustre/projects/fli100/abhatia7
+E=$P/external
+O=$E/odqa
+CE=$P/models/bge-reranker-v2-m3
+LIB="written=data/library/v1/bm25+data/library_v2/v2/bm25;human=$P/library_v2/bm25_pool_p100000"
+EXC="written=data/library_v2/written_bench_hits.json"
+CK=runs/ragpost_exealm_3b_final
+SETS="nq triviaqa popqa hotpot_open musique_open"
+ENV='module load anaconda3/2021.05/q4munrg > /dev/null 2>&1; eval "$(conda shell.bash hook)"; conda activate'
+EXP='export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1 OPENBLAS_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false'
+one() {   # one <name> <time> <dependency or ""> <env> <command>
+  sbatch --parsable -A "${SBATCH_ACCOUNT:-fli100}" -p nairr-gpu-shared -N 1 --ntasks-per-node=1 --gpus=h100:1 \
+    --cpus-per-task=8 --mem=120G -t "$2" ${3:+-d "$3"} -J "exealm-$1" -o "logs/expanse/%x-%j.out" \
+    --wrap "$ENV $4; $EXP; $5"
+}
+[ -f $O/items.jsonl ] || { echo "no $O/items.jsonl: run odqa_items.py first"; exit 1; }
+j1=$(one odqa-cands 03:00:00 "" exealm "python experiments/external/general_search.py cands --items $O/items.jsonl \
+  --library '$LIB' --exclude $EXC --out $O/cands.jsonl")
+j2=$(one odqa-chain 01:30:00 "afterok:$j1" vllm "python experiments/gate/chain.py order --pools library=$O/cands.jsonl \
+  --reranker $CE --chain $P/models/chain_v1 --out $O/orders_chain.jsonl")
+deps=""
+for s in $SETS; do
+  j=$(one odqa-3b-$s 03:00:00 "afterok:$j2" vllm "python experiments/baseline/text_rag.py run \
+    --pools library=$O/cands.jsonl --sets $s --reranker $CE --ckpts $CK --arms none,ce_top3,ce_top5,chain_auto \
+    --orders chain=$O/orders_chain.jsonl --out results/expanse/odqa_3b_$s.json --rows_out $O/rows_3b_$s.jsonl")
+  deps=${deps:+$deps:}$j
+done
+j4=$(one odqa-9b 02:00:00 "afterok:$deps" vllm "cat $O/rows_3b_*.jsonl > $O/rows_3b_all.jsonl && \
+  python experiments/baseline/big_closed_book.py --pools library=$O/cands.jsonl --rows $O/rows_3b_all.jsonl \
+  --ckpt_name ragpost_exealm_3b_final --arm ce_top3 --shot_items $O/shots.jsonl --model $P/hf/Qwen3.5-9B-Base \
+  --out results/expanse/odqa_9b.json --rows_out $O/rows_9b.jsonl")
+echo "cands $j1, chain $j2, ours $deps, 9B $j4"
