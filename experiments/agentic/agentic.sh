@@ -8,9 +8,10 @@
 #                                                 # each), then each one's evaluation on the held-out tasks
 # DATA=<job id>: the data job is already submitted; start the fine-tunes after it (DATA=none: it has finished). STEPS=<n>: train this many steps
 # (default: train_one.sh's one pass over the training file). Each fine-tune runs on a node of 4 GPUs, one row of
-# 3,072 tokens a GPU, ZeRO-1, 4 accumulated: 16 rows a step. Rows of 4,096 ran out of memory on 4 GPUs (jobs
-# 56200538, 56200540, 56200556, 56200558); on one GPU the optimizer's state is whole and even 3,072 ran out
-# (56200654, 56200669).
+# 2,048 tokens a GPU, ZeRO-1, 4 accumulated: 16 rows a step. Rows of 4,096 ran out of memory on 4 GPUs (jobs
+# 56200538, 56200540, 56200556, 56200558); the Qwen3.5-style 3B ran out at 3,072 on one GPU and on four (56200669,
+# 56200681: its activations, not the optimizer), so both get rows of 2,048 (78% of coding conversations whole; the
+# rest are cut at the end).
 #
 # Both 3Bs start from their library post-trained checkpoints (ragpost_*_3b_final) and get the same data, steps and
 # settings, so the comparison is the architecture's. The teacher's own pass rate on the same held-out tasks is the
@@ -85,7 +86,7 @@ run)
   dep="afterok:$j1"
   [ "$j1" = none ] && dep=""                         # DATA=none: the data exists; Slurm forgets finished jobs
   for m in exealm qwen; do
-    t=$(node agentic-train-$m 04:00:00 "$dep" "${STEPS:+STEPS=$STEPS }GPUS=4 BATCH=4 ACCUM=4 \
+    t=$(node agentic-train-$m 04:00:00 "$dep" "${STEPS:+STEPS=$STEPS }MAXLEN=${MAXLEN:-2048} GPUS=4 BATCH=4 ACCUM=4 \
       bash experiments/agentic/train_one.sh $m $A/sft_v1 $A/runs/agentic_${m}_3b")
     e=$(node agentic-eval-$m 03:00:00 "afterok:$t" \
       "bash experiments/agentic/eval_one.sh $A/runs/agentic_${m}_3b $A/tasks.jsonl $A/eval_${m}_3b.jsonl && \
