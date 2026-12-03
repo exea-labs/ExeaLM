@@ -225,7 +225,7 @@ def backward_in_chunks(batch, logits, loss_of, micro):
             loss = loss + loss_of(s[at:at + len(g["texts"])], g)
             at += len(g["texts"])
         (loss / len(batch)).backward()
-        total += float(loss)
+        total += float(loss.detach()) if torch.is_tensor(loss) else float(loss)
     return total / len(batch)
 
 
