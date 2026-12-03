@@ -344,14 +344,8 @@ def train(a):
         rng.shuffle(groups)
         for i in range(0, len(groups), a.questions):
             batch = groups[i:i + a.questions]
-            s = logits([(g["query"], t) for g in batch for t in g["texts"]])
-            loss, at = 0.0, 0
-            for g in batch:
-                loss = loss + listwise_loss(s[at:at + len(g["texts"])], g["labels"], a.temp)
-                at += len(g["texts"])
-            loss = loss / len(batch)
             opt.zero_grad()
-            loss.backward()
+            loss = C.backward_in_chunks(batch, logits, lambda sc, g: listwise_loss(sc, g["labels"], a.temp), a.micro)
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
             sched.step()
@@ -467,6 +461,7 @@ def main(argv=None):
     tr.add_argument("--temp", type=float, default=2.0, help="bits: a set 2 bits worse is e times less likely")
     tr.add_argument("--epochs", type=int, default=2)
     tr.add_argument("--questions", type=int, default=16, help="questions a step (each with all its sets)")
+    tr.add_argument("--micro", type=int, default=4, help="questions a forward pass (gradients added over the step)")
     tr.add_argument("--max_len", type=int, default=512)
     tr.add_argument("--cut", type=int, default=600)
     tr.add_argument("--val", type=float, default=0.05)

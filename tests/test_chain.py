@@ -254,3 +254,20 @@ def test_text_rag_gives_each_question_its_order_count(tmp_path, monkeypatch):
     assert res["arms"]["chain_auto"]["given_n"] == round(5 / 3, 3) and res["arms"]["chain_auto"]["given_all"] == 0.6667
     assert res["arms"]["chain_auto"]["seconds"] >= 0.5 and res["arms"]["ce_top2"]["seconds"] < 0.5
     assert "chain_auto/ce_top2" in res["compare"] and "chain_auto/chain_top2" in res["compare"] and res["baseline"]["arm"] not in ("chain_auto", "chain_top2")
+
+
+def test_chunked_backward_equals_the_whole_batch():
+    groups = [dict(query=f"q{i} alpha", texts=[f"alpha {i}", "beta", C.STOP], targets=[i % 3]) for i in range(5)]
+    tok = TinyTok()
+
+    def run(micro):
+        model = TinyCE()
+        def logits(pairs):
+            return model(**tok([q for q, _ in pairs], [t for _, t in pairs])).logits.view(-1)
+        loss = C.backward_in_chunks(groups, logits, lambda sc, g: C.chain_loss(sc, g["targets"]), micro)
+        return loss, [p.grad.clone() for p in model.parameters()]
+
+    whole, chunked = run(5), run(2)
+    assert abs(whole[0] - chunked[0]) < 1e-6
+    assert all(torch.allclose(a, b, atol=1e-6) for a, b in zip(whole[1], chunked[1]))
+

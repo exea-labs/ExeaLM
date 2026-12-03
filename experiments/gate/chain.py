@@ -212,6 +212,23 @@ def chain_metrics(rows, chains):
 
 
 # ------------------------------------------------------------------------------------------------------------ train
+def backward_in_chunks(batch, logits, loss_of, micro):
+    """Backpropagate the batch's mean loss `micro` groups at a time, so one forward pass never holds the whole batch
+    (16 groups of 11 pairs of 512 tokens ran out of memory on an 80 GB H100); the gradients add up to the whole
+    batch's. logits(pairs) scores (query, text) pairs; loss_of(scores, group) is one group's loss. Returns the mean."""
+    total = 0.0
+    for c in range(0, len(batch), max(1, micro)):
+        chunk = batch[c:c + max(1, micro)]
+        s = logits([(g["query"], t) for g in chunk for t in g["texts"]])
+        loss, at = 0.0, 0
+        for g in chunk:
+            loss = loss + loss_of(s[at:at + len(g["texts"])], g)
+            at += len(g["texts"])
+        (loss / len(batch)).backward()
+        total += float(loss)
+    return total / len(batch)
+
+
 def rank(rows, dev, a):
     """Each row's re-ranker order (E5's top `top`, then the cross-encoder) and its top K as r["cands"]."""
     from gate import ranked
@@ -317,14 +334,8 @@ def train(a):
     for ep in range(a.epochs):
         for i in range(0, len(groups), a.groups):
             batch = groups[i:i + a.groups]
-            s = logits([(g["query"], t) for g in batch for t in g["texts"]])
-            loss, at = 0.0, 0
-            for g in batch:
-                loss = loss + chain_loss(s[at:at + len(g["texts"])], g["targets"])
-                at += len(g["texts"])
-            loss = loss / len(batch)
             opt.zero_grad()
-            loss.backward()
+            loss = backward_in_chunks(batch, logits, lambda sc, g: chain_loss(sc, g["targets"]), a.micro)
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
             sched.step()
@@ -429,6 +440,7 @@ def main(argv=None):
     tr.add_argument("--lr", type=float, default=1e-5)
     tr.add_argument("--epochs", type=int, default=1)
     tr.add_argument("--groups", type=int, default=16, help="hop groups a step")
+    tr.add_argument("--micro", type=int, default=4, help="groups a forward pass (gradients added over the step)")
     tr.add_argument("--max_len", type=int, default=512)
     tr.add_argument("--noise", type=float, default=0.2)
     tr.add_argument("--negatives", type=float, default=0.25)

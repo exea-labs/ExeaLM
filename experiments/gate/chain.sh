@@ -85,8 +85,10 @@ smoke)   # every stage on a few questions, outputs under $G/smoke, about 30 minu
     python experiments/gate/chain.py order --pools $EVAL --limit 20 --reranker $CE --chain $S/chain \
       --out $S/orders_chain.jsonl; \
     $TR --arms chain_auto,chain_top2 --orders chain=$S/orders_chain.jsonl --reuse $E/text_rag_500m_topk.jsonl \
-      --reuse_json results/expanse/text_rag_500m_topk.json --out $S/chain_500m.json --rows_out $S/chain_500m_rows.jsonl; \
-    $CG cands --pools $TRAIN_POOLS --docs odd --limit 30 --reranker $CE --chain $S/chain --out $S/cg_train_cands.jsonl; \
+      --reuse_json results/expanse/text_rag_500m_topk.json --out $S/chain_500m.json \
+      --rows_out $S/chain_500m_rows.jsonl; \
+    $CG cands --pools $TRAIN_POOLS --docs odd --limit 30 --reranker $CE --chain $S/chain \
+      --out $S/cg_train_cands.jsonl; \
     $CG label --cands $S/cg_train_cands.jsonl --ckpt $READER --out $S/cg_train_labels.jsonl; \
     $CG cands --pools $EVAL --limit 20 --reranker $CE --chain $S/chain --out $S/cg_eval_cands.jsonl; \
     $CG label --cands $S/cg_eval_cands.jsonl --ckpt $READER --out $S/cg_eval_labels.jsonl; \
