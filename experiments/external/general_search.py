@@ -115,8 +115,8 @@ def cands(a):
             docs = []                                             # (tier, passage id)
             for name, idx in tiers.items():
                 find = idx.search_gpu if dev.type == "cuda" else idx.search
-                got = [int(d) for d in find(q, k=CAND * 3, max_df=0.1, skip=skip)[0]]   # room for exclusions
-                docs += [(name, d) for d in got if d not in exclude.get(name, ())][:CAND]
+                got = [int(d) for d in find(q, k=a.cand * 3, max_df=0.1, skip=skip)[0]]   # room for exclusions
+                docs += [(name, d) for d in got if d not in exclude.get(name, ())][:a.cand]
             title_doc = None
             line0 = it["prefix"].split("\n")[0]
             if table and line0.startswith("Paper: "):
@@ -183,7 +183,7 @@ def rank(a):
             f.write(json.dumps(it, ensure_ascii=False) + "\n")
     out = {k: dict(items=v["items"], written_first=round(v["written_first"] / v["items"], 4),
                    source_first=round(v["source_first"] / v["items"], 4)) for k, v in stats.items()}
-    out["settings"] = dict(cand=CAND, para_chars=PARA_CHARS, k=a.k, chars=a.chars, model=a.model)
+    out["settings"] = dict(cand=getattr(a, "cand", CAND), para_chars=PARA_CHARS, k=a.k, chars=a.chars, model=a.model)
     print(json.dumps(out, indent=1))
     if a.summary:
         json.dump(out, open(a.summary, "w"), indent=1)
@@ -198,6 +198,7 @@ def main(argv=None):
                     "optional query, the text searched for) instead of --sets")
     ap.add_argument("--split", default="test", help="QASPER's split (validation: the development split)")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--cand", type=int, default=CAND, help="passages from each tier's keyword search")
     ap.add_argument("--library", default=None)
     ap.add_argument("--exclude", default="")
     ap.add_argument("--title_table", default=None)

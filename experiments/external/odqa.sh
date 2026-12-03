@@ -22,6 +22,8 @@ CE=$P/models/bge-reranker-v2-m3
 LIB="written=data/library/v1/bm25+data/library_v2/v2/bm25;human=$P/library_v2/bm25_pool_p100000"
 EXC="written=data/library_v2/written_bench_hits.json"
 CK=runs/ragpost_exealm_3b_final
+TAG=${TAG:-}                                   # TAG=_v2 HUMAN=<index> CAND=<n>: a second search, its own outputs
+[ -n "${HUMAN:-}" ] && LIB="written=data/library/v1/bm25+data/library_v2/v2/bm25;human=$HUMAN"
 SETS="nq triviaqa popqa hotpot_open musique_open"
 ENV='module load anaconda3/2021.05/q4munrg > /dev/null 2>&1; eval "$(conda shell.bash hook)"; conda activate'
 EXP='export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1 OPENBLAS_NUM_THREADS=1 TOKENIZERS_PARALLELISM=false'
@@ -31,19 +33,25 @@ one() {   # one <name> <time> <dependency or ""> <env> <command>
     --wrap "$ENV $4; $EXP; $5"
 }
 [ -f $O/items.jsonl ] || { echo "no $O/items.jsonl: run odqa_items.py first"; exit 1; }
+if [ -n "${CANDS_ONLY:-}" ]; then                # the search alone, to compare its recall first
+  j=$(one odqa-cands$TAG 03:00:00 "" exealm "python experiments/external/general_search.py cands \
+    --items $O/items.jsonl --library '$LIB' --exclude $EXC --cand ${CAND:-10} --out $O/cands$TAG.jsonl")
+  echo "cands$TAG $j"; exit 0
+fi
 j1=$(one odqa-cands 03:00:00 "" exealm "python experiments/external/general_search.py cands --items $O/items.jsonl \
-  --library '$LIB' --exclude $EXC --out $O/cands.jsonl")
-j2=$(one odqa-chain 01:30:00 "afterok:$j1" vllm "python experiments/gate/chain.py order --pools library=$O/cands.jsonl \
-  --reranker $CE --chain $P/models/chain_v1 --out $O/orders_chain.jsonl")
+  --library '$LIB' --exclude $EXC --cand ${CAND:-10} --out $O/cands$TAG.jsonl")
+j2=$(one odqa-chain 01:30:00 "afterok:$j1" vllm "python experiments/gate/chain.py order \
+  --pools library=$O/cands$TAG.jsonl --reranker $CE --chain $P/models/chain_v1 --out $O/orders_chain$TAG.jsonl")
 deps=""
 for s in $SETS; do
   j=$(one odqa-3b-$s 03:00:00 "afterok:$j2" vllm "python experiments/baseline/text_rag.py run \
-    --pools library=$O/cands.jsonl --sets $s --reranker $CE --ckpts $CK --arms none,ce_top3,ce_top5,chain_auto \
-    --orders chain=$O/orders_chain.jsonl --out results/expanse/odqa_3b_$s.json --rows_out $O/rows_3b_$s.jsonl")
+    --pools library=$O/cands$TAG.jsonl --sets $s --reranker $CE --ckpts $CK --arms none,ce_top3,ce_top5,chain_auto \
+    --orders chain=$O/orders_chain$TAG.jsonl --out results/expanse/odqa${TAG}_3b_$s.json \
+    --rows_out $O/rows${TAG}_3b_$s.jsonl")
   deps=${deps:+$deps:}$j
 done
-j4=$(one odqa-9b 02:00:00 "afterok:$deps" vllm "cat $O/rows_3b_*.jsonl > $O/rows_3b_all.jsonl && \
-  python experiments/baseline/big_closed_book.py --pools library=$O/cands.jsonl --rows $O/rows_3b_all.jsonl \
+j4=$(one odqa-9b 02:00:00 "afterok:$deps" vllm "cat $O/rows${TAG}_3b_*.jsonl > $O/rows${TAG}_3b_all.jsonl && \
+  python experiments/baseline/big_closed_book.py --pools library=$O/cands$TAG.jsonl --rows $O/rows${TAG}_3b_all.jsonl \
   --ckpt_name ragpost_exealm_3b_final --arm ce_top3 --shot_items $O/shots.jsonl --model $P/hf/Qwen3.5-9B-Base \
-  --out results/expanse/odqa_9b.json --rows_out $O/rows_9b.jsonl")
+  --out results/expanse/odqa${TAG}_9b.json --rows_out $O/rows${TAG}_9b.jsonl")
 echo "cands $j1, chain $j2, ours $deps, 9B $j4"
