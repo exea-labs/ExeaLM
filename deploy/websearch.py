@@ -5,8 +5,9 @@ their key is in the environment (BRAVE_API_KEY, TAVILY_API_KEY), and are off oth
     web.search("how does BM25 rank documents", k=3)
     -> [{"title", "text", "url", "source": "Wikipedia" | "arXiv" | "Web"}, ...]
 
-Wikipedia: the MediaWiki API's full-text search (list=search) for the question's content words, then the top pages'
-introductions as plain text (prop=extracts, exintro, explaintext). arXiv: the export API (export.arxiv.org/api/query),
+Wikipedia: the MediaWiki API's full-text search (list=search) twice at once, for the question's content words and for
+its specific terms alone (key_terms: BM25, CUDA, Verlet), then the top pages' introductions as plain text
+(prop=extracts, exintro, explaintext). arXiv: the export API (export.arxiv.org/api/query),
 each paper's title and abstract. Every request has a short timeout (3 s by default) and a User-Agent naming the demo,
 not a person; answers are cached in memory for a few hours. A source that fails or times out gives nothing: the
 answer goes on with the library and whatever else came back.
@@ -53,8 +54,21 @@ def content_words(text, n=8):
     return out[:n]
 
 
-def wikipedia(query, k=3, timeout=3.0, lang="en"):
-    words = content_words(query)
+def key_terms(text, n=3):
+    """The question's specific terms, as written: quoted phrases, words with a digit (BM25, H100), words in capitals
+    (RAG, CUDA) and capitalized words after the first (Verlet, Kubernetes). A title search for them finds the article a
+    general question is about, which the words of the whole question often miss."""
+    out = [p.strip() for p in re.findall(r"\"([^\"]{2,60})\"", text)]
+    for i, w in enumerate(re.findall(r"[A-Za-z0-9][\w\-+#]*", text)):
+        if w.lower() in STOP or w in out:
+            continue
+        if any(c.isdigit() for c in w) or (len(w) > 1 and w.isupper()) or (i > 0 and w[0].isupper()):
+            out.append(w)
+    return out[:n]
+
+
+def wikipedia(query, k=3, timeout=3.0, lang="en", terms=False):
+    words = key_terms(query) if terms else content_words(query)
     if not words:
         return []
     api = f"https://{lang}.wikipedia.org/w/api.php"
@@ -75,6 +89,11 @@ def wikipedia(query, k=3, timeout=3.0, lang="en"):
             out.append(dict(title=t, text=text, source="Wikipedia",
                             url=f"https://{lang}.wikipedia.org/wiki/" + urllib.parse.quote(t.replace(" ", "_"))))
     return out
+
+
+def wikipedia_terms(query, k=3, timeout=3.0):
+    """Wikipedia searched for the question's specific terms alone (key_terms); nothing if it has none."""
+    return wikipedia(query, k, timeout, terms=True)
 
 
 ATOM = "{http://www.w3.org/2005/Atom}"
@@ -116,7 +135,8 @@ class WebSearch:
     """Wikipedia and arXiv, and Brave or Tavily when its key is set, searched at once; each source's results cached
     for `ttl` seconds. search() never raises: a failed or slow source gives nothing."""
 
-    def __init__(self, sources=("wikipedia", "arxiv"), timeout=3.0, ttl=6 * 3600, cache_size=2000, env=None):
+    def __init__(self, sources=("wikipedia_terms", "wikipedia", "arxiv"), timeout=3.0, ttl=6 * 3600, cache_size=2000,
+                 env=None):
         env = os.environ if env is None else env
         self.timeout, self.ttl, self.cache_size = timeout, ttl, cache_size
         self.fns = {name: globals()[name] for name in sources}
@@ -157,9 +177,13 @@ class WebSearch:
     def search(self, query, k=3):
         futures = {self.pool.submit(self._one, name, query, k): name for name in self.fns}
         done, _ = wait(futures, timeout=self.timeout + 0.5)
-        out = []
+        out, seen = [], set()
         for name in self.fns:                                    # a fixed order: Wikipedia, arXiv, then the web
             f = next((f for f, n in futures.items() if n == name), None)
             if f in done and f.exception() is None:
-                out += f.result()
+                for e in f.result():
+                    key = (e["source"], e["title"].lower())
+                    if key not in seen:
+                        seen.add(key)
+                        out.append(e)
         return out

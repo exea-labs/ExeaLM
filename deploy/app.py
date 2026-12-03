@@ -18,7 +18,8 @@ OpenAI-style chat call for coding harnesses (Heliod) that run their own tools.
 Questions are answered as the library post-training taught the model: before it answers, one search step looks up
 the question in the library and on the web (deploy/websearch.py: Wikipedia and arXiv, no key needed; Brave Search or
 Tavily when BRAVE_API_KEY or TAVILY_API_KEY is set; --no_web for the library alone), keeps the best 3 of all of them
-by how many of the question's words they hold (ties to Wikipedia, then the library), and puts them before the
+by how many of the question's words they hold (ties to Wikipedia, then the library; at most 2 from one source while
+another has results), and puts them before the
 question as retrieved entries (--retrieve always). The model may search again (at most --max_steps turns). It is told
 to answer directly in a few sentences grounded in the entries, decodes greedily, writes at most --max_new_tokens
 (200), and the answer is cut after its last full sentence. One model answers one request at a time.
@@ -103,21 +104,31 @@ def overlap(qwords, e):
     return (sum(w in title or w in body for w in q) + 0.5 * sum(w in title for w in q)) / len(q)
 
 
-def merge(question, cands, k=3):
+def merge(question, cands, k=3, per_source=2):
     """The best k of library entries and web results for a question: most content words held, ties to Wikipedia,
-    then the library; one entry per title."""
+    then the library; one entry per title, and at most per_source from one source while others have results left."""
     q = content_words(question, n=12)
     order = sorted(range(len(cands)), key=lambda i: (-round(overlap(q, cands[i]), 3),
                                                      PRIORITY.get(cands[i].get("source"), 9), i))
-    out, titles = [], set()
+    out, titles, held, skipped = [], set(), collections.Counter(), []
     for i in order:
         t = (cands[i].get("title") or "").strip().lower()
         if t in titles:
             continue
+        src = cands[i].get("source")
+        if per_source and held[src] >= per_source:
+            skipped.append(i)
+            continue
         titles.add(t)
+        held[src] += 1
         out.append(cands[i])
         if len(out) == k:
-            break
+            return out
+    for i in skipped:                                            # one source only: fill from it after all
+        t = (cands[i].get("title") or "").strip().lower()
+        if t not in titles and len(out) < k:
+            titles.add(t)
+            out.append(cands[i])
     return out
 
 

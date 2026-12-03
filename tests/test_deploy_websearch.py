@@ -23,8 +23,10 @@ ATOM = """<?xml version="1.0" encoding="UTF-8"?>
 def fake_net(calls):
     def get(url, headers=None, timeout=3.0):
         calls.append(url)
+        if "wikipedia.org" in url and "list=search" in url and "srsearch=BM25&" in url:      # the specific terms
+            return json.dumps(dict(query=dict(search=[dict(title="Okapi BM25")]))).encode()
         if "wikipedia.org" in url and "list=search" in url:
-            return json.dumps(dict(query=dict(search=[dict(title="Okapi BM25"), dict(title="Tf-idf")]))).encode()
+            return json.dumps(dict(query=dict(search=[dict(title="Tf-idf"), dict(title="Okapi BM25")]))).encode()
         if "wikipedia.org" in url and "prop=extracts" in url:
             return json.dumps(dict(query=dict(pages={
                 "1": dict(title="Okapi BM25", extract="Okapi BM25 is a ranking function used by search engines to "
@@ -45,9 +47,13 @@ def test_wikipedia_and_arxiv_with_urls_and_a_polite_agent(monkeypatch):
     monkeypatch.setattr(W, "http_get", fake_net(calls))
     got = W.WebSearch(env={}).search("How does BM25 rank documents?", k=2)
     assert [(e["source"], e["title"]) for e in got] == [("Wikipedia", "Okapi BM25"), ("Wikipedia", "Tf-idf"),
-                                                        ("arXiv", "Okapi BM25 revisited")]
+                                                        ("arXiv", "Okapi BM25 revisited")]      # one entry per title
     assert got[0]["url"] == "https://en.wikipedia.org/wiki/Okapi_BM25" and got[2]["url"].startswith("http://arxiv")
-    assert "srsearch=bm25+rank+documents" in calls[0]                     # the question's content words only
+    assert any("srsearch=bm25+rank+documents" in c for c in calls)        # the question's content words
+    assert any("srsearch=BM25&" in c for c in calls)                       # and its specific term alone
+    assert W.key_terms('How does the "gated delta rule" work in Mamba and H100 CUDA kernels?') == \
+        ["gated delta rule", "Mamba", "H100"]
+    assert W.key_terms("what is a trie?") == []
     assert "all%3Abm25+AND+all%3Arank" in [c for c in calls if "arxiv" in c][0]
     assert "ExeaLM-demo" in W.USER_AGENT and "@" not in W.USER_AGENT
 
@@ -76,9 +82,9 @@ def test_failures_and_slow_sources_give_nothing_and_the_cache_holds(monkeypatch)
 def test_brave_and_tavily_only_with_their_keys(monkeypatch):
     calls = []
     monkeypatch.setattr(W, "http_get", fake_net(calls))
-    assert W.WebSearch(env={}).names == ["wikipedia", "arxiv"]
+    assert W.WebSearch(env={}).names == ["wikipedia_terms", "wikipedia", "arxiv"]
     web = W.WebSearch(env={"BRAVE_API_KEY": "brave-key"})
-    assert web.names == ["wikipedia", "arxiv", "brave"]
+    assert web.names == ["wikipedia_terms", "wikipedia", "arxiv", "brave"]
     got = web.search("BM25 ranking", k=1)
     assert got[-1] == dict(title="BM25 explained", text="BM25 ranks documents.", source="Web",
                            url="https://x.example/bm25")
@@ -89,7 +95,8 @@ def test_brave_and_tavily_only_with_their_keys(monkeypatch):
         return json.dumps(dict(results=[dict(title="T", content="BM25 text", url="https://t.example")])).encode()
     monkeypatch.setattr(W, "http_post", post)
     web = W.WebSearch(env={"TAVILY_API_KEY": "tv-key"})
-    assert web.names == ["wikipedia", "arxiv", "tavily"] and web.search("BM25", k=1)[-1]["source"] == "Web"
+    assert web.names == ["wikipedia_terms", "wikipedia", "arxiv", "tavily"]
+    assert web.search("BM25", k=1)[-1]["source"] == "Web"
     assert posts[0][1]["api_key"] == "tv-key"
 
 
@@ -113,6 +120,11 @@ def test_the_merge_keeps_the_best_three_ties_to_wikipedia():
              dict(title="Okapi BM25", text="duplicate title", source="Web")]
     got = A.merge("How does BM25 rank documents?", cands, k=3)
     assert [e["source"] for e in got] == ["Wikipedia", "library", "arXiv"] and len(got) == 3
+    papers = [dict(title=f"BM25 paper {i}", text="BM25 to rank documents.", source="arXiv") for i in range(4)]
+    wiki = [dict(title="Okapi BM25", text="Okapi BM25 is a ranking function.", source="Wikipedia")]   # scores lower
+    got = A.merge("How does BM25 rank documents?", papers + wiki, k=3)
+    assert [e["source"] for e in got].count("arXiv") == 2 and got[-1]["source"] == "Wikipedia"   # at most 2 a source
+    assert len(A.merge("BM25?", papers, k=3)) == 3                         # one source only: still 3
 
 
 def test_the_demo_answers_from_library_and_web_with_sources(monkeypatch):
