@@ -299,12 +299,23 @@ def test_streamed_generation_is_the_same_as_plain_generation():
     sys.path.insert(0, os.path.join(os.path.dirname(__file__)))
     import _tiny
     from exealm.infer import StreamSession
-    m = _tiny.model(64)
-    a, b = StreamSession(m, 8), StreamSession(m, 8)
-    a.feed(list(range(1, 20)))
-    b.feed(list(range(1, 20)))
-    seen = []
-    plain = a.generate(30, temperature=0, stop=[])[0]
-    streamed = A.stream_generate(b, 30, 0, None, [], on_ids=lambda ids: seen.append(len(ids)))
-    assert streamed == plain[:len(streamed)] and a.ids[0][:len(b.ids[0])] == b.ids[0]
-    assert seen == list(range(1, len(streamed) + 1))
+    for seed in range(3):
+        m = _tiny.model(64, seed=seed)
+        prompt = [3, 9, 4, 7, 1, 5] * 5 + list(range(10, 20))              # repeats, so guesses get used
+        a, b, c = StreamSession(m, 32), StreamSession(m, 32), StreamSession(m, 32)
+        for x in (a, b, c):
+            x.feed(prompt)
+        plain = a.generate(60, temperature=0, stop=[])[0]
+        seen = []
+        fast = A.stream_generate(b, 60, 0, None, [], on_ids=lambda ids: seen.append(len(ids)))
+        slow = A.stream_generate(c, 60, 0, None, [], draft=0)
+        assert fast == plain[:len(fast)] and slow == plain[:len(slow)]
+        assert b.ids[0] == a.ids[0][:len(b.ids[0])]
+        assert seen == sorted(seen) and seen[-1] == len(fast)
+
+
+def test_lookup_drafts_what_followed_the_last_earlier_occurrence():
+    look = A.Lookup([1, 2, 3, 4, 5, 9, 2, 3])
+    assert look.draft(3) == [4, 5, 9]
+    look.extend([7])
+    assert look.draft(3) == []

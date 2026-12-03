@@ -322,30 +322,91 @@ def looping(ids, span=48, min_len=160):
     return False
 
 
-def stream_generate(session, max_new_tokens, temperature=0.0, top_k=None, stop=(), generator=None, on_ids=None):
-    """StreamSession.generate for one row, calling on_ids(ids so far) after each token, and stopping early when the
-    answer starts to loop (looping). The stop token is fed, not returned, as there."""
+class Lookup:
+    """Draft tokens for prompt-lookup decoding: after the sequence's last n tokens, what followed their latest
+    earlier occurrence (n = 3, else 2). The model copies a lot from the passages it reads, so these guesses are often
+    right."""
+
+    def __init__(self, seq=()):
+        self.seq, self.last = [], {3: {}, 2: {}}
+        self.extend(seq)
+
+    def extend(self, toks):
+        for t in toks:
+            self.seq.append(int(t))
+            j = len(self.seq) - 1                            # the n tokens before position j continue at j
+            for n, index in self.last.items():
+                if j >= n:
+                    index[tuple(self.seq[j - n:j])] = j
+
+    def draft(self, k):
+        for n, index in self.last.items():
+            if len(self.seq) >= n:
+                i = index.get(tuple(self.seq[-n:]))
+                if i is not None:
+                    return self.seq[i:i + k]
+        return []
+
+
+def stream_generate(session, max_new_tokens, temperature=0.0, top_k=None, stop=(), generator=None, on_ids=None,
+                    draft=24):
+    """StreamSession.generate for one row, calling on_ids(ids so far) as tokens come, and stopping early when the
+    answer starts to loop (looping). The stop token is fed, not returned, as there.
+
+    Greedy answers use prompt-lookup decoding: up to `draft` guessed tokens (Lookup) are read in the same pass as the
+    open window, and every guess that matches the model's own choice is kept, plus the model's next token. A pass
+    costs about the same however many tokens it reads (the model is bound by per-layer overhead, not by length), so
+    each accepted guess is a token for free, and the tokens are those plain greedy decoding writes."""
     import torch
     stop, out = set(int(x) for x in stop), []
-    for n in range(max_new_tokens):
-        logits = session.logits()
-        if temperature == 0:
-            t = int(logits.argmax(-1)[0])
-        else:
-            logits = logits / temperature
-            if top_k:
-                v, _ = logits.topk(min(top_k, logits.shape[-1]))
-                logits = logits.masked_fill(logits < v[:, -1:], float("-inf"))
-            t = int(torch.multinomial(logits.softmax(-1), 1, generator=generator)[0, 0])
-        session.feed([t])
-        if t in stop:
-            break
-        out.append(t)
-        if on_ids is not None:
+    if temperature != 0 or not draft:
+        for n in range(max_new_tokens):
+            logits = session.logits()
+            if temperature == 0:
+                t = int(logits.argmax(-1)[0])
+            else:
+                logits = logits / temperature
+                if top_k:
+                    v, _ = logits.topk(min(top_k, logits.shape[-1]))
+                    logits = logits.masked_fill(logits < v[:, -1:], float("-inf"))
+                t = int(torch.multinomial(logits.softmax(-1), 1, generator=generator)[0, 0])
+            session.feed([t])
+            if t in stop:
+                break
+            out.append(t)
+            if on_ids is not None:
+                on_ids(out)
+            if n % 16 == 15 and looping(out):
+                break
+        return out
+    look = Lookup(session.ids[0])
+    checked = 0
+    while len(out) < max_new_tokens:
+        n_open = session.open.shape[1]
+        guess = look.draft(min(draft, session.window - n_open, max_new_tokens - len(out) - 1))
+        x = session.open if not guess else torch.cat(
+            [session.open, torch.tensor([guess], dtype=torch.long, device=session.open.device)], 1)
+        pred = session._run(x, dict(session.state))[0, n_open - 1:].argmax(-1).tolist()
+        new = []
+        for i, t in enumerate(pred):                            # the model's choice after each kept token
+            new.append(t)
+            if t in stop or i >= len(guess) or guess[i] != t:
+                break
+        ended = False
+        if new[-1] in stop:
+            ended = True
+        session.feed(new)
+        look.extend(new)
+        out += [t for t in new if t not in stop]
+        if on_ids is not None and out:
             on_ids(out)
-        if n % 16 == 15 and looping(out):
+        if ended:
             break
-    return out
+        if len(out) - checked >= 16:
+            checked = len(out)
+            if looping(out):
+                break
+    return out[:max_new_tokens]
 
 
 def streaming(backend_cls):
