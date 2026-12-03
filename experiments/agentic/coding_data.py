@@ -17,7 +17,7 @@ agent with Heliod's four tools, those runs as training conversations, and the st
              graded by the same tests. Reported: tasks passed, tool calls that parse and name a tool, steps.
 
 Fixed before any score is seen: 14 steps at most per run; greedy decoding for the student; the held-out tasks are the
-1 in 20 by hash, all of them; the teacher's pass rate on them is the reference.
+1 in 10 by hash, all of them; the teacher's pass rate on them is the reference.
 
 Data written by the teacher is Qwen3-30B-A3B-Instruct-2507 output (Apache-2.0). The tasks are new, written for this,
 not taken from a benchmark.
@@ -182,7 +182,8 @@ def write_files(root, files):
 def run_tests(root, python_bin, timeout=90):
     """(passed, output tail) of `python -m pytest -q` in root."""
     ws = Workspace(root, python_bin, timeout=timeout, strict=False)
-    out = ws.run(dict(name="bash", arguments=dict(command="python -m pytest -q -p no:cacheprovider")))
+    out = ws.run(dict(name="bash", arguments=dict(
+        command="python -m pytest -q -p no:cacheprovider --import-mode=importlib")))   # test files may share names
     return ("Command exited with code" not in out and "timed out" not in out), out[-600:]
 
 
@@ -212,7 +213,7 @@ def check_task(task, python_bin, scratch):
 
 
 def heldout(task):
-    return zlib.crc32(task["title"].strip().lower().encode()) % 20 == 0
+    return zlib.crc32(task["title"].strip().lower().encode()) % 10 == 0
 
 
 # ----------------------------------------------------------------------------------------------------------- stages
@@ -225,7 +226,7 @@ def tasks_stage(a):
     teacher = Teacher(a.teacher, mem=a.mem, tp=a.tp)
     prompts = [[dict(role="user", content=TASK_PROMPT.format(theme=th, kind=k, kind_text=KINDS[k], var=v))]
                for th, k, v in seeds]
-    texts = teacher.chat(prompts, temperature=0.9, max_tokens=4096)
+    texts = teacher.chat(prompts, temperature=0.9, max_tokens=6144)
     print(f"{len(texts)} tasks written ({time.time() - t0:.0f}s)", flush=True)
     kept, why, titles, cand = [], {}, set(), []
     for (th, k, v), text in zip(seeds, texts):
