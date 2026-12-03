@@ -289,7 +289,8 @@ class Workspace:
         timeout = min(float(a.get("timeout") or self.timeout), self.timeout)
         env = dict(PATH=":".join(x for x in (self.python_bin, "/usr/bin", "/bin") if x), HOME=self.root,
                    TMPDIR=os.path.join(self.root, ".tmp"), LANG="C.UTF-8", LC_ALL="C.UTF-8",
-                   PYTHONDONTWRITEBYTECODE="1", PYTHONHASHSEED="0", MPLBACKEND="Agg")
+                   PYTHONDONTWRITEBYTECODE="1", PYTHONHASHSEED="0", MPLBACKEND="Agg", OPENBLAS_NUM_THREADS="1",
+                   OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
 
         def limits():
             os.setsid()
@@ -298,7 +299,7 @@ class Workspace:
                 resource.setrlimit(resource.RLIMIT_CPU, (int(timeout) + 5, int(timeout) + 5))
                 resource.setrlimit(resource.RLIMIT_FSIZE, (64 << 20, 64 << 20))
                 if os.uname().sysname == "Linux":
-                    resource.setrlimit(resource.RLIMIT_AS, (8 << 30, 8 << 30))
+                    resource.setrlimit(resource.RLIMIT_AS, (16 << 30, 16 << 30))
             except (ImportError, ValueError, OSError):
                 pass
 

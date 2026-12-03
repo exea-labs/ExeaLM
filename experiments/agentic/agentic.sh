@@ -35,7 +35,7 @@ node() {  # node <name> <time> <dependency or ""> <command>: a whole node of 4 G
     --wrap "$ENV exealm; $EXP; $4"
 }
 
-case ${1:?"smoke or run"} in
+case ${1:?"smoke, tasks or run"} in
 smoke)
   W=$A/smoke
   j=$(one agentic-smoke 01:00:00 "" vllm "set -e; mkdir -p $W; \
@@ -48,6 +48,14 @@ smoke)
     $D eval --ckpt $W/run_exealm --tasks $W/tasks.jsonl --shard 0/1 --all_tasks --max_steps 3 --max_tokens 256 \
       --python_bin $PYBIN --scratch \$S/w --out $W/eval.jsonl; echo smoke passed")
   echo "smoke: $j"
+  ;;
+tasks)   # the task-writing stage alone on 60 prompts, with its rejects, to check the yield
+  W=$A/tasks_check
+  j=$(one agentic-tasks 00:40:00 "" vllm "set -e; mkdir -p $W; \
+    $D tasks --teacher $TEACHER --tp 2 --n 60 --python_bin $PYBIN --scratch \$S/w --workers 20 --out $W/tasks.jsonl; \
+    python -c \"import json; [print(r['kind'], '|', r['reason'], '|', r['tests'][-300:].replace(chr(10), ' / ')) \
+      for r in map(json.loads, open('$W/tasks.jsonl.rejects.jsonl'))]\" | head -40")
+  echo "tasks check: $j"
   ;;
 run)
   j1=${DATA:-}

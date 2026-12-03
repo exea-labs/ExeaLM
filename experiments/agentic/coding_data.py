@@ -194,16 +194,21 @@ def grade(root, task, python_bin):
 
 
 def check_task(task, python_bin, scratch):
-    """A task is usable when its tests fail on the starting files and pass with the reference solution."""
+    """(usable, why not, the tests' output): usable when the tests fail on the starting files and pass with the
+    reference solution."""
     with tempfile.TemporaryDirectory(dir=scratch) as a, tempfile.TemporaryDirectory(dir=scratch) as b:
         write_files(a, task["files"])
         write_files(a, task["hidden_tests"])
-        ok_start, _ = run_tests(a, python_bin)
+        ok_start, tail_start = run_tests(a, python_bin)
         write_files(b, task["files"])
         write_files(b, task["hidden_tests"])
         write_files(b, task["solution"])
         ok_ref, tail = run_tests(b, python_bin)
-    return (not ok_start) and ok_ref, tail
+    if ok_start:
+        return False, "the tests pass on the starting files", tail_start
+    if not ok_ref:
+        return False, "the reference fails", tail
+    return True, None, tail
 
 
 def heldout(task):
@@ -234,16 +239,19 @@ def tasks_stage(a):
         titles.add(t["title"].strip().lower())
         cand.append(((th, k, v), t))
     with ThreadPoolExecutor(a.workers) as pool:
-        checks = list(pool.map(lambda c: check_task(c[1], a.python_bin, a.scratch)[0], cand))
-    print(f"{len(cand)} parsed, {sum(checks)} pass their check ({time.time() - t0:.0f}s)", flush=True)
-    for ((th, k, v), t), ok in zip(cand, checks):
+        checks = list(pool.map(lambda c: check_task(c[1], a.python_bin, a.scratch), cand))
+    print(f"{len(cand)} parsed, {sum(c[0] for c in checks)} pass their check ({time.time() - t0:.0f}s)", flush=True)
+    rejects = []
+    for ((th, k, v), t), (ok, reason, tail) in zip(cand, checks):
         if not ok:
-            why["tests"] = why.get("tests", 0) + 1
+            why[reason] = why.get(reason, 0) + 1
+            rejects.append(dict(title=t["title"], theme=th, kind=k, reason=reason, tests=tail))
             continue
         t.update(theme=th, kind=k, variation=v, heldout=heldout(t), teacher=os.path.basename(a.teacher.rstrip("/")))
         t["id"] = f"{zlib.crc32(t['title'].encode()):08x}"
         kept.append(t)
     write_jsonl(a.out, kept)
+    write_jsonl(a.out + ".rejects.jsonl", rejects)
     rep = dict(written=len(texts), kept=len(kept), heldout=sum(t["heldout"] for t in kept), dropped=why,
                by_kind={k: sum(t["kind"] == k for t in kept) for k in KINDS}, secs=round(time.time() - t0))
     json.dump(rep, open(a.out + ".report.json", "w"), indent=1)

@@ -115,9 +115,11 @@ def test_teacher_replies_and_tasks_parse():
 
 
 def test_tasks_are_checked_and_runs_graded_by_their_tests(tmp_path):
-    ok, _ = D.check_task(TASK, PY, str(tmp_path))
-    assert ok
-    assert not D.check_task(dict(TASK, solution={"calc.py": ADD}), PY, str(tmp_path))[0]        # reference fails
+    ok, why, _ = D.check_task(TASK, PY, str(tmp_path))
+    assert ok and why is None
+    assert D.check_task(dict(TASK, solution={"calc.py": ADD}), PY, str(tmp_path))[1] == "the reference fails"
+    done = dict(TASK, files=dict(TASK["files"], **TASK["solution"]), hidden_tests={})
+    assert D.check_task(done, PY, str(tmp_path))[1] == "the tests pass on the starting files"
     root = tmp_path / "run"
     root.mkdir()
     D.write_files(root, TASK["files"])
