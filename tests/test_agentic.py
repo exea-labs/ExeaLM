@@ -86,7 +86,8 @@ def test_heliod_messages_become_the_same_steps():
           dict(role="tool", tool_call_id="c2", content="ignored: only the first call is kept"),
           dict(role="assistant", content=None, tool_calls=[
               dict(id="c3", type="function", function=dict(name="edit", arguments={"path": "calc.py", "edits": []}))]),
-          dict(role="tool", tool_call_id="c3", content=[dict(type="text", text="Successfully replaced 1 block(s).")])]
+          dict(role="tool", tool_call_id="c3", content=[dict(type="text", text="Successfully replaced 1 block(s).")]),
+          dict(role="user", content=[dict(type="text", text="Batch reminder: put the next edits in one call.")])]
     task, steps = K.from_openai(oa)
     assert task == "Make the tests pass." and len(steps) == 2
     assert steps[0] == dict(content="Looking.", tool_call=dict(name="bash", arguments=dict(command="ls")),

@@ -116,6 +116,9 @@ def _text(content):
     return "" if content is None else str(content)
 
 
+HARNESS_NUDGES = ("Batch reminder:",)
+
+
 def from_openai(messages):
     """(task, steps) from an OpenAI-style conversation as Heliod sends it: the task is the first user message (later
     user messages are added to it), each assistant tool call pairs with its tool result. Only the first tool call of
@@ -125,6 +128,8 @@ def from_openai(messages):
         role = m.get("role")
         if role == "user":
             text = _text(m.get("content"))
+            if task is not None and text.lstrip().startswith(HARNESS_NUDGES):
+                continue                             # Heliod's own reminders about its other tools
             task = text if task is None else task + "\n\n" + text
         elif role == "assistant":
             calls = m.get("tool_calls") or []
