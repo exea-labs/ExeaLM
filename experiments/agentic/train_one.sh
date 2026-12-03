@@ -5,7 +5,7 @@
 # rows a step. STEPS, BATCH, ACCUM and GPUS override (the smoke job uses 3 steps on one GPU).
 set -euo pipefail
 M=$1 DATA=$2 OUT=$3
-GPUS=${GPUS:-4} BATCH=${BATCH:-8} ACCUM=${ACCUM:-2}
+GPUS=${GPUS:-4} BATCH=${BATCH:-4} ACCUM=${ACCUM:-4}
 TOK=$HOME/ExeaLM/data/exealm-pretrain/slice-30b-r2/tokenizer
 if [ -z "${STEPS:-}" ]; then
   STEPS=$(python - "$DATA/train.jsonl.gz" "$BATCH" "$ACCUM" <<'EOF'
