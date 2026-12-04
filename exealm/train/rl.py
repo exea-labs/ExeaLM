@@ -15,7 +15,8 @@ section 2.4 lists as missing:
     long rows       log-probs are read in windows of --window with the state carried, as the samples were drawn
     --mode rs       rejection sampling instead of GRPO: keep the samples whose reward is at least --rs_min and take
                     an SFT step on them (the loss of exealm/train/sft.py); the simplest baseline for GRPO
-    --amp bf16      bfloat16 autocast for the update on an Apple GPU too (on by default for CUDA only)
+    --amp bf16      bfloat16 autocast for sampling, evals and the update, on an Apple GPU too (on by default for CUDA
+                    only); the update's old log-probs are read in bfloat16 too, so the ratio starts at 1
     --save_best 1   at every eval write model.pt, and model_best.pt when the held-out reward is the best yet
                     (higher than the starting model's); per-card rewards are logged for convention tasks
 
@@ -31,6 +32,7 @@ Missing for 3B and 9B: sharding (FSDP), sampling in parallel with training, a vL
 and a check that the sandbox's throughput keeps up with a step's group of code runs.
 """
 import argparse
+import contextlib
 import copy
 import gzip
 import json
@@ -126,7 +128,7 @@ def grpo_update(model, opt, rows, rewards, group, pad, ref=None, window=0, micro
     ids, mask, adv = ids.to(dev), mask.to(dev)[:, 1:], adv.to(dev)
     n = len(used)
     step = micro or n
-    with torch.no_grad():
+    with torch.no_grad(), (torch.autocast(**amp) if amp else contextlib.nullcontext()):   # as the loss below reads them
         was = model.training
         model.eval()
         old = torch.cat([window_logprobs(model, ids[i:i + step], window) for i in range(0, n, step)])
@@ -229,7 +231,8 @@ def main(argv=None):
                     help="1: at every eval write model.pt, and copy it to model_best.pt when the held-out reward beats "
                          "every earlier one, the starting model's included (best.json says which step)")
     ap.add_argument("--amp", default="auto", choices=["auto", "bf16", "none"],
-                    help="bfloat16 autocast for the update: auto turns it on for CUDA; bf16 also on Apple GPUs (MPS)")
+                    help="bfloat16 autocast for sampling, evals and the update: auto turns it on for CUDA; bf16 also "
+                         "on Apple GPUs (MPS)")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="runs/rl")
@@ -271,8 +274,13 @@ def main(argv=None):
         log.flush()
 
     kind = "tonn" if isinstance(model, ExeaLM) else "llama"
+
+    def amp_ctx():
+        return torch.autocast(**amp) if amp else contextlib.nullcontext()
+
     cards = {}
-    best = round(evaluate(model, tok, val, a.window, a.max_new_tokens, cards), 4)
+    with amp_ctx():
+        best = round(evaluate(model, tok, val, a.window, a.max_new_tokens, cards), 4)
     emit(dict(event="start", mode=a.mode, model=kind, params=count_params(model), tasks=len(train), val_tasks=len(val),
               skipped_lines=skipped, amp=bool(amp), val_reward=best, **({"val_by_card": cards} if cards else {})))
 
@@ -297,9 +305,10 @@ def main(argv=None):
         rows, rewards, drawn = [], [], []
         for k in rng.choice(len(train), size=min(a.prompts, len(train)), replace=False):
             task = train[int(k)]
-            got = rollout(model, tok, task, a.group, tools, a.window, a.max_new_tokens, a.temperature,
-                          a.top_k or None, a.max_steps, seed=a.seed + step) if task["tools"] else \
-                sample(model, tok, task, a.group, a.window, a.max_new_tokens, a.temperature, a.top_k or None, gen)
+            with amp_ctx():
+                got = rollout(model, tok, task, a.group, tools, a.window, a.max_new_tokens, a.temperature,
+                              a.top_k or None, a.max_steps, seed=a.seed + step) if task["tools"] else \
+                    sample(model, tok, task, a.group, a.window, a.max_new_tokens, a.temperature, a.top_k or None, gen)
             for ids, mask, text in got:
                 rows.append((ids, mask))
                 rewards.append(score(task, text))
@@ -316,7 +325,8 @@ def main(argv=None):
             rec["reward_by_card"] = by_card(drawn, rewards)
         if (step + 1) % a.eval_every == 0 or step + 1 == a.steps:
             cards = {}
-            rec["val_reward"] = round(evaluate(model, tok, val, a.window, a.max_new_tokens, cards), 4)
+            with amp_ctx():
+                rec["val_reward"] = round(evaluate(model, tok, val, a.window, a.max_new_tokens, cards), 4)
             if cards:
                 rec["val_by_card"] = cards
             if a.save_best:

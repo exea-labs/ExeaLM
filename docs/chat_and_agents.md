@@ -424,5 +424,24 @@ checkpoint is the last: `runs/sft_v1_exealm_3b/model_best.pt` on the Studio, wit
   second and returns 2 pi / T.
 - So the twelve template families taught the sentence, not the behaviour, and a bigger model copies the card's
   formula just as often. The sentence costs nothing to say; the tests are what check the code. RL on the convention
-  tasks (Section 9: the `tests` reward pays only when the code passes, whatever the note says) and varied conflict
+  tasks (Section 7: the reward pays only when the code passes, whatever the note says) and varied conflict
   data on real research steps (Section 3.1) are the next steps.
+
+## 11. RL of the 3B on the convention tasks (from 3 December 2026)
+
+**Start.** The 3B after SFT (`runs/sft_v1_exealm_3b/model_best.pt`), greedy, on 140 tasks of the 14 RL families
+(seed 1234, 10 a family; `results/studio/chat_smoke/eval_sft_v1_3b_rl_families.json`): card disagrees 15 of 68
+(22%), agrees 24 of 49 (49%), no card 10 of 23 (43%). Some families fail even with an agreeing card or none: the
+tasks are sound (each task's tests pass its solution and fail the rival's) but the 3B's code is wrong. It drops the
+minus sign of the negative log-likelihood, adds 101,325 (pascals) to a pressure in kPa, garbles the leap-year rule
+and leaves names undefined in a weekday formula. So RL has room on all three cards, and on the code itself.
+
+**Trial** (2 steps, `results/studio/chat_smoke/speed_rl_3b_log.jsonl`): 8 tasks of 8 samples a step, 256 new tokens
+at most; about 4 minutes a step, of which the update took 5 seconds and the rest was sampling. A third of the samples
+passed, and 2 of the 8 groups a step had mixed rewards, the only groups that carry a gradient.
+
+**Run** (`run_rl_3b.sh` on the Studio, started 8:10 p.m.): 200 steps of 8 tasks x 8 samples, learning rate 2e-6,
+bf16 for sampling, evals and the update, a greedy eval on 112 validation tasks (seed 101) every 25 steps,
+`model_best.pt` by that reward. Afterwards `chat_eval.py` scores the best checkpoint on the trained 12 families, the
+held-out 6 (never trained on; the SFT models passed 18 of 67 against a conflicting card), the RL 14 and the library
+questions.

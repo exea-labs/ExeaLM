@@ -1,0 +1,3 @@
+{"event": "start", "mode": "grpo", "model": "tonn", "params": 2973682484, "tasks": 4000, "val_tasks": 8, "skipped_lines": 0, "amp": true, "val_reward": 0.375, "val_by_card": {"agree": 0.0, "conflict": 0.3333, "none": 1.0}}
+{"event": "step", "step": 1, "secs": 262.9, "update_secs": 5.0, "groups": 8, "groups_used": 2, "reward": 0.375, "loss": 0.00041, "reward_by_card": {"agree": 0.5625, "conflict": 0.3333, "none": 0.2917}}
+{"event": "step", "step": 2, "secs": 452.8, "update_secs": 4.5, "groups": 8, "groups_used": 2, "reward": 0.3281, "loss": 0.0005, "reward_by_card": {"agree": 0.4583, "conflict": 0.25}, "val_reward": 0.375, "val_by_card": {"agree": 0.0, "conflict": 0.3333, "none": 1.0}}
