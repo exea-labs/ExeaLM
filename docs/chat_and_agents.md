@@ -261,6 +261,27 @@ python -m exealm.train.rl ... --mode rs --rs_min 1.0      # rejection sampling: 
   trained on (`ModelBackend.sampled`); tool results are read, not trained.
 - **The convention tasks as RL.** The card disagrees with the statement and the tests check the statement, so the
   reward teaches the model to follow the task over a retrieved entry.
+- **RL families** (`RL_FAMILIES` in `exealm/data/conventions.py`). SFT on the twelve families taught the sentence
+  but not the code on new families (Section 10), so RL trains on fourteen other families: Celsius to kelvin or
+  Fahrenheit, median or low median, kilobytes or kibibytes, weekday from 0 or ISO from 1, halves to even or away
+  from zero, total or mean negative log-likelihood, Euclidean or Manhattan distance, gauge to absolute pressure or
+  back, Gregorian or Julian leap years, cosine similarity or distance, odds in favour or against, percentage points
+  or relative change, geometric or arithmetic mean, km/h or m/s. As in the held-out families where both SFT models
+  failed, the statement names its convention in words and the card gives the rival's formula. Their topics differ
+  from the six held-out families, which stay for evaluation only, so those still measure transfer. The reward is
+  `code` (all asserts): with `tests`, a rival convention earns the inputs where the two agree (leap years off the
+  centuries, odd-length medians, rounding off the halves).
+  ```bash
+  python -m exealm.data.conventions --families rl --reward code --n 4000 --out data/post/conventions_rl_v1
+  python -m exealm.data.conventions --families rl --reward code --n 112 --seed 101 --out data/post/conventions_rl_v1_val
+  ```
+  The tasks vary only in family, side and card: 84 distinct prompts, each with fresh test inputs. Transfer to the
+  held-out families is the question the run answers.
+- **On the Studio**: `--amp bf16` runs the update in bfloat16 on the Apple GPU (on by default only for CUDA).
+  `--save_best 1` writes `model.pt` at every eval and `model_best.pt` when the held-out reward beats every earlier
+  one, the starting model's included (`best.json` names the step). For convention tasks each step logs the reward
+  per card (`reward_by_card`, and `val_by_card` at evals). `experiments/post/chat_eval.py --rl_families N` scores the
+  RL families beside the trained and held-out ones.
 
 ## 8. What is missing
 

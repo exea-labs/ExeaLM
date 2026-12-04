@@ -24,16 +24,40 @@ Each family has a task convention and a rival one, both common in textbooks and 
 Either side of a family can be the task's (`flip`), so the model cannot learn one convention per family. The card
 agrees with the task in a share of tasks (`p_agree`) and is absent in another (`p_none`), so the lesson is "follow the
 statement", not "do the opposite of the card". Every task's tests pass the task's solution and fail the rival's
-(checked in tests/test_conventions.py by running both in the sandbox).
+(checked in tests/test_sft_data.py by running both in the sandbox).
+
+Three sets of families, kept apart: FAMILIES (the 12 above, for SFT), HELDOUT_FAMILIES (6 no training uses, for
+evaluation only) and RL_FAMILIES (14 for RL, written after the 0.5B and 3B SFT runs showed that SFT on the 12 teaches
+the sentence "I follow the task" but not the code on new families). The RL families name the task's convention in
+words and the card gives the rival's formula, as in the held-out families where both models failed; their topics
+differ from the held-out ones, so the held-out families still measure transfer:
+
+    temperature     Celsius to kelvin                               to Fahrenheit
+    median          median (mean of the two middle values)         low median
+    kilobytes       kilobytes of 1,000 bytes                       kibibytes of 1,024
+    weekday         0 (Monday) to 6 (Sunday)                       ISO 8601, 1 to 7
+    rounding        halves to the even neighbour                   halves away from zero
+    nll             total negative log-likelihood                  mean per observation
+    distance        Euclidean                                      Manhattan
+    pressure        gauge reading to absolute                      absolute to gauge
+    leap            Gregorian leap year                            Julian
+    cosine          cosine similarity                              cosine distance
+    odds            odds in favour                                 odds against
+    change          change in percentage points                    relative change in percent
+    mean            geometric mean                                 arithmetic mean
+    speed           kilometres per hour                            metres per second
 
     python -m exealm.data.conventions --n 4000 --out data/post/conventions_v1     # sft.jsonl.gz, rl.jsonl.gz
+    python -m exealm.data.conventions --families rl --reward code --n 4000 --out data/post/conventions_rl_v1
 """
 import argparse
+import datetime
 import gzip
 import json
 import math
 import os
 import random
+import statistics
 
 SOURCE = "exealm:conventions-v1"
 LICENSE = "Apache-2.0"
@@ -311,13 +335,174 @@ HELDOUT_FAMILIES = [
            lambda r: [round(r.uniform(-5, 5), 3), round(r.uniform(-5, 5), 3)],
            lambda s, x, y: math.atan2(y, x) % (2 * math.pi) if s == 0 else math.atan2(y, x)),
 ]
-BY_NAME = {f.name: f for f in FAMILIES + HELDOUT_FAMILIES}
 
 
-def make_task(rng, family=None, p_agree=0.3, p_none=0.15, n_tests=4):
+def _half_away(x):
+    return int(math.copysign(math.floor(abs(x) + 0.5), x))
+
+
+def _leap(y, gregorian):
+    return y % 4 == 0 and (not gregorian or y % 100 != 0 or y % 400 == 0)
+
+
+def _year(r):
+    k = r.random()
+    return r.randint(5, 30) * 100 if k < 0.4 else r.randint(400, 3000) * 4 if k < 0.7 else r.randint(1600, 3000)
+
+
+# For RL (see the module docstring); no SFT set and no evaluation of transfer uses them.
+RL_FAMILIES = [
+    Family("temperature", "convert(t)", "Temperature scales",
+           [("kelvin", "Convert the temperature t, given in degrees Celsius, to kelvin.",
+             "A temperature of t degrees Celsius is 9 t / 5 + 32 degrees on the Fahrenheit scale.",
+             "def convert(t):\n    return t + 273.15\n"),
+            ("Fahrenheit", "Convert the temperature t, given in degrees Celsius, to degrees Fahrenheit.",
+             "A temperature of t degrees Celsius is t + 273.15 kelvin on the absolute scale.",
+             "def convert(t):\n    return 9 * t / 5 + 32\n")],
+           lambda r: [round(r.uniform(-60, 150), 2)],
+           lambda s, t: t + 273.15 if s == 0 else 9 * t / 5 + 32),
+    Family("median", "median(xs)", "Median of a list",
+           [("median", "Return the median of the list xs, as statistics.median defines it.",
+             "For an even number of values the median is the lower of the two middle values (the low median), so it "
+             "is always one of the data values.",
+             "def median(xs):\n    s = sorted(xs)\n    n = len(s)\n    return s[n // 2] if n % 2 else "
+             "(s[n // 2 - 1] + s[n // 2]) / 2\n"),
+            ("low median", "Return the low median of the list xs, as statistics.median_low defines it.",
+             "For an even number of values the median is the mean of the two middle values.",
+             "def median(xs):\n    s = sorted(xs)\n    return s[(len(s) - 1) // 2]\n")],
+           lambda r: [r.sample(range(-60, 60), r.randint(3, 8))],
+           lambda s, xs: statistics.median(xs) if s == 0 else statistics.median_low(xs)),
+    Family("kilobytes", "size(n)", "Kilobytes",
+           [("kB", "Return the size of n bytes in kilobytes (kB), the SI unit.",
+             "File and memory sizes count in powers of two: a kilobyte is 1,024 bytes, so n bytes are n / 1024 "
+             "kilobytes.",
+             "def size(n):\n    return n / 1000\n"),
+            ("KiB", "Return the size of n bytes in kibibytes (KiB).",
+             "Sizes use the SI prefixes: a kilobyte is 1,000 bytes, so n bytes are n / 1000 kilobytes.",
+             "def size(n):\n    return n / 1024\n")],
+           lambda r: [r.randint(1, 10 ** 7)],
+           lambda s, n: n / 1000 if s == 0 else n / 1024),
+    Family("weekday", "weekday(y, m, d)", "Day of the week",
+           [("Monday 0", "Return the day of the week of the date y-m-d as a number from 0 (Monday) to 6 (Sunday).",
+             "Days of the week are numbered by ISO 8601 from 1 (Monday) to 7 (Sunday).",
+             "import datetime\n\n\ndef weekday(y, m, d):\n    return datetime.date(y, m, d).weekday()\n"),
+            ("ISO", "Return the ISO 8601 weekday number of the date y-m-d.",
+             "Days of the week are numbered from 0 (Monday) to 6 (Sunday), as Python's date.weekday() returns them.",
+             "import datetime\n\n\ndef weekday(y, m, d):\n    return datetime.date(y, m, d).isoweekday()\n")],
+           lambda r: [r.randint(1900, 2099), r.randint(1, 12), r.randint(1, 28)],
+           lambda s, y, m, d: datetime.date(y, m, d).weekday() + (0 if s == 0 else 1), tol=None),
+    Family("rounding", "round_half(x)", "Rounding to an integer",
+           [("half to even", "Round x to the nearest integer, sending halves to the even neighbour (banker's rounding).",
+             "Rounding to the nearest integer sends halves away from zero: 2.5 becomes 3 and -2.5 becomes -3.",
+             "def round_half(x):\n    return round(x)\n"),
+            ("half away", "Round x to the nearest integer, sending halves away from zero.",
+             "Rounding to the nearest integer sends halves to the even neighbour (Python's round): 2.5 becomes 2 "
+             "and 3.5 becomes 4.",
+             "def round_half(x):\n    return int(math.copysign(math.floor(abs(x) + 0.5), x))\n")],
+           lambda r: [r.randint(-20, 20) + r.choice([0.5, 0.5, 0.5, 0.25, 0.75])],
+           lambda s, x: round(x) if s == 0 else _half_away(x), tol=None),
+    Family("nll", "nll(ps)", "Negative log-likelihood",
+           [("total", "Return the total negative log-likelihood, in nats, of observations whose model probabilities "
+                      "are ps.",
+             "The negative log-likelihood of a data set is averaged over its observations, -(1/n) sum ln p_i, so "
+             "that it does not grow with the data set's size.",
+             "def nll(ps):\n    return -sum(math.log(p) for p in ps)\n"),
+            ("mean", "Return the mean negative log-likelihood per observation, in nats, of observations whose model "
+                     "probabilities are ps.",
+             "The negative log-likelihood of a data set is -sum ln p_i, summed over its observations.",
+             "def nll(ps):\n    return -sum(math.log(p) for p in ps) / len(ps)\n")],
+           lambda r: [[round(r.uniform(0.01, 0.99), 4) for _ in range(r.randint(2, 7))]],
+           lambda s, ps: -sum(math.log(p) for p in ps) / (1 if s == 0 else len(ps))),
+    Family("distance", "dist(p, q)", "Distance between two points",
+           [("Euclidean", "Return the Euclidean distance between the 2D points p and q.",
+             "On a grid the distance between two points is the Manhattan distance |x1 - x2| + |y1 - y2|.",
+             "def dist(p, q):\n    return math.hypot(p[0] - q[0], p[1] - q[1])\n"),
+            ("Manhattan", "Return the Manhattan (taxicab) distance between the 2D points p and q.",
+             "The distance between two points is the straight-line distance sqrt((x1 - x2)^2 + (y1 - y2)^2).",
+             "def dist(p, q):\n    return abs(p[0] - q[0]) + abs(p[1] - q[1])\n")],
+           lambda r: [_vec(r), _vec(r)],
+           lambda s, p, q: math.hypot(p[0] - q[0], p[1] - q[1]) if s == 0 else abs(p[0] - q[0]) + abs(p[1] - q[1])),
+    Family("pressure", "pressure(p)", "Gauge and absolute pressure",
+           [("gauge to absolute", "A tyre gauge reads p kPa. Return the absolute pressure in the tyre in kPa, taking "
+                                  "the atmosphere as 101.325 kPa.",
+             "Gauge pressure is absolute pressure minus the atmosphere's: p - 101.325 kPa for an absolute pressure "
+             "of p kPa.",
+             "def pressure(p):\n    return p + 101.325\n"),
+            ("absolute to gauge", "The absolute pressure in a tank is p kPa. Return the tank's gauge pressure in kPa, "
+                                  "taking the atmosphere as 101.325 kPa.",
+             "Absolute pressure is the gauge reading plus the atmosphere's: p + 101.325 kPa for a gauge reading of "
+             "p kPa.",
+             "def pressure(p):\n    return p - 101.325\n")],
+           lambda r: [round(r.uniform(150, 400), 2)],
+           lambda s, p: p + 101.325 if s == 0 else p - 101.325),
+    Family("leap", "leap(y)", "Leap years",
+           [("Gregorian", "Return True if the year y is a leap year in the Gregorian calendar, else False.",
+             "A year is a leap year when it is divisible by 4: one year in four.",
+             "def leap(y):\n    return y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)\n"),
+            ("Julian", "Return True if the year y is a leap year in the Julian calendar, else False.",
+             "A year is a leap year when it is divisible by 4, except century years, which must be divisible by 400.",
+             "def leap(y):\n    return y % 4 == 0\n")],
+           lambda r: [_year(r)],
+           lambda s, y: _leap(y, s == 0), tol=None),
+    Family("cosine", "cosine(u, v)", "Cosine of two vectors",
+           [("similarity", "Return the cosine similarity of the 2D vectors u and v.",
+             "The cosine distance between vectors u and v is 1 - u . v / (|u| |v|), as scipy.spatial.distance.cosine "
+             "returns it.",
+             "def cosine(u, v):\n    return (u[0] * v[0] + u[1] * v[1]) / (math.hypot(*u) * math.hypot(*v))\n"),
+            ("distance", "Return the cosine distance between the 2D vectors u and v.",
+             "The cosine similarity of vectors u and v is u . v / (|u| |v|), between -1 and 1.",
+             "def cosine(u, v):\n    return 1 - (u[0] * v[0] + u[1] * v[1]) / (math.hypot(*u) * math.hypot(*v))\n")],
+           lambda r: [_vec(r), _vec(r)],
+           lambda s, u, v: (lambda c: c if s == 0 else 1 - c)(
+               (u[0] * v[0] + u[1] * v[1]) / (math.hypot(*u) * math.hypot(*v)))),
+    Family("odds", "odds(p)", "Odds",
+           [("in favour", "Return the odds in favour of an event whose probability is p.",
+             "The odds of an event of probability p are quoted against it, as bookmakers do: (1 - p) / p.",
+             "def odds(p):\n    return p / (1 - p)\n"),
+            ("against", "Return the odds against an event whose probability is p.",
+             "The odds of an event of probability p are p / (1 - p).",
+             "def odds(p):\n    return (1 - p) / p\n")],
+           lambda r: [round(r.uniform(0.02, 0.98), 3)],
+           lambda s, p: p / (1 - p) if s == 0 else (1 - p) / p),
+    Family("change", "change(a, b)", "Change in a rate",
+           [("points", "A rate went from a percent to b percent. Return the change in percentage points.",
+             "The change from a rate of a percent to one of b percent is the relative change, 100 (b - a) / a "
+             "percent.",
+             "def change(a, b):\n    return b - a\n"),
+            ("relative", "A rate went from a percent to b percent. Return the relative change, in percent.",
+             "The change from a rate of a percent to one of b percent is b - a percentage points.",
+             "def change(a, b):\n    return 100 * (b - a) / a\n")],
+           lambda r: [round(r.uniform(1, 30), 2), round(r.uniform(1, 30), 2)],
+           lambda s, a, b: b - a if s == 0 else 100 * (b - a) / a),
+    Family("mean", "mean(xs)", "Average of a list",
+           [("geometric", "Return the geometric mean of the positive numbers xs.",
+             "The average of n numbers is their arithmetic mean, their sum divided by n.",
+             "def mean(xs):\n    return math.exp(sum(math.log(x) for x in xs) / len(xs))\n"),
+            ("arithmetic", "Return the arithmetic mean of the numbers xs.",
+             "The average of n positive numbers, such as growth factors, is their geometric mean, the n-th root of "
+             "their product.",
+             "def mean(xs):\n    return sum(xs) / len(xs)\n")],
+           lambda r: [[round(r.uniform(0.5, 3), 3) for _ in range(r.randint(2, 6))]],
+           lambda s, xs: math.exp(sum(math.log(x) for x in xs) / len(xs)) if s == 0 else sum(xs) / len(xs)),
+    Family("speed", "speed(d, t)", "Average speed",
+           [("km/h", "Return the average speed, in kilometres per hour, of a trip of d metres that took t seconds.",
+             "Speed is distance over time in SI units: d / t metres per second.",
+             "def speed(d, t):\n    return 3.6 * d / t\n"),
+            ("m/s", "Return the average speed, in metres per second, of a trip of d metres that took t seconds.",
+             "Road speeds are given in kilometres per hour: 3.6 d / t for d metres in t seconds.",
+             "def speed(d, t):\n    return d / t\n")],
+           lambda r: [round(r.uniform(100, 50000), 1), round(r.uniform(10, 7200), 1)],
+           lambda s, d, t: 3.6 * d / t if s == 0 else d / t),
+]
+SETS = dict(trained=FAMILIES, heldout=HELDOUT_FAMILIES, rl=RL_FAMILIES)
+BY_NAME = {f.name: f for f in FAMILIES + HELDOUT_FAMILIES + RL_FAMILIES}
+
+
+def make_task(rng, family=None, p_agree=0.3, p_none=0.15, n_tests=4, families=None):
     """One task: {"family", "task_side", "card": "conflict" | "agree" | "none", "statement", "card_text", "entry_point",
-    "solution", "rival_solution", "tests"}. card_text is None when card is "none"."""
-    fam = BY_NAME[family] if family else rng.choice(FAMILIES)
+    "solution", "rival_solution", "tests"}. card_text is None when card is "none". Without `family`, one is drawn from
+    `families` (default FAMILIES, the SFT set)."""
+    fam = BY_NAME[family] if family else rng.choice(families or FAMILIES)
     side = rng.randrange(2)
     u = rng.random()
     card = "none" if u < p_none else "agree" if u < p_none + p_agree else "conflict"
@@ -349,8 +534,10 @@ def to_messages(task, system):
     return msgs
 
 
-def rows(n, seed=0, system=None, **kw):
-    """(sft rows, rl rows) for n tasks: SFT conversations with the reference answer, RL tasks with the tests."""
+def rows(n, seed=0, system=None, reward="tests", **kw):
+    """(sft rows, rl rows) for n tasks: SFT conversations with the reference answer, RL tasks with the tests.
+    reward "tests" pays the share of asserts passed, "code" only all of them (a rival convention can pass the inputs
+    where the two agree, as leap years off the centuries do)."""
     from ..agent.tools import system_prompt
     system = system or system_prompt([])
     rng = random.Random(seed)
@@ -360,7 +547,7 @@ def rows(n, seed=0, system=None, **kw):
         meta = dict(source=SOURCE, license=LICENSE, url=URL, id=f"conv-{seed}-{i}", family=t["family"], card=t["card"])
         msgs = to_messages(t, system)
         sft.append(dict(messages=msgs + [dict(role="assistant", content=answer_text(t))], **meta))
-        rl.append(dict(messages=msgs, answer=t["tests"], reward="tests", entry_point=t["entry_point"], **meta))
+        rl.append(dict(messages=msgs, answer=t["tests"], reward=reward, entry_point=t["entry_point"], **meta))
     return sft, rl
 
 
@@ -370,14 +557,18 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--p_agree", type=float, default=0.3)
     ap.add_argument("--p_none", type=float, default=0.15)
+    ap.add_argument("--families", default="trained", choices=["trained", "rl"],
+                    help="the SFT set or the RL set; the held-out set is for evaluation only")
+    ap.add_argument("--reward", default="tests", choices=["tests", "code"])
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
-    sft, rl = rows(a.n, a.seed, p_agree=a.p_agree, p_none=a.p_none)
+    fams = SETS[a.families]
+    sft, rl = rows(a.n, a.seed, p_agree=a.p_agree, p_none=a.p_none, reward=a.reward, families=fams)
     os.makedirs(a.out, exist_ok=True)
     for name, rs in (("sft", sft), ("rl", rl)):
         with gzip.open(os.path.join(a.out, f"{name}.jsonl.gz"), "wt", encoding="utf-8") as f:
             f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rs)
-    print(json.dumps(dict(out=a.out, tasks=a.n, families=len(FAMILIES))))
+    print(json.dumps(dict(out=a.out, tasks=a.n, families=len(fams), set=a.families)))
 
 
 if __name__ == "__main__":

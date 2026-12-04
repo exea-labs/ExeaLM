@@ -122,8 +122,29 @@ def test_convention_tasks_render_and_name_the_conflict():
 @pytest.mark.skipif(available() is None, reason="no sandbox")
 def test_convention_tests_pass_the_task_and_fail_the_rival(tmp_path):
     rng = random.Random(7)
-    for fam in conv.FAMILIES:
-        for _ in range(2):
+    for fam in conv.FAMILIES + conv.HELDOUT_FAMILIES + conv.RL_FAMILIES:
+        for _ in range(3):
             t = conv.make_task(rng, fam.name)
             assert run_python(t["solution"] + "\n" + t["tests"], str(tmp_path))["status"] == "ok", fam.name
             assert run_python(t["rival_solution"] + "\n" + t["tests"], str(tmp_path))["status"] == "error", fam.name
+
+
+def test_rl_families_are_apart_from_the_sft_and_heldout_sets():
+    names = {k: {f.name for f in v} for k, v in conv.SETS.items()}
+    assert len(names["rl"]) == 14 and len(names["heldout"]) == 6 and len(names["trained"]) == 12
+    assert not (names["rl"] & names["heldout"]) and not (names["rl"] & names["trained"])
+    sft, rl = conv.rows(200, seed=5, reward="code", families=conv.RL_FAMILIES)
+    assert {r["family"] for r in rl} == names["rl"] and all(r["reward"] == "code" for r in rl)
+    assert {r["card"] for r in rl} == {"conflict", "agree", "none"}
+    # the statement names the task's convention; a conflicting card never repeats the statement's sentence
+    for s, r in zip(sft, rl):
+        if r["card"] == "conflict":
+            card, task = r["messages"][1]["content"], r["messages"][2]["content"]
+            assert task.split("\n")[0] not in card
+
+
+def test_conventions_cli_writes_the_rl_set(tmp_path):
+    conv.main(["--families", "rl", "--reward", "code", "--n", "30", "--out", str(tmp_path)])
+    rl = [json.loads(line) for line in gzip.open(tmp_path / "rl.jsonl.gz", "rt")]
+    assert len(rl) == 30 and all(r["reward"] == "code" and r["family"] in conv.BY_NAME for r in rl)
+    assert not {r["family"] for r in rl} & {f.name for f in conv.FAMILIES + conv.HELDOUT_FAMILIES}

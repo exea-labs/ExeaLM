@@ -104,3 +104,29 @@ def test_rl_loop_end_to_end(setup, tmp_path):
         (tmp_path / "code.jsonl").write_text(json.dumps(dict(prompt="f", answer="assert f()", reward="tests")))
         rl.main(["--ckpt", str(tmp_path), "--data", str(tmp_path / "code.jsonl"), "--steps", "1", "--device", "cpu",
                  "--out", str(tmp_path / "x")])
+
+
+def test_save_best_bf16_and_rewards_by_card(setup, tmp_path):
+    d, tok, m = setup
+    save(str(tmp_path / "model.pt"), m, None, 0, m.cfg, "tonn")
+    tok.save(str(tmp_path / "tokenizer.json"))
+    tasks = [dict(messages=[dict(role="user", content=w)], answer=r, reward="exact", card=c)
+             for (w, r), c in zip(_tiny.REPLY.items(), ["conflict", "agree", "none"] * 9)]
+    (tmp_path / "tasks.jsonl").write_text("\n".join(json.dumps(t) for t in tasks * 3))
+    out = tmp_path / "run"
+    rl.main(["--ckpt", str(tmp_path), "--data", str(tmp_path / "tasks.jsonl"), "--steps", "2", "--prompts", "2",
+             "--group", "3", "--max_new_tokens", "4", "--window", "16", "--eval_every", "1", "--save_best", "1",
+             "--amp", "bf16", "--lr", "1e-3", "--device", "cpu", "--out", str(out)])
+    log = [json.loads(line) for line in open(out / "log.jsonl")]
+    assert log[0]["amp"] is True and set(log[0]["val_by_card"]) <= {"conflict", "agree", "none"}
+    steps = [r for r in log if r["event"] == "step"]
+    assert len(steps) == 2 and all("best" in r and "val_by_card" in r and "reward_by_card" in r for r in steps)
+    assert (out / "model.pt").exists() and (out / "tokenizer.json").exists()
+    # model_best.pt only when a step's held-out reward beat every earlier one, the start's included
+    start, vals = log[0]["val_reward"], [r["val_reward"] for r in steps]
+    improved = any(v > max([start] + vals[:i]) for i, v in enumerate(vals))
+    assert (out / "model_best.pt").exists() == improved == any(r["best"] for r in steps)
+    if improved:
+        assert json.load(open(out / "best.json"))["val_reward"] == max(vals)
+    assert rl.by_card([dict(card="a"), dict(card="a"), dict(card="b"), dict()], [1.0, 0.0, 1.0, 1.0]) == \
+        dict(a=0.5, b=1.0)

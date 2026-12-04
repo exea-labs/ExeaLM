@@ -15,6 +15,9 @@ section 2.4 lists as missing:
     long rows       log-probs are read in windows of --window with the state carried, as the samples were drawn
     --mode rs       rejection sampling instead of GRPO: keep the samples whose reward is at least --rs_min and take
                     an SFT step on them (the loss of exealm/train/sft.py); the simplest baseline for GRPO
+    --amp bf16      bfloat16 autocast for the update on an Apple GPU too (on by default for CUDA only)
+    --save_best 1   at every eval write model.pt, and model_best.pt when the held-out reward is the best yet
+                    (higher than the starting model's); per-card rewards are logged for convention tasks
 
     python -m exealm.train.rl --ckpt runs/sft_exealm_500m --data data/sft/conventions_rl.jsonl.gz --steps 300 \\
         --prompts 8 --group 8 --max_new_tokens 512 --allow_code_exec --out runs/rl_conventions_500m
@@ -32,6 +35,7 @@ import copy
 import gzip
 import json
 import os
+import shutil
 import time
 
 import numpy as np
@@ -57,7 +61,7 @@ def load_tasks(path):
                 ok = False
             if ok:
                 out.append(dict(messages=msgs, answer=r["answer"], reward=r.get("reward", "math"),
-                                tools=r.get("tools") or []))
+                                tools=r.get("tools") or [], card=r.get("card")))
             else:
                 skipped += 1
     return out, skipped
@@ -171,11 +175,23 @@ def rs_update(model, opt, rows, rewards, pad, min_reward=1.0, window=0, micro=0,
     return stats
 
 
+def by_card(tasks, rewards):
+    """Mean reward per convention card ("conflict", "agree", "none") for tasks that carry one, else {}."""
+    out = {}
+    for t, r in zip(tasks, rewards):
+        if t.get("card"):
+            out.setdefault(t["card"], []).append(r)
+    return {k: round(float(np.mean(v)), 4) for k, v in sorted(out.items())}
+
+
 @torch.no_grad()
-def evaluate(model, tok, tasks, window, max_new_tokens):
-    """Mean reward of the greedy answer to each task (no tools)."""
-    return float(np.mean([score(t, s[2]) for t in tasks
-                          for s in sample(model, tok, t, 1, window, max_new_tokens, temperature=0)]))
+def evaluate(model, tok, tasks, window, max_new_tokens, cards=None):
+    """Mean reward of the greedy answer to each task (no tools). With a dict `cards`, also fills it with the mean per
+    convention card."""
+    rewards = [score(t, sample(model, tok, t, 1, window, max_new_tokens, temperature=0)[0][2]) for t in tasks]
+    if cards is not None:
+        cards.update(by_card(tasks, rewards))
+    return float(np.mean(rewards))
 
 
 def main(argv=None):
@@ -209,6 +225,11 @@ def main(argv=None):
     ap.add_argument("--max_steps", type=int, default=4, help="assistant turns per tool rollout")
     ap.add_argument("--allow_code_exec", action="store_true")
     ap.add_argument("--eval_every", type=int, default=50)
+    ap.add_argument("--save_best", type=int, default=0,
+                    help="1: at every eval write model.pt, and copy it to model_best.pt when the held-out reward beats "
+                         "every earlier one, the starting model's included (best.json says which step)")
+    ap.add_argument("--amp", default="auto", choices=["auto", "bf16", "none"],
+                    help="bfloat16 autocast for the update: auto turns it on for CUDA; bf16 also on Apple GPUs (MPS)")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="runs/rl")
@@ -238,7 +259,8 @@ def main(argv=None):
     model.train()
     pad = tok.token_to_id("<|pad|>")
     opt = make_optimizer(model, a.lr, 0.0)
-    amp = dict(device_type="cuda", dtype=torch.bfloat16) if dev.type == "cuda" else None
+    use_amp = a.amp == "bf16" or (a.amp == "auto" and dev.type == "cuda")
+    amp = dict(device_type=dev.type, dtype=torch.bfloat16) if use_amp else None
     gen = torch.Generator(device=dev).manual_seed(a.seed)
     os.makedirs(a.out, exist_ok=True)
     log = open(os.path.join(a.out, "log.jsonl"), "a")
@@ -249,11 +271,30 @@ def main(argv=None):
         log.flush()
 
     kind = "tonn" if isinstance(model, ExeaLM) else "llama"
+    cards = {}
+    best = round(evaluate(model, tok, val, a.window, a.max_new_tokens, cards), 4)
     emit(dict(event="start", mode=a.mode, model=kind, params=count_params(model), tasks=len(train), val_tasks=len(val),
-              skipped_lines=skipped, val_reward=round(evaluate(model, tok, val, a.window, a.max_new_tokens), 4)))
+              skipped_lines=skipped, amp=bool(amp), val_reward=best, **({"val_by_card": cards} if cards else {})))
+
+    def save_all(step, val_reward):
+        """model.pt at every eval; model_best.pt when the held-out reward beats every earlier one (ties keep the
+        earlier, so a run that never improves leaves no model_best.pt: the starting checkpoint is the best)."""
+        nonlocal best
+        save(os.path.join(a.out, "model.pt"), model, None, step, model.cfg, kind)
+        tok.save(os.path.join(a.out, "tokenizer.json"))
+        if val_reward > best:
+            best = val_reward
+            tmp = os.path.join(a.out, "model_best.tmp")
+            shutil.copyfile(os.path.join(a.out, "model.pt"), tmp)
+            os.replace(tmp, os.path.join(a.out, "model_best.pt"))
+            shutil.copyfile(os.path.join(a.out, "tokenizer.json"), os.path.join(a.out, "tokenizer_best.json"))
+            json.dump(dict(step=step, val_reward=val_reward), open(os.path.join(a.out, "best.json"), "w"))
+            return True
+        return False
+
     t0 = time.time()
     for step in range(a.steps):
-        rows, rewards = [], []
+        rows, rewards, drawn = [], [], []
         for k in rng.choice(len(train), size=min(a.prompts, len(train)), replace=False):
             task = train[int(k)]
             got = rollout(model, tok, task, a.group, tools, a.window, a.max_new_tokens, a.temperature,
@@ -262,17 +303,28 @@ def main(argv=None):
             for ids, mask, text in got:
                 rows.append((ids, mask))
                 rewards.append(score(task, text))
+                drawn.append(task)
+        t_sample = time.time()
         if a.mode == "grpo":
             st = grpo_update(model, opt, rows, rewards, a.group, pad, ref, a.window, a.micro, a.epochs,
                              a.clip_ratio, a.beta, a.clip, bool(a.skip_equal), amp)
         else:
             st = rs_update(model, opt, rows, rewards, pad, a.rs_min, a.window, a.micro, a.clip, amp)
-        rec = dict(event="step", step=step + 1, secs=round(time.time() - t0, 1), **st)
+        rec = dict(event="step", step=step + 1, secs=round(time.time() - t0, 1),
+                   update_secs=round(time.time() - t_sample, 1), **st)
+        if by_card(drawn, rewards):
+            rec["reward_by_card"] = by_card(drawn, rewards)
         if (step + 1) % a.eval_every == 0 or step + 1 == a.steps:
-            rec["val_reward"] = round(evaluate(model, tok, val, a.window, a.max_new_tokens), 4)
+            cards = {}
+            rec["val_reward"] = round(evaluate(model, tok, val, a.window, a.max_new_tokens, cards), 4)
+            if cards:
+                rec["val_by_card"] = cards
+            if a.save_best:
+                rec["best"] = save_all(step + 1, rec["val_reward"])
         emit(rec)
-    save(os.path.join(a.out, "model.pt"), model, None, a.steps, model.cfg, kind)
-    tok.save(os.path.join(a.out, "tokenizer.json"))
+    if not a.save_best:
+        save(os.path.join(a.out, "model.pt"), model, None, a.steps, model.cfg, kind)
+        tok.save(os.path.join(a.out, "tokenizer.json"))
     return model
 
 
