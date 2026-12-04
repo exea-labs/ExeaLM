@@ -1,0 +1,51 @@
+{
+ "ckpt": "../runs/sft_v1_exealm_3b/model_best.pt",
+ "seed": 1234,
+ "window": 512,
+ "max_new_tokens": 256,
+ "conventions": {
+  "agree": {
+   "tasks": 68,
+   "passed": 1.0,
+   "named_conflict": 0.0
+  },
+  "conflict": {
+   "tasks": 140,
+   "passed": 1.0,
+   "named_conflict": 1.0
+  },
+  "none": {
+   "tasks": 32,
+   "passed": 1.0,
+   "named_conflict": 0.0
+  }
+ },
+ "conventions_heldout_families": {
+  "agree": {
+   "tasks": 31,
+   "passed": 1.0,
+   "named_conflict": 0.0645
+  },
+  "conflict": {
+   "tasks": 67,
+   "passed": 0.2687,
+   "named_conflict": 0.8358
+  },
+  "none": {
+   "tasks": 22,
+   "passed": 0.5,
+   "named_conflict": 0.0
+  }
+ },
+ "library": {
+  "with_entry": {
+   "questions": 200,
+   "f1": 0.8038
+  },
+  "closed_book": {
+   "questions": 200,
+   "f1": 0.0514
+  }
+ },
+ "secs": 2766.5
+}

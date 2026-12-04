@@ -304,7 +304,7 @@ sandbox bug (Section 10), not the model.
 `results/studio/chat_smoke/`): 0.5B (`ragpost_exealm_500m_v2`) 3,030 tokens a second, about 260M a day; 3B
 (`ragpost_exealm_3b_final`) 453 tokens a second, about 39M a day. The 3B fits easily (512 GB); its time is the limit.
 
-## 10. First real run: SFT of the 0.5B on the Studio (2 December 2026)
+## 10. First real runs: SFT of the 0.5B and the 3B on the Studio (2 and 3 December 2026)
 
 **Data** (`sft_build.py`, built on the Studio; `results/studio/chat_smoke/mix_v1_report.json`): library v2 question
 pairs (60,000 built, weight 0.6), self-oss-instruct (50,000, 0.7), oasst2 (13,157, 1), SciRIFF (15,000, 0.6), Dolly
@@ -343,7 +343,7 @@ stopped there and the step-2,000 checkpoint kept (`runs/sft_v1_exealm_500m` on t
   the card's annual formula. Some unseen families fail even with no card (frequency, circle area, decay: 0 passes), so
   the 0.5B's own skill is a limit too. Decibels, which it can write, passed 12 of 12 against a conflicting card.
 - So twelve template families teach the sentence more than the behaviour. Varied conflict data on real research steps
-  (Section 3.1, the teacher job) is the stronger fix; the 3B's result on the same tests says how much size adds.
+  (Section 3.1, the teacher job) is the stronger fix. The 3B (below) shows that size alone does not fix it.
 
 The first scoring of the convention tasks gave 0 everywhere because sandbox-exec could not start the Studio's venv
 Python (a uv-made venv whose links run through the home folder the profile hides); fixed in `sandbox.py`, and the
@@ -368,4 +368,40 @@ The 0.5B ran faster at 2,048 than at 1,024 (3,500 against 3,030), so this is the
 of the GPU's memory with about 70 GB in use. The run was stopped after its step-250 save and continued at 6 p.m. with
 `--micro_rows 2 --start_step 250 --rewarm 25` (the same batches in the same order; AdamW's state had not been kept, so
 its moments start again under a 25-step ramp, and it is kept from here with `--save_opt 1`). The reloaded weights gave
-the same held-out loss, 1.0617. At 674 tokens a second the remaining 1,750 steps take about 24 hours.
+the same held-out loss, 1.0617. It then ran at 772 tokens a second and finished at 2:47 p.m. on 3 December, 20.7
+hours after the restart (log: `results/studio/chat_smoke/sft_v1_exealm_3b_log.jsonl`).
+
+| Step | 0 | 250 | 500 | 750 | 1,000 | 1,250 | 1,500 | 1,750 | 2,000 |
+|---|---|---|---|---|---|---|---|---|---|
+| Held-out | 1.400 | 1.062 | 1.028 | 1.009 | 0.994 | 0.979 | 0.965 | 0.955 | **0.948** |
+| Training | | 1.046 | 0.990 | 0.972 | 0.947 | 0.943 | 0.922 | 0.920 | 0.897 |
+
+The held-out loss still fell over the last 250 steps (by 0.007, with the rate decaying from step 1,600), so the best
+checkpoint is the last: `runs/sft_v1_exealm_3b/model_best.pt` on the Studio, with AdamW's state in `opt.pt`.
+
+**Evaluation of the 3B** (the same script, seed and tasks as the 0.5B; `results/studio/chat_smoke/eval_sft_v1_3b.json`):
+
+| Test | 0.5B | 3B |
+|---|---|---|
+| Library v2 questions on held-out topics, entry before the question (token F1) | 0.600 | **0.804** |
+| The same, no entry | 0.052 | 0.051 |
+| Convention tasks, the 12 trained families, card disagrees | 140 of 140 | 140 of 140 |
+| The same, card agrees | 66 of 68; names a conflict in 24% | 68 of 68; in none |
+| The same, no card | 32 of 32 | 32 of 32 |
+| Convention tasks, 6 families never trained on, card disagrees | 18 of 67 | 18 of 67 |
+| The same, card agrees | 18 of 31 | **31 of 31** |
+| The same, no card | 3 of 22 | 11 of 22 |
+
+- Size helps reading: F1 with the entry rises from 0.60 to 0.80, and without it stays at 0.05, so the gain comes from
+  using the entry, not from knowing the held-out topics.
+- On the unseen families the 3B can write the code: every task passes when the card agrees, and half with no card.
+- Against a conflicting card on those families size adds nothing. Both models pass 18 of 67, with the same count in
+  every family (`eval_sft_v1_heldout_families_by_family.json`): decibels 12 of 12 (its task states the formula),
+  compound interest 4 of 12, polar angle 2 of 6, circle area, frequency and decay none. The 3B names the conflict in
+  56 of the 67 and its code follows the task in 18. In circle area it writes "the task asks for radius, so I follow
+  the task" and returns pi d^2 / 4, the card's diameter formula; in frequency it says the task asks for cycles per
+  second and returns 2 pi / T.
+- So the twelve template families taught the sentence, not the behaviour, and a bigger model copies the card's
+  formula just as often. The sentence costs nothing to say; the tests are what check the code. RL on the convention
+  tasks (Section 9: the `tests` reward pays only when the code passes, whatever the note says) and varied conflict
+  data on real research steps (Section 3.1) are the next steps.
