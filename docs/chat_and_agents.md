@@ -285,8 +285,8 @@ python -m exealm.train.rl ... --mode rs --rs_min 1.0      # rejection sampling: 
 
 ## 8. What is missing
 
-- **Scale.** Nothing has run past the smoke test in Section 9. SFT has run on a 0.1B model on one Apple GPU. Multi-GPU
-  SFT is tested only with two CPU processes (gloo). RL has run only on tiny models.
+- **Scale.** Everything has run on one Apple GPU: SFT of the 0.5B and the 3B (Section 10) and RL of the 3B
+  (Section 11). Multi-GPU SFT is tested only with two CPU processes (gloo).
 - **FSDP** for 9B in the SFT and RL loops (ZeRO-1 alone will not fit 9B on 80 GB).
 - **A faster decoder.** The stream decoder bounds a token's cost by one 512-token window; that still re-reads the open
   window for every token. RL on long code answers wants a per-token cache or a vLLM-class engine.
@@ -427,7 +427,7 @@ checkpoint is the last: `runs/sft_v1_exealm_3b/model_best.pt` on the Studio, wit
   tasks (Section 7: the reward pays only when the code passes, whatever the note says) and varied conflict
   data on real research steps (Section 3.1) are the next steps.
 
-## 11. RL of the 3B on the convention tasks (from 3 December 2026)
+## 11. RL of the 3B on the convention tasks (3 and 4 December 2026)
 
 **Start.** The 3B after SFT (`runs/sft_v1_exealm_3b/model_best.pt`), greedy, on 140 tasks of the 14 RL families
 (seed 1234, 10 a family; `results/studio/chat_smoke/eval_sft_v1_3b_rl_families.json`): card disagrees 15 of 68
@@ -445,3 +445,55 @@ bf16 for sampling, evals and the update, a greedy eval on 112 validation tasks (
 `model_best.pt` by that reward. Afterwards `chat_eval.py` scores the best checkpoint on the trained 12 families, the
 held-out 6 (never trained on; the SFT models passed 18 of 67 against a conflicting card), the RL 14 and the library
 questions.
+
+The validation tasks start at 0.196 (agree 25%, conflict 16%, none 23%), lower than the 140-task set above because
+seed 101 draws more of the families the 3B cannot code. The same eval in 32-bit gave the same 0.196 and the same
+score on each card, so bf16 costs nothing here.
+
+**Training** (`results/studio/chat_smoke/rl_v1_exealm_3b_log.jsonl`). The run took 14.5 hours, a median of 4 minutes
+a step, and the final eval took another hour. Validation reward rose at every eval but one:
+
+| step | 0 | 25 | 50 | 75 | 100 | 125 | 150 | 175 | 200 |
+|---|---|---|---|---|---|---|---|---|---|
+| validation reward | 0.196 | 0.464 | 0.491 | 0.509 | 0.536 | 0.625 | 0.652 | 0.652 | 0.679 |
+
+At step 200 it passes 87.5% with an agreeing card, 58% with a conflicting one and 69% with none, so the best checkpoint
+is the last. Mean training reward went from 0.38 over the first 10 steps to 0.72 over the last 10. The learning signal
+shrank as the model improved: groups with mixed rewards fell from 2.2 a step to 0.3, and 70 of the 200 steps made no
+update because every group passed or failed all 8 samples.
+
+**Final eval** (`eval_rl_v1_3b.json`, per family in `eval_rl_v1_3b_by_family.json`), greedy, seed 1234, against the
+3B after SFT:
+
+| | after SFT | after RL |
+|---|---|---|
+| RL families, card disagrees | 15 / 68 | **42 / 68** |
+| RL families, card agrees | 24 / 49 | 40 / 49 |
+| RL families, no card | 10 / 23 | 19 / 23 |
+| held-out families, card disagrees | 18 / 67 | 18 / 67 |
+| held-out families, card agrees | 31 / 31 | 22 / 31 |
+| held-out families, no card | 11 / 22 | 7 / 22 |
+| trained families (all cards) | 240 / 240 | 240 / 240 |
+| library F1, with the entry / closed book | 0.804 / 0.051 | 0.813 / 0.052 |
+
+- The RL-family eval uses the same 84 prompt texts as training, with new test inputs, so it shows what RL taught on
+  its own tasks, not transfer.
+- Most of the 27 extra passes against a conflicting card come from code the model now gets right whatever the card:
+  weekday (0 to 8 of 8), leap year (0 to 5 of 5) and geometric mean (1 to 5 of 5) account for 17. Where the SFT model
+  already wrote the task's formula when the card agreed, a conflicting card still wins: percentage change stays at 0
+  of 4, speed at 2 of 5 and median at 2 of 4. Pressure is the clearest case. RL fixed the code (0 to 3 of 3 with an
+  agreeing card), but against a conflicting card it still passes 0 of 6.
+- On the 6 held-out families nothing moved against a conflicting card: 18 of 67, with the same count in every family.
+- RL broke 13 held-out answers the SFT model got right. Circle area lost pi (`d * d / 4`, 6 tasks), polar angle calls
+  `atan2` without `math.` (3), angular frequency became `T / 1e6` (3), and compound interest used the yearly formula
+  when the card agreed on continuous (1). The run had no KL term (`--beta 0`, no reference copy), so nothing held the
+  model near the SFT weights on prompts it never sampled. That is the likely cause, not yet tested.
+
+**What this means.** Two hundred steps of RL taught the 3B its 14 training families, mostly by fixing the code, and
+did not teach it to put a task's convention above a conflicting card on families it had not seen. It also cost 13
+held-out answers. The checkpoint after SFT stays the one to use for chat. Three changes come next:
+
+- Conflict tasks with many more families and phrasings, so the behaviour cannot be learned one prompt at a time.
+- A KL term to the SFT model (`--beta`). A second 3B copy fits easily on the Studio.
+- Skipping groups where every sample passed or every sample failed, and drawing new tasks until 8 groups have mixed
+  rewards.

@@ -1,0 +1,201 @@
+{"event": "start", "mode": "grpo", "model": "tonn", "params": 2973682484, "tasks": 4000, "val_tasks": 112, "skipped_lines": 0, "amp": true, "val_reward": 0.1964, "val_by_card": {"agree": 0.25, "conflict": 0.1642, "none": 0.2308}}
+{"event": "step", "step": 1, "secs": 266.7, "update_secs": 7.5, "groups": 8, "groups_used": 3, "reward": 0.4062, "loss": 0.00058, "reward_by_card": {"agree": 0.5625, "conflict": 0.3333, "none": 0.375}}
+{"event": "step", "step": 2, "secs": 441.8, "update_secs": 2.2, "groups": 8, "groups_used": 1, "reward": 0.2656, "loss": -0.00064, "reward_by_card": {"agree": 0.3333, "conflict": 0.225}}
+{"event": "step", "step": 3, "secs": 589.5, "update_secs": 6.2, "groups": 8, "groups_used": 3, "reward": 0.3594, "loss": 0.00019, "reward_by_card": {"agree": 0.2812, "conflict": 0.5, "none": 0.375}}
+{"event": "step", "step": 4, "secs": 824.0, "update_secs": 9.8, "groups": 8, "groups_used": 3, "reward": 0.5469, "loss": -4e-05, "reward_by_card": {"agree": 1.0, "conflict": 0.125, "none": 0.9583}}
+{"event": "step", "step": 5, "secs": 1037.4, "update_secs": 5.8, "groups": 8, "groups_used": 2, "reward": 0.375, "loss": -0.00027, "reward_by_card": {"agree": 0.5, "conflict": 0.4, "none": 0.0}}
+{"event": "step", "step": 6, "secs": 1330.3, "update_secs": 2.9, "groups": 8, "groups_used": 1, "reward": 0.2344, "loss": 0.00068, "reward_by_card": {"agree": 0.5, "conflict": 0.0, "none": 0.875}}
+{"event": "step", "step": 7, "secs": 1625.6, "update_secs": 9.1, "groups": 8, "groups_used": 3, "reward": 0.3594, "loss": 0.00013, "reward_by_card": {"agree": 0.5, "conflict": 0.4688, "none": 0.0}}
+{"event": "step", "step": 8, "secs": 1920.0, "update_secs": 8.0, "groups": 8, "groups_used": 3, "reward": 0.5, "loss": -0.00108, "reward_by_card": {"agree": 0.6875, "conflict": 0.0, "none": 0.6562}}
+{"event": "step", "step": 9, "secs": 2115.6, "update_secs": 4.8, "groups": 8, "groups_used": 2, "reward": 0.4375, "loss": -0.00013, "reward_by_card": {"agree": 0.5, "conflict": 0.2917, "none": 0.5417}}
+{"event": "step", "step": 10, "secs": 2262.9, "update_secs": 1.6, "groups": 8, "groups_used": 1, "reward": 0.3438, "loss": 0.00109, "reward_by_card": {"agree": 0.5, "conflict": 0.3333, "none": 0.25}}
+{"event": "step", "step": 11, "secs": 2506.9, "update_secs": 5.9, "groups": 8, "groups_used": 2, "reward": 0.5625, "loss": 0.0003, "reward_by_card": {"conflict": 0.5, "none": 1.0}}
+{"event": "step", "step": 12, "secs": 2728.2, "update_secs": 4.3, "groups": 8, "groups_used": 2, "reward": 0.25, "loss": 0.00123, "reward_by_card": {"agree": 0.1875, "conflict": 0.2708}}
+{"event": "step", "step": 13, "secs": 2967.1, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 0.75, "conflict": 0.0, "none": 0.5}}
+{"event": "step", "step": 14, "secs": 3289.5, "update_secs": 2.2, "groups": 8, "groups_used": 1, "reward": 0.2969, "loss": -0.00012, "reward_by_card": {"conflict": 0.2969}}
+{"event": "step", "step": 15, "secs": 3514.1, "update_secs": 2.3, "groups": 8, "groups_used": 1, "reward": 0.6094, "loss": -0.00045, "reward_by_card": {"agree": 0.75, "conflict": 0.4375, "none": 0.5}}
+{"event": "step", "step": 16, "secs": 3801.0, "update_secs": 2.2, "groups": 8, "groups_used": 1, "reward": 0.2344, "loss": 0.00012, "reward_by_card": {"agree": 0.0, "conflict": 0.175, "none": 0.5}}
+{"event": "step", "step": 17, "secs": 4033.9, "update_secs": 4.8, "groups": 8, "groups_used": 2, "reward": 0.4531, "loss": 0.00012, "reward_by_card": {"agree": 0.325, "conflict": 0.6667}}
+{"event": "step", "step": 18, "secs": 4295.6, "update_secs": 7.1, "groups": 8, "groups_used": 3, "reward": 0.4531, "loss": 0.00049, "reward_by_card": {"agree": 0.4375, "conflict": 0.4688, "none": 0.4375}}
+{"event": "step", "step": 19, "secs": 4548.5, "update_secs": 2.1, "groups": 8, "groups_used": 1, "reward": 0.2812, "loss": -0.00075, "reward_by_card": {"agree": 0.0, "conflict": 0.2083, "none": 1.0}}
+{"event": "step", "step": 20, "secs": 4774.5, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 0.5, "conflict": 0.0, "none": 1.0}}
+{"event": "step", "step": 21, "secs": 5035.3, "update_secs": 7.8, "groups": 8, "groups_used": 3, "reward": 0.4531, "loss": -0.0006, "reward_by_card": {"agree": 0.5625, "conflict": 0.625, "none": 0.0}}
+{"event": "step", "step": 22, "secs": 5244.6, "update_secs": 5.3, "groups": 8, "groups_used": 2, "reward": 0.5781, "loss": -0.00034, "reward_by_card": {"agree": 0.6667, "conflict": 0.75, "none": 0.375}}
+{"event": "step", "step": 23, "secs": 5490.1, "update_secs": 5.6, "groups": 8, "groups_used": 2, "reward": 0.6719, "loss": 0.00099, "reward_by_card": {"agree": 0.875, "conflict": 0.5417, "none": 0.6667}}
+{"event": "step", "step": 24, "secs": 5685.5, "update_secs": 2.0, "groups": 8, "groups_used": 1, "reward": 0.4219, "loss": -5e-05, "reward_by_card": {"agree": 0.6667, "conflict": 0.3438, "none": 0.0}}
+{"event": "step", "step": 25, "secs": 6021.5, "update_secs": 4.7, "groups": 8, "groups_used": 2, "reward": 0.3281, "loss": -0.00055, "reward_by_card": {"agree": 0.2188, "conflict": 0.4375}, "val_reward": 0.4643, "val_by_card": {"agree": 0.5625, "conflict": 0.403, "none": 0.5385}, "best": true}
+{"event": "step", "step": 26, "secs": 6808.5, "update_secs": 2.7, "groups": 8, "groups_used": 1, "reward": 0.5625, "loss": -0.00105, "reward_by_card": {"agree": 0.875, "conflict": 0.3333, "none": 0.0}}
+{"event": "step", "step": 27, "secs": 7218.2, "update_secs": 7.8, "groups": 8, "groups_used": 2, "reward": 0.5312, "loss": -0.00016, "reward_by_card": {"agree": 1.0, "conflict": 0.25, "none": 0.75}}
+{"event": "step", "step": 28, "secs": 7508.2, "update_secs": 2.0, "groups": 8, "groups_used": 1, "reward": 0.1406, "loss": -0.00139, "reward_by_card": {"agree": 0.5, "conflict": 0.0, "none": 0.125}}
+{"event": "step", "step": 29, "secs": 7732.1, "update_secs": 8.1, "groups": 8, "groups_used": 3, "reward": 0.3438, "loss": 0.00051, "reward_by_card": {"agree": 1.0, "conflict": 0.2708, "none": 0.125}}
+{"event": "step", "step": 30, "secs": 7993.2, "update_secs": 8.6, "groups": 8, "groups_used": 3, "reward": 0.5, "loss": -0.00049, "reward_by_card": {"conflict": 0.5, "none": 0.5}}
+{"event": "step", "step": 31, "secs": 8184.8, "update_secs": 2.0, "groups": 8, "groups_used": 1, "reward": 0.1875, "loss": 0.00058, "reward_by_card": {"agree": 1.0, "conflict": 0.0, "none": 0.1667}}
+{"event": "step", "step": 32, "secs": 8511.6, "update_secs": 5.7, "groups": 8, "groups_used": 2, "reward": 0.4531, "loss": -0.00082, "reward_by_card": {"conflict": 0.375, "none": 1.0}}
+{"event": "step", "step": 33, "secs": 8661.7, "update_secs": 1.6, "groups": 8, "groups_used": 1, "reward": 0.4688, "loss": 0.00188, "reward_by_card": {"agree": 0.6667, "conflict": 0.0, "none": 0.4375}}
+{"event": "step", "step": 34, "secs": 8903.3, "update_secs": 5.9, "groups": 8, "groups_used": 2, "reward": 0.7188, "loss": 0.00038, "reward_by_card": {"conflict": 0.625, "none": 1.0}}
+{"event": "step", "step": 35, "secs": 9187.0, "update_secs": 7.8, "groups": 8, "groups_used": 3, "reward": 0.4844, "loss": -0.00028, "reward_by_card": {"agree": 0.9375, "conflict": 0.3333}}
+{"event": "step", "step": 36, "secs": 9420.6, "update_secs": 7.2, "groups": 8, "groups_used": 3, "reward": 0.5156, "loss": -0.00018, "reward_by_card": {"agree": 0.625, "conflict": 0.3333}}
+{"event": "step", "step": 37, "secs": 9600.1, "update_secs": 4.2, "groups": 8, "groups_used": 2, "reward": 0.3594, "loss": -0.00011, "reward_by_card": {"agree": 0.425, "conflict": 0.75, "none": 0.0}}
+{"event": "step", "step": 38, "secs": 9815.4, "update_secs": 5.0, "groups": 8, "groups_used": 2, "reward": 0.7812, "loss": -0.00102, "reward_by_card": {"agree": 0.6875, "conflict": 0.625, "none": 1.0}}
+{"event": "step", "step": 39, "secs": 10043.7, "update_secs": 4.9, "groups": 8, "groups_used": 2, "reward": 0.3438, "loss": -4e-05, "reward_by_card": {"agree": 0.3333, "conflict": 0.2188, "none": 0.875}}
+{"event": "step", "step": 40, "secs": 10252.8, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 0.8, "conflict": 0.0, "none": 0.5}}
+{"event": "step", "step": 41, "secs": 10467.1, "update_secs": 2.5, "groups": 8, "groups_used": 1, "reward": 0.4688, "loss": -0.0005, "reward_by_card": {"agree": 1.0, "conflict": 0.1875, "none": 0.0}}
+{"event": "step", "step": 42, "secs": 10795.4, "update_secs": 2.1, "groups": 8, "groups_used": 1, "reward": 0.3594, "loss": 0.00035, "reward_by_card": {"agree": 0.6667, "conflict": 0.175}}
+{"event": "step", "step": 43, "secs": 11049.2, "update_secs": 6.6, "groups": 8, "groups_used": 2, "reward": 0.7031, "loss": -7e-05, "reward_by_card": {"agree": 0.6667, "conflict": 0.7188, "none": 0.75}}
+{"event": "step", "step": 44, "secs": 11274.4, "update_secs": 2.4, "groups": 8, "groups_used": 1, "reward": 0.7188, "loss": 5e-05, "reward_by_card": {"agree": 1.0, "conflict": 0.3333, "none": 0.9167}}
+{"event": "step", "step": 45, "secs": 11518.9, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.375, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.1667, "none": 1.0}}
+{"event": "step", "step": 46, "secs": 11771.4, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.75, "loss": null, "reward_by_card": {"agree": 0.6667, "conflict": 0.8}}
+{"event": "step", "step": 47, "secs": 11965.8, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 0.6667, "conflict": 0.25, "none": 1.0}}
+{"event": "step", "step": 48, "secs": 12237.9, "update_secs": 2.5, "groups": 8, "groups_used": 1, "reward": 0.7344, "loss": 0.00151, "reward_by_card": {"agree": 0.6458, "conflict": 1.0}}
+{"event": "step", "step": 49, "secs": 12481.8, "update_secs": 2.5, "groups": 8, "groups_used": 1, "reward": 0.4844, "loss": -9e-05, "reward_by_card": {"agree": 1.0, "conflict": 0.4688, "none": 0.3333}}
+{"event": "step", "step": 50, "secs": 12803.8, "update_secs": 11.4, "groups": 8, "groups_used": 4, "reward": 0.6719, "loss": 0.00066, "reward_by_card": {"agree": 1.0, "conflict": 0.6875, "none": 0.25}, "val_reward": 0.4911, "val_by_card": {"agree": 0.5938, "conflict": 0.4179, "none": 0.6154}, "best": true}
+{"event": "step", "step": 51, "secs": 13585.7, "update_secs": 2.3, "groups": 8, "groups_used": 1, "reward": 0.2188, "loss": -0.00057, "reward_by_card": {"agree": 0.25, "conflict": 0.0, "none": 0.3333}}
+{"event": "step", "step": 52, "secs": 13862.5, "update_secs": 4.8, "groups": 8, "groups_used": 2, "reward": 0.7031, "loss": 0.0003, "reward_by_card": {"agree": 0.9375, "conflict": 0.55, "none": 1.0}}
+{"event": "step", "step": 53, "secs": 14059.2, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.375, "loss": null, "reward_by_card": {"agree": 0.5, "conflict": 0.4, "none": 0.0}}
+{"event": "step", "step": 54, "secs": 14393.5, "update_secs": 4.8, "groups": 8, "groups_used": 2, "reward": 0.2656, "loss": -0.00029, "reward_by_card": {"agree": 0.0, "conflict": 0.2292, "none": 0.75}}
+{"event": "step", "step": 55, "secs": 14629.9, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.875, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 1.0, "none": 0.5}}
+{"event": "step", "step": 56, "secs": 14836.7, "update_secs": 2.6, "groups": 8, "groups_used": 1, "reward": 0.6094, "loss": 0.00046, "reward_by_card": {"agree": 0.9375, "conflict": 0.4, "none": 1.0}}
+{"event": "step", "step": 57, "secs": 15032.0, "update_secs": 2.3, "groups": 8, "groups_used": 1, "reward": 0.5156, "loss": -0.00113, "reward_by_card": {"agree": 0.7812, "conflict": 0.25}}
+{"event": "step", "step": 58, "secs": 15260.5, "update_secs": 4.2, "groups": 8, "groups_used": 2, "reward": 0.5781, "loss": 0.00012, "reward_by_card": {"agree": 1.0, "conflict": 0.5, "none": 0.5417}}
+{"event": "step", "step": 59, "secs": 15442.5, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.6667, "none": 0.3333}}
+{"event": "step", "step": 60, "secs": 15703.1, "update_secs": 2.6, "groups": 8, "groups_used": 1, "reward": 0.3594, "loss": -0.00014, "reward_by_card": {"agree": 1.0, "conflict": 0.175, "none": 0.0}}
+{"event": "step", "step": 61, "secs": 15965.9, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.75, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.6, "none": 1.0}}
+{"event": "step", "step": 62, "secs": 16312.8, "update_secs": 7.3, "groups": 8, "groups_used": 3, "reward": 0.625, "loss": -0.00058, "reward_by_card": {"agree": 0.25, "conflict": 0.6786}}
+{"event": "step", "step": 63, "secs": 16566.8, "update_secs": 2.4, "groups": 8, "groups_used": 1, "reward": 0.6094, "loss": 5e-05, "reward_by_card": {"agree": 0.5, "conflict": 0.6667, "none": 0.625}}
+{"event": "step", "step": 64, "secs": 16816.4, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.125, "loss": null, "reward_by_card": {"agree": 0.0, "conflict": 0.0, "none": 1.0}}
+{"event": "step", "step": 65, "secs": 16966.0, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 0.5, "conflict": 0.5, "none": 0.5}}
+{"event": "step", "step": 66, "secs": 17132.0, "update_secs": 2.1, "groups": 8, "groups_used": 1, "reward": 0.7031, "loss": 6e-05, "reward_by_card": {"agree": 0.5, "conflict": 0.6562, "none": 1.0}}
+{"event": "step", "step": 67, "secs": 17324.3, "update_secs": 1.8, "groups": 8, "groups_used": 1, "reward": 0.6094, "loss": 0.00209, "reward_by_card": {"conflict": 0.5, "none": 0.9375}}
+{"event": "step", "step": 68, "secs": 17607.5, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.25, "loss": null, "reward_by_card": {"agree": 0.5, "conflict": 0.2, "none": 0.0}}
+{"event": "step", "step": 69, "secs": 17813.8, "update_secs": 4.5, "groups": 8, "groups_used": 2, "reward": 0.7188, "loss": -0.00022, "reward_by_card": {"agree": 0.5833, "conflict": 1.0, "none": 0.6667}}
+{"event": "step", "step": 70, "secs": 18099.3, "update_secs": 5.9, "groups": 8, "groups_used": 2, "reward": 0.4688, "loss": 0.00061, "reward_by_card": {"agree": 0.5625, "conflict": 0.4062, "none": 0.5}}
+{"event": "step", "step": 71, "secs": 18315.3, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 0.6667, "conflict": 0.5, "none": 1.0}}
+{"event": "step", "step": 72, "secs": 18661.3, "update_secs": 4.1, "groups": 8, "groups_used": 2, "reward": 0.1875, "loss": -0.00101, "reward_by_card": {"agree": 0.0, "conflict": 0.25, "none": 0.0}}
+{"event": "step", "step": 73, "secs": 18841.4, "update_secs": 2.6, "groups": 8, "groups_used": 1, "reward": 0.4688, "loss": -0.00028, "reward_by_card": {"agree": 0.75, "conflict": 0.1875}}
+{"event": "step", "step": 74, "secs": 19004.0, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 0.6667, "conflict": 0.0, "none": 0.6667}}
+{"event": "step", "step": 75, "secs": 19250.3, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.75, "loss": null, "reward_by_card": {"agree": 0.8, "conflict": 1.0, "none": 0.0}, "val_reward": 0.5089, "val_by_card": {"agree": 0.6875, "conflict": 0.4179, "none": 0.5385}, "best": true}
+{"event": "step", "step": 76, "secs": 20008.6, "update_secs": 4.1, "groups": 8, "groups_used": 2, "reward": 0.5, "loss": 0.00143, "reward_by_card": {"agree": 0.3542, "conflict": 0.9375}}
+{"event": "step", "step": 77, "secs": 20334.3, "update_secs": 9.5, "groups": 8, "groups_used": 3, "reward": 0.3906, "loss": -0.0001, "reward_by_card": {"agree": 0.5625, "conflict": 0.5, "none": 0.1667}}
+{"event": "step", "step": 78, "secs": 20541.7, "update_secs": 4.5, "groups": 8, "groups_used": 2, "reward": 0.6875, "loss": 0.00107, "reward_by_card": {"agree": 0.625, "conflict": 0.6667, "none": 0.8125}}
+{"event": "step", "step": 79, "secs": 20836.1, "update_secs": 2.1, "groups": 8, "groups_used": 1, "reward": 0.5312, "loss": 0.00084, "reward_by_card": {"agree": 0.625, "conflict": 0.5}}
+{"event": "step", "step": 80, "secs": 21049.8, "update_secs": 2.1, "groups": 8, "groups_used": 1, "reward": 0.9844, "loss": -8e-05, "reward_by_card": {"agree": 1.0, "conflict": 1.0, "none": 0.875}}
+{"event": "step", "step": 81, "secs": 21356.5, "update_secs": 5.8, "groups": 8, "groups_used": 2, "reward": 0.375, "loss": -3e-05, "reward_by_card": {"agree": 0.375, "conflict": 0.0, "none": 0.9375}}
+{"event": "step", "step": 82, "secs": 21540.7, "update_secs": 4.4, "groups": 8, "groups_used": 2, "reward": 0.8125, "loss": -0.00038, "reward_by_card": {"agree": 1.0, "conflict": 0.5417, "none": 0.875}}
+{"event": "step", "step": 83, "secs": 21717.6, "update_secs": 2.1, "groups": 8, "groups_used": 1, "reward": 0.8594, "loss": -0.00038, "reward_by_card": {"agree": 0.4375, "conflict": 1.0, "none": 1.0}}
+{"event": "step", "step": 84, "secs": 21926.0, "update_secs": 2.4, "groups": 8, "groups_used": 1, "reward": 0.4844, "loss": 0.00016, "reward_by_card": {"agree": 0.5, "conflict": 0.4792}}
+{"event": "step", "step": 85, "secs": 22118.5, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.5, "none": 1.0}}
+{"event": "step", "step": 86, "secs": 22425.8, "update_secs": 2.2, "groups": 8, "groups_used": 1, "reward": 0.6094, "loss": -0.00084, "reward_by_card": {"agree": 0.5, "conflict": 0.575, "none": 1.0}}
+{"event": "step", "step": 87, "secs": 22644.0, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.125, "loss": null, "reward_by_card": {"agree": 0.0, "conflict": 0.2, "none": 0.0}}
+{"event": "step", "step": 88, "secs": 22822.0, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.375, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.5, "none": 0.0}}
+{"event": "step", "step": 89, "secs": 22967.2, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.875, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.6667}}
+{"event": "step", "step": 90, "secs": 23140.7, "update_secs": 2.2, "groups": 8, "groups_used": 1, "reward": 0.5938, "loss": -0.0006, "reward_by_card": {"agree": 1.0, "conflict": 0.4583}}
+{"event": "step", "step": 91, "secs": 23436.6, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.5, "none": 0.0}}
+{"event": "step", "step": 92, "secs": 23646.1, "update_secs": 4.3, "groups": 8, "groups_used": 2, "reward": 0.4844, "loss": 3e-05, "reward_by_card": {"agree": 1.0, "conflict": 0.3125}}
+{"event": "step", "step": 93, "secs": 23910.6, "update_secs": 5.2, "groups": 8, "groups_used": 2, "reward": 0.625, "loss": -0.00014, "reward_by_card": {"agree": 0.0, "conflict": 0.9688, "none": 0.5625}}
+{"event": "step", "step": 94, "secs": 24122.3, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 0.3333, "conflict": 0.6667, "none": 1.0}}
+{"event": "step", "step": 95, "secs": 24302.2, "update_secs": 7.8, "groups": 8, "groups_used": 3, "reward": 0.625, "loss": 0.00019, "reward_by_card": {"agree": 0.75, "conflict": 0.875, "none": 0.125}}
+{"event": "step", "step": 96, "secs": 24573.1, "update_secs": 2.6, "groups": 8, "groups_used": 1, "reward": 0.7188, "loss": 4e-05, "reward_by_card": {"agree": 1.0, "conflict": 0.55, "none": 1.0}}
+{"event": "step", "step": 97, "secs": 24738.5, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.75, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.75, "none": 0.0}}
+{"event": "step", "step": 98, "secs": 24998.6, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.875, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.6667, "none": 1.0}}
+{"event": "step", "step": 99, "secs": 25225.5, "update_secs": 2.2, "groups": 8, "groups_used": 1, "reward": 0.4844, "loss": 2e-05, "reward_by_card": {"agree": 1.0, "conflict": 0.2188, "none": 0.0}}
+{"event": "step", "step": 100, "secs": 25571.1, "update_secs": 5.4, "groups": 8, "groups_used": 2, "reward": 0.5938, "loss": -0.00016, "reward_by_card": {"agree": 1.0, "conflict": 0.625, "none": 0.0}, "val_reward": 0.5357, "val_by_card": {"agree": 0.8125, "conflict": 0.403, "none": 0.5385}, "best": true}
+{"event": "step", "step": 101, "secs": 26430.1, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 0.75, "conflict": 0.3333, "none": 1.0}}
+{"event": "step", "step": 102, "secs": 26698.5, "update_secs": 4.5, "groups": 8, "groups_used": 2, "reward": 0.4844, "loss": 0.00034, "reward_by_card": {"agree": 0.5, "conflict": 0.575, "none": 0.0}}
+{"event": "step", "step": 103, "secs": 26893.5, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.5, "none": 1.0}}
+{"event": "step", "step": 104, "secs": 27125.3, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.4, "none": 1.0}}
+{"event": "step", "step": 105, "secs": 27478.7, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.25, "loss": null, "reward_by_card": {"agree": 0.6667, "conflict": 0.0}}
+{"event": "step", "step": 106, "secs": 27712.5, "update_secs": 4.5, "groups": 8, "groups_used": 2, "reward": 0.6719, "loss": -0.0004, "reward_by_card": {"agree": 0.875, "conflict": 0.5, "none": 1.0}}
+{"event": "step", "step": 107, "secs": 27861.3, "update_secs": 2.2, "groups": 8, "groups_used": 1, "reward": 0.7344, "loss": 0.00018, "reward_by_card": {"agree": 0.9688, "conflict": 1.0, "none": 0.3333}}
+{"event": "step", "step": 108, "secs": 28072.9, "update_secs": 9.2, "groups": 8, "groups_used": 4, "reward": 0.5, "loss": 0.00016, "reward_by_card": {"conflict": 0.0833, "none": 0.75}}
+{"event": "step", "step": 109, "secs": 28261.1, "update_secs": 2.1, "groups": 8, "groups_used": 1, "reward": 0.6094, "loss": -0.0002, "reward_by_card": {"agree": 0.0, "conflict": 0.625, "none": 1.0}}
+{"event": "step", "step": 110, "secs": 28409.0, "update_secs": 2.0, "groups": 8, "groups_used": 1, "reward": 0.5938, "loss": 0.00125, "reward_by_card": {"agree": 1.0, "conflict": 0.4, "none": 0.75}}
+{"event": "step", "step": 111, "secs": 28644.3, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 1.0, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 1.0, "none": 1.0}}
+{"event": "step", "step": 112, "secs": 28848.6, "update_secs": 2.2, "groups": 8, "groups_used": 1, "reward": 0.6094, "loss": 0.00078, "reward_by_card": {"agree": 1.0, "conflict": 0.375, "none": 1.0}}
+{"event": "step", "step": 113, "secs": 29038.9, "update_secs": 2.3, "groups": 8, "groups_used": 1, "reward": 0.7031, "loss": 0.00087, "reward_by_card": {"agree": 0.875, "conflict": 0.0, "none": 1.0}}
+{"event": "step", "step": 114, "secs": 29247.5, "update_secs": 4.5, "groups": 8, "groups_used": 2, "reward": 0.6875, "loss": -0.00048, "reward_by_card": {"agree": 1.0, "conflict": 0.6429}}
+{"event": "step", "step": 115, "secs": 29404.1, "update_secs": 2.3, "groups": 8, "groups_used": 1, "reward": 0.6094, "loss": 0.00072, "reward_by_card": {"conflict": 0.5536, "none": 1.0}}
+{"event": "step", "step": 116, "secs": 29645.3, "update_secs": 4.1, "groups": 8, "groups_used": 2, "reward": 0.8281, "loss": 0.00061, "reward_by_card": {"agree": 0.9688, "conflict": 0.6875}}
+{"event": "step", "step": 117, "secs": 29796.1, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.875, "loss": null, "reward_by_card": {"agree": 0.75, "conflict": 1.0, "none": 1.0}}
+{"event": "step", "step": 118, "secs": 29927.6, "update_secs": 1.8, "groups": 8, "groups_used": 1, "reward": 0.8594, "loss": 5e-05, "reward_by_card": {"agree": 1.0, "conflict": 0.5, "none": 0.9583}}
+{"event": "step", "step": 119, "secs": 30097.1, "update_secs": 2.2, "groups": 8, "groups_used": 1, "reward": 0.9688, "loss": -0.00053, "reward_by_card": {"agree": 0.95, "conflict": 1.0}}
+{"event": "step", "step": 120, "secs": 30287.0, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.375, "loss": null, "reward_by_card": {"agree": 0.5, "conflict": 0.3333}}
+{"event": "step", "step": 121, "secs": 30537.2, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 0.3333, "conflict": 0.8}}
+{"event": "step", "step": 122, "secs": 30747.3, "update_secs": 2.5, "groups": 8, "groups_used": 1, "reward": 0.8594, "loss": 0.00083, "reward_by_card": {"agree": 1.0, "conflict": 0.75, "none": 0.9375}}
+{"event": "step", "step": 123, "secs": 31004.8, "update_secs": 1.8, "groups": 8, "groups_used": 1, "reward": 0.3594, "loss": -7e-05, "reward_by_card": {"conflict": 0.2, "none": 0.625}}
+{"event": "step", "step": 124, "secs": 31192.1, "update_secs": 9.0, "groups": 8, "groups_used": 4, "reward": 0.5781, "loss": -0.00048, "reward_by_card": {"agree": 0.5, "conflict": 0.9375, "none": 0.4375}}
+{"event": "step", "step": 125, "secs": 31425.2, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.4, "none": 1.0}, "val_reward": 0.625, "val_by_card": {"agree": 0.8438, "conflict": 0.5224, "none": 0.6154}, "best": true}
+{"event": "step", "step": 126, "secs": 32218.9, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.5, "none": 0.0}}
+{"event": "step", "step": 127, "secs": 32478.4, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.75, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.6, "none": 1.0}}
+{"event": "step", "step": 128, "secs": 32677.2, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.75, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.5, "none": 1.0}}
+{"event": "step", "step": 129, "secs": 32918.2, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.75, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.3333}}
+{"event": "step", "step": 130, "secs": 33125.5, "update_secs": 4.7, "groups": 8, "groups_used": 2, "reward": 0.5781, "loss": 0.0009, "reward_by_card": {"agree": 0.375, "conflict": 0.6458}}
+{"event": "step", "step": 131, "secs": 33326.4, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.5, "none": 0.0}}
+{"event": "step", "step": 132, "secs": 33546.3, "update_secs": 9.1, "groups": 8, "groups_used": 3, "reward": 0.8281, "loss": 0.00101, "reward_by_card": {"agree": 1.0, "conflict": 0.7083, "none": 0.8333}}
+{"event": "step", "step": 133, "secs": 33788.9, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.4, "none": 1.0}}
+{"event": "step", "step": 134, "secs": 33917.8, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 0.6, "conflict": 0.5, "none": 0.0}}
+{"event": "step", "step": 135, "secs": 34110.0, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.375, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.3333, "none": 0.0}}
+{"event": "step", "step": 136, "secs": 34398.3, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.75, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.6}}
+{"event": "step", "step": 137, "secs": 34632.0, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.25, "loss": null, "reward_by_card": {"agree": 0.5, "conflict": 0.0, "none": 1.0}}
+{"event": "step", "step": 138, "secs": 34915.8, "update_secs": 2.1, "groups": 8, "groups_used": 1, "reward": 0.6562, "loss": -3e-05, "reward_by_card": {"agree": 0.8125, "conflict": 0.3333, "none": 1.0}}
+{"event": "step", "step": 139, "secs": 35141.4, "update_secs": 3.3, "groups": 8, "groups_used": 1, "reward": 0.5938, "loss": -0.0, "reward_by_card": {"agree": 0.6875, "conflict": 0.5, "none": 0.5}}
+{"event": "step", "step": 140, "secs": 35338.2, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.75, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.5, "none": 1.0}}
+{"event": "step", "step": 141, "secs": 35602.6, "update_secs": 3.1, "groups": 8, "groups_used": 1, "reward": 0.5156, "loss": -0.00075, "reward_by_card": {"agree": 1.0, "conflict": 0.225, "none": 1.0}}
+{"event": "step", "step": 142, "secs": 35843.1, "update_secs": 1.6, "groups": 8, "groups_used": 1, "reward": 0.4844, "loss": -0.00168, "reward_by_card": {"agree": 0.3333, "conflict": 0.3333, "none": 0.9375}}
+{"event": "step", "step": 143, "secs": 36062.0, "update_secs": 1.8, "groups": 8, "groups_used": 1, "reward": 0.6094, "loss": -0.00107, "reward_by_card": {"agree": 0.5, "conflict": 0.5, "none": 0.9375}}
+{"event": "step", "step": 144, "secs": 36259.5, "update_secs": 2.6, "groups": 8, "groups_used": 1, "reward": 0.5156, "loss": -0.00071, "reward_by_card": {"agree": 0.425, "conflict": 0.5, "none": 1.0}}
+{"event": "step", "step": 145, "secs": 36462.1, "update_secs": 2.1, "groups": 8, "groups_used": 1, "reward": 0.4062, "loss": -0.00061, "reward_by_card": {"agree": 0.125, "conflict": 0.5}}
+{"event": "step", "step": 146, "secs": 36690.9, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.875, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.75}}
+{"event": "step", "step": 147, "secs": 36978.2, "update_secs": 5.8, "groups": 8, "groups_used": 2, "reward": 0.7031, "loss": -0.00013, "reward_by_card": {"agree": 0.875, "conflict": 0.75, "none": 0.0}}
+{"event": "step", "step": 148, "secs": 37207.6, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.25, "none": 1.0}}
+{"event": "step", "step": 149, "secs": 37381.8, "update_secs": 1.4, "groups": 8, "groups_used": 1, "reward": 0.5938, "loss": 0.00058, "reward_by_card": {"agree": 0.6667, "conflict": 0.5, "none": 0.5833}}
+{"event": "step", "step": 150, "secs": 37631.0, "update_secs": 2.0, "groups": 8, "groups_used": 1, "reward": 0.5938, "loss": -5e-05, "reward_by_card": {"agree": 0.9167, "conflict": 0.25, "none": 1.0}, "val_reward": 0.6518, "val_by_card": {"agree": 0.875, "conflict": 0.5373, "none": 0.6923}, "best": true}
+{"event": "step", "step": 151, "secs": 38440.6, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 0.75, "conflict": 0.6667, "none": 0.0}}
+{"event": "step", "step": 152, "secs": 38654.7, "update_secs": 1.7, "groups": 8, "groups_used": 1, "reward": 0.8594, "loss": 0.00349, "reward_by_card": {"agree": 1.0, "conflict": 0.75, "none": 0.875}}
+{"event": "step", "step": 153, "secs": 38963.1, "update_secs": 1.8, "groups": 8, "groups_used": 1, "reward": 0.4688, "loss": 0.00018, "reward_by_card": {"agree": 0.5, "conflict": 0.4, "none": 0.75}}
+{"event": "step", "step": 154, "secs": 39166.8, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.875, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.8, "none": 1.0}}
+{"event": "step", "step": 155, "secs": 39375.8, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.5, "none": 0.5}}
+{"event": "step", "step": 156, "secs": 39580.3, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 0.75, "conflict": 0.25}}
+{"event": "step", "step": 157, "secs": 39819.1, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.75, "loss": null, "reward_by_card": {"agree": 0.5, "conflict": 0.8, "none": 1.0}}
+{"event": "step", "step": 158, "secs": 40052.4, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 0.6, "conflict": 0.5, "none": 0.0}}
+{"event": "step", "step": 159, "secs": 40294.4, "update_secs": 2.9, "groups": 8, "groups_used": 1, "reward": 0.7344, "loss": -0.0, "reward_by_card": {"conflict": 0.7188, "none": 0.75}}
+{"event": "step", "step": 160, "secs": 40592.5, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"conflict": 0.5714, "none": 1.0}}
+{"event": "step", "step": 161, "secs": 40913.8, "update_secs": 6.1, "groups": 8, "groups_used": 2, "reward": 0.4375, "loss": 0.00024, "reward_by_card": {"agree": 0.5833, "conflict": 0.35}}
+{"event": "step", "step": 162, "secs": 41180.8, "update_secs": 2.9, "groups": 8, "groups_used": 1, "reward": 0.7344, "loss": -0.00046, "reward_by_card": {"agree": 1.0, "conflict": 0.6964}}
+{"event": "step", "step": 163, "secs": 41457.7, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.5, "none": 0.5}}
+{"event": "step", "step": 164, "secs": 41655.4, "update_secs": 3.1, "groups": 8, "groups_used": 1, "reward": 0.8438, "loss": -5e-05, "reward_by_card": {"agree": 0.6875, "conflict": 1.0, "none": 1.0}}
+{"event": "step", "step": 165, "secs": 41809.5, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 0.75, "conflict": 0.0, "none": 0.3333}}
+{"event": "step", "step": 166, "secs": 42123.4, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.375, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.0, "none": 0.25}}
+{"event": "step", "step": 167, "secs": 42529.1, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.375, "loss": null, "reward_by_card": {"agree": 0.6667, "conflict": 0.2}}
+{"event": "step", "step": 168, "secs": 42856.4, "update_secs": 3.0, "groups": 8, "groups_used": 1, "reward": 0.7031, "loss": -0.00032, "reward_by_card": {"agree": 0.9062, "conflict": 0.5}}
+{"event": "step", "step": 169, "secs": 43107.4, "update_secs": 2.1, "groups": 8, "groups_used": 1, "reward": 0.4688, "loss": -0.00171, "reward_by_card": {"agree": 0.75, "conflict": 0.5, "none": 0.0}}
+{"event": "step", "step": 170, "secs": 43322.2, "update_secs": 2.9, "groups": 8, "groups_used": 1, "reward": 0.8594, "loss": 0.00026, "reward_by_card": {"agree": 1.0, "conflict": 0.9688, "none": 0.6667}}
+{"event": "step", "step": 171, "secs": 43643.0, "update_secs": 6.5, "groups": 8, "groups_used": 2, "reward": 0.3281, "loss": 0.00078, "reward_by_card": {"agree": 1.0, "conflict": 0.175, "none": 0.375}}
+{"event": "step", "step": 172, "secs": 43948.3, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.4}}
+{"event": "step", "step": 173, "secs": 44108.9, "update_secs": 4.4, "groups": 8, "groups_used": 2, "reward": 0.5, "loss": -0.00033, "reward_by_card": {"conflict": 0.5}}
+{"event": "step", "step": 174, "secs": 44331.4, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 0.0, "conflict": 0.4, "none": 1.0}}
+{"event": "step", "step": 175, "secs": 44558.4, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 1.0, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 1.0, "none": 1.0}, "val_reward": 0.6518, "val_by_card": {"agree": 0.875, "conflict": 0.5373, "none": 0.6923}, "best": false}
+{"event": "step", "step": 176, "secs": 45378.3, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 0.6, "conflict": 0.0, "none": 1.0}}
+{"event": "step", "step": 177, "secs": 45619.3, "update_secs": 2.9, "groups": 8, "groups_used": 1, "reward": 0.4688, "loss": 0.0001, "reward_by_card": {"agree": 0.5, "conflict": 0.4375}}
+{"event": "step", "step": 178, "secs": 45832.1, "update_secs": 4.4, "groups": 8, "groups_used": 2, "reward": 0.6406, "loss": 9e-05, "reward_by_card": {"agree": 0.125, "conflict": 0.775, "none": 1.0}}
+{"event": "step", "step": 179, "secs": 46004.1, "update_secs": 2.3, "groups": 8, "groups_used": 1, "reward": 0.8594, "loss": 0.0001, "reward_by_card": {"agree": 1.0, "conflict": 0.8125}}
+{"event": "step", "step": 180, "secs": 46240.9, "update_secs": 2.3, "groups": 8, "groups_used": 1, "reward": 0.7656, "loss": 0.00106, "reward_by_card": {"agree": 1.0, "conflict": 0.625}}
+{"event": "step", "step": 181, "secs": 46550.3, "update_secs": 9.6, "groups": 8, "groups_used": 3, "reward": 0.7969, "loss": -8e-05, "reward_by_card": {"agree": 0.875, "conflict": 0.5, "none": 1.0}}
+{"event": "step", "step": 182, "secs": 46776.6, "update_secs": 4.5, "groups": 8, "groups_used": 2, "reward": 0.8906, "loss": -0.00053, "reward_by_card": {"agree": 1.0, "conflict": 0.8125, "none": 0.9375}}
+{"event": "step", "step": 183, "secs": 46971.9, "update_secs": 2.3, "groups": 8, "groups_used": 1, "reward": 0.8281, "loss": 0.00103, "reward_by_card": {"conflict": 0.8036, "none": 1.0}}
+{"event": "step", "step": 184, "secs": 47149.4, "update_secs": 1.9, "groups": 8, "groups_used": 1, "reward": 0.8594, "loss": -0.00032, "reward_by_card": {"agree": 1.0, "conflict": 0.6667, "none": 0.9375}}
+{"event": "step", "step": 185, "secs": 47377.0, "update_secs": 1.9, "groups": 8, "groups_used": 1, "reward": 0.8281, "loss": 0.00045, "reward_by_card": {"agree": 1.0, "conflict": 0.6667, "none": 0.875}}
+{"event": "step", "step": 186, "secs": 47609.8, "update_secs": 2.3, "groups": 8, "groups_used": 1, "reward": 0.8594, "loss": -0.00068, "reward_by_card": {"agree": 1.0, "conflict": 1.0, "none": 0.625}}
+{"event": "step", "step": 187, "secs": 47839.5, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 0.6667, "conflict": 0.5, "none": 1.0}}
+{"event": "step", "step": 188, "secs": 48098.0, "update_secs": 7.1, "groups": 8, "groups_used": 2, "reward": 0.6719, "loss": 0.00024, "reward_by_card": {"agree": 0.9167, "conflict": 0.5417, "none": 0.5}}
+{"event": "step", "step": 189, "secs": 48420.3, "update_secs": 2.0, "groups": 8, "groups_used": 1, "reward": 0.8594, "loss": 0.00102, "reward_by_card": {"agree": 1.0, "conflict": 0.8, "none": 0.9375}}
+{"event": "step", "step": 190, "secs": 48674.7, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.6, "none": 0.5}}
+{"event": "step", "step": 191, "secs": 48974.7, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 0.6, "conflict": 0.6667}}
+{"event": "step", "step": 192, "secs": 49218.9, "update_secs": 1.8, "groups": 8, "groups_used": 1, "reward": 0.4844, "loss": -0.0, "reward_by_card": {"agree": 0.0, "conflict": 0.5, "none": 0.875}}
+{"event": "step", "step": 193, "secs": 49487.2, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 1.0, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 1.0, "none": 1.0}}
+{"event": "step", "step": 194, "secs": 49679.2, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.875, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 1.0, "none": 0.5}}
+{"event": "step", "step": 195, "secs": 49972.2, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.75, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.6667, "none": 1.0}}
+{"event": "step", "step": 196, "secs": 50170.5, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.625, "loss": null, "reward_by_card": {"agree": 0.5, "conflict": 0.6667, "none": 0.6667}}
+{"event": "step", "step": 197, "secs": 50388.8, "update_secs": 2.9, "groups": 8, "groups_used": 1, "reward": 0.7344, "loss": 0.00062, "reward_by_card": {"agree": 0.6667, "conflict": 0.7188, "none": 1.0}}
+{"event": "step", "step": 198, "secs": 50678.0, "update_secs": 3.0, "groups": 8, "groups_used": 1, "reward": 0.7188, "loss": -0.00081, "reward_by_card": {"agree": 0.875, "conflict": 0.6667}}
+{"event": "step", "step": 199, "secs": 50867.7, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.875, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.8333}}
+{"event": "step", "step": 200, "secs": 51159.3, "update_secs": 0.0, "groups": 8, "groups_used": 0, "reward": 0.5, "loss": null, "reward_by_card": {"agree": 1.0, "conflict": 0.3333, "none": 1.0}, "val_reward": 0.6786, "val_by_card": {"agree": 0.875, "conflict": 0.5821, "none": 0.6923}, "best": true}

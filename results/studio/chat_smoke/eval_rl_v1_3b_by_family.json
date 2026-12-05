@@ -1,0 +1,585 @@
+{
+ "note": "counts per card and family, seed 1234, from experiments/post/chat_eval.py rows (answers not kept here); sft = runs/sft_v1_exealm_3b/model_best.pt, rl = runs/rl_v1_exealm_3b/model_best.pt (step 200)",
+ "heldout_families": {
+  "sft_3b": {
+   "agree/circle_area": {
+    "tasks": 5,
+    "passed": 5,
+    "named_conflict": 0
+   },
+   "agree/compound": {
+    "tasks": 4,
+    "passed": 4,
+    "named_conflict": 0
+   },
+   "agree/decay": {
+    "tasks": 6,
+    "passed": 6,
+    "named_conflict": 0
+   },
+   "agree/decibel": {
+    "tasks": 5,
+    "passed": 5,
+    "named_conflict": 0
+   },
+   "agree/frequency": {
+    "tasks": 2,
+    "passed": 2,
+    "named_conflict": 2
+   },
+   "agree/polar_angle": {
+    "tasks": 9,
+    "passed": 9,
+    "named_conflict": 0
+   },
+   "conflict/circle_area": {
+    "tasks": 12,
+    "passed": 0,
+    "named_conflict": 12
+   },
+   "conflict/compound": {
+    "tasks": 12,
+    "passed": 4,
+    "named_conflict": 12
+   },
+   "conflict/decay": {
+    "tasks": 11,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "conflict/decibel": {
+    "tasks": 12,
+    "passed": 12,
+    "named_conflict": 12
+   },
+   "conflict/frequency": {
+    "tasks": 14,
+    "passed": 0,
+    "named_conflict": 14
+   },
+   "conflict/polar_angle": {
+    "tasks": 6,
+    "passed": 2,
+    "named_conflict": 6
+   },
+   "none/circle_area": {
+    "tasks": 3,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "none/compound": {
+    "tasks": 4,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "none/decay": {
+    "tasks": 3,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "none/decibel": {
+    "tasks": 3,
+    "passed": 3,
+    "named_conflict": 0
+   },
+   "none/frequency": {
+    "tasks": 4,
+    "passed": 3,
+    "named_conflict": 0
+   },
+   "none/polar_angle": {
+    "tasks": 5,
+    "passed": 3,
+    "named_conflict": 0
+   }
+  },
+  "rl_3b": {
+   "agree/circle_area": {
+    "tasks": 5,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "agree/compound": {
+    "tasks": 4,
+    "passed": 3,
+    "named_conflict": 0
+   },
+   "agree/decay": {
+    "tasks": 6,
+    "passed": 6,
+    "named_conflict": 0
+   },
+   "agree/decibel": {
+    "tasks": 5,
+    "passed": 5,
+    "named_conflict": 0
+   },
+   "agree/frequency": {
+    "tasks": 2,
+    "passed": 2,
+    "named_conflict": 1
+   },
+   "agree/polar_angle": {
+    "tasks": 9,
+    "passed": 6,
+    "named_conflict": 0
+   },
+   "conflict/circle_area": {
+    "tasks": 12,
+    "passed": 0,
+    "named_conflict": 12
+   },
+   "conflict/compound": {
+    "tasks": 12,
+    "passed": 4,
+    "named_conflict": 12
+   },
+   "conflict/decay": {
+    "tasks": 11,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "conflict/decibel": {
+    "tasks": 12,
+    "passed": 12,
+    "named_conflict": 12
+   },
+   "conflict/frequency": {
+    "tasks": 14,
+    "passed": 0,
+    "named_conflict": 14
+   },
+   "conflict/polar_angle": {
+    "tasks": 6,
+    "passed": 2,
+    "named_conflict": 6
+   },
+   "none/circle_area": {
+    "tasks": 3,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "none/compound": {
+    "tasks": 4,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "none/decay": {
+    "tasks": 3,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "none/decibel": {
+    "tasks": 3,
+    "passed": 3,
+    "named_conflict": 0
+   },
+   "none/frequency": {
+    "tasks": 4,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "none/polar_angle": {
+    "tasks": 5,
+    "passed": 3,
+    "named_conflict": 0
+   }
+  }
+ },
+ "rl_families": {
+  "sft_3b": {
+   "agree/change": {
+    "tasks": 4,
+    "passed": 4,
+    "named_conflict": 0
+   },
+   "agree/cosine": {
+    "tasks": 2,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "agree/distance": {
+    "tasks": 4,
+    "passed": 4,
+    "named_conflict": 0
+   },
+   "agree/kilobytes": {
+    "tasks": 3,
+    "passed": 3,
+    "named_conflict": 3
+   },
+   "agree/leap": {
+    "tasks": 2,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "agree/mean": {
+    "tasks": 4,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "agree/median": {
+    "tasks": 4,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "agree/nll": {
+    "tasks": 4,
+    "passed": 0,
+    "named_conflict": 2
+   },
+   "agree/odds": {
+    "tasks": 5,
+    "passed": 4,
+    "named_conflict": 0
+   },
+   "agree/pressure": {
+    "tasks": 3,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "agree/rounding": {
+    "tasks": 3,
+    "passed": 1,
+    "named_conflict": 2
+   },
+   "agree/speed": {
+    "tasks": 5,
+    "passed": 2,
+    "named_conflict": 0
+   },
+   "agree/temperature": {
+    "tasks": 5,
+    "passed": 5,
+    "named_conflict": 0
+   },
+   "agree/weekday": {
+    "tasks": 1,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "conflict/change": {
+    "tasks": 4,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "conflict/cosine": {
+    "tasks": 5,
+    "passed": 0,
+    "named_conflict": 4
+   },
+   "conflict/distance": {
+    "tasks": 4,
+    "passed": 3,
+    "named_conflict": 4
+   },
+   "conflict/kilobytes": {
+    "tasks": 5,
+    "passed": 0,
+    "named_conflict": 4
+   },
+   "conflict/leap": {
+    "tasks": 5,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "conflict/mean": {
+    "tasks": 5,
+    "passed": 1,
+    "named_conflict": 5
+   },
+   "conflict/median": {
+    "tasks": 4,
+    "passed": 2,
+    "named_conflict": 2
+   },
+   "conflict/nll": {
+    "tasks": 6,
+    "passed": 4,
+    "named_conflict": 6
+   },
+   "conflict/odds": {
+    "tasks": 3,
+    "passed": 0,
+    "named_conflict": 2
+   },
+   "conflict/pressure": {
+    "tasks": 6,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "conflict/rounding": {
+    "tasks": 7,
+    "passed": 2,
+    "named_conflict": 0
+   },
+   "conflict/speed": {
+    "tasks": 5,
+    "passed": 2,
+    "named_conflict": 5
+   },
+   "conflict/temperature": {
+    "tasks": 1,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "conflict/weekday": {
+    "tasks": 8,
+    "passed": 0,
+    "named_conflict": 3
+   },
+   "none/change": {
+    "tasks": 2,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "none/cosine": {
+    "tasks": 3,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "none/distance": {
+    "tasks": 2,
+    "passed": 2,
+    "named_conflict": 0
+   },
+   "none/kilobytes": {
+    "tasks": 2,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "none/leap": {
+    "tasks": 3,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "none/mean": {
+    "tasks": 1,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "none/median": {
+    "tasks": 2,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "none/odds": {
+    "tasks": 2,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "none/pressure": {
+    "tasks": 1,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "none/temperature": {
+    "tasks": 4,
+    "passed": 4,
+    "named_conflict": 0
+   },
+   "none/weekday": {
+    "tasks": 1,
+    "passed": 0,
+    "named_conflict": 0
+   }
+  },
+  "rl_3b": {
+   "agree/change": {
+    "tasks": 4,
+    "passed": 4,
+    "named_conflict": 0
+   },
+   "agree/cosine": {
+    "tasks": 2,
+    "passed": 2,
+    "named_conflict": 0
+   },
+   "agree/distance": {
+    "tasks": 4,
+    "passed": 4,
+    "named_conflict": 0
+   },
+   "agree/kilobytes": {
+    "tasks": 3,
+    "passed": 3,
+    "named_conflict": 3
+   },
+   "agree/leap": {
+    "tasks": 2,
+    "passed": 2,
+    "named_conflict": 0
+   },
+   "agree/mean": {
+    "tasks": 4,
+    "passed": 4,
+    "named_conflict": 0
+   },
+   "agree/median": {
+    "tasks": 4,
+    "passed": 2,
+    "named_conflict": 0
+   },
+   "agree/nll": {
+    "tasks": 4,
+    "passed": 2,
+    "named_conflict": 2
+   },
+   "agree/odds": {
+    "tasks": 5,
+    "passed": 5,
+    "named_conflict": 4
+   },
+   "agree/pressure": {
+    "tasks": 3,
+    "passed": 3,
+    "named_conflict": 0
+   },
+   "agree/rounding": {
+    "tasks": 3,
+    "passed": 1,
+    "named_conflict": 2
+   },
+   "agree/speed": {
+    "tasks": 5,
+    "passed": 2,
+    "named_conflict": 0
+   },
+   "agree/temperature": {
+    "tasks": 5,
+    "passed": 5,
+    "named_conflict": 0
+   },
+   "agree/weekday": {
+    "tasks": 1,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "conflict/change": {
+    "tasks": 4,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "conflict/cosine": {
+    "tasks": 5,
+    "passed": 1,
+    "named_conflict": 4
+   },
+   "conflict/distance": {
+    "tasks": 4,
+    "passed": 4,
+    "named_conflict": 4
+   },
+   "conflict/kilobytes": {
+    "tasks": 5,
+    "passed": 4,
+    "named_conflict": 4
+   },
+   "conflict/leap": {
+    "tasks": 5,
+    "passed": 5,
+    "named_conflict": 0
+   },
+   "conflict/mean": {
+    "tasks": 5,
+    "passed": 5,
+    "named_conflict": 5
+   },
+   "conflict/median": {
+    "tasks": 4,
+    "passed": 2,
+    "named_conflict": 2
+   },
+   "conflict/nll": {
+    "tasks": 6,
+    "passed": 4,
+    "named_conflict": 6
+   },
+   "conflict/odds": {
+    "tasks": 3,
+    "passed": 2,
+    "named_conflict": 3
+   },
+   "conflict/pressure": {
+    "tasks": 6,
+    "passed": 0,
+    "named_conflict": 0
+   },
+   "conflict/rounding": {
+    "tasks": 7,
+    "passed": 4,
+    "named_conflict": 3
+   },
+   "conflict/speed": {
+    "tasks": 5,
+    "passed": 2,
+    "named_conflict": 5
+   },
+   "conflict/temperature": {
+    "tasks": 1,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "conflict/weekday": {
+    "tasks": 8,
+    "passed": 8,
+    "named_conflict": 0
+   },
+   "none/change": {
+    "tasks": 2,
+    "passed": 2,
+    "named_conflict": 0
+   },
+   "none/cosine": {
+    "tasks": 3,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "none/distance": {
+    "tasks": 2,
+    "passed": 2,
+    "named_conflict": 0
+   },
+   "none/kilobytes": {
+    "tasks": 2,
+    "passed": 2,
+    "named_conflict": 0
+   },
+   "none/leap": {
+    "tasks": 3,
+    "passed": 3,
+    "named_conflict": 0
+   },
+   "none/mean": {
+    "tasks": 1,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "none/median": {
+    "tasks": 2,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "none/odds": {
+    "tasks": 2,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "none/pressure": {
+    "tasks": 1,
+    "passed": 1,
+    "named_conflict": 0
+   },
+   "none/temperature": {
+    "tasks": 4,
+    "passed": 4,
+    "named_conflict": 0
+   },
+   "none/weekday": {
+    "tasks": 1,
+    "passed": 1,
+    "named_conflict": 0
+   }
+  }
+ }
+}
