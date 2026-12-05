@@ -1,0 +1,14 @@
+{
+ "read": 128575,
+ "kept": 3000,
+ "dropped": {},
+ "name": "oasst2",
+ "repo": "OpenAssistant/oasst2",
+ "config": "default",
+ "split": "train",
+ "kind": "chat",
+ "license": "apache-2.0",
+ "status": "use",
+ "url": "https://huggingface.co/datasets/OpenAssistant/oasst2",
+ "file": "../data/oasst2.jsonl.gz"
+}

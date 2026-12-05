@@ -1,0 +1,7 @@
+{"event": "start", "model": "tonn", "params": 95101264, "device": "mps", "processes": 1, "conversations": 6314, "val_conversations": 180, "skipped_lines": 0, "dropped_after_cut": 6, "vocab_size": 32832, "pack": 1, "max_len": 1024, "seq": 512, "batch": 8, "accum": 2, "val_loss": 3.1089}
+{"event": "eval", "step": 10, "train_loss": 3.0787, "val_loss": 2.8089, "val_bits_per_token": 4.0523, "lr": 0.0001, "secs": 14.3, "tokens_per_sec": 11423, "row_fill": 0.971}
+{"event": "eval", "step": 20, "train_loss": 2.9502, "val_loss": 2.7069, "val_bits_per_token": 3.9053, "lr": 0.0001, "secs": 28.1, "tokens_per_sec": 11838, "row_fill": 0.971}
+{"event": "eval", "step": 30, "train_loss": 2.7588, "val_loss": 2.6585, "val_bits_per_token": 3.8354, "lr": 0.0001, "secs": 42.0, "tokens_per_sec": 11844, "row_fill": 0.971}
+{"event": "eval", "step": 40, "train_loss": 2.7834, "val_loss": 2.6267, "val_bits_per_token": 3.7895, "lr": 7.3e-05, "secs": 55.8, "tokens_per_sec": 11857, "row_fill": 0.98}
+{"event": "eval", "step": 50, "train_loss": 2.6662, "val_loss": 2.6015, "val_bits_per_token": 3.7532, "lr": 4.3e-05, "secs": 69.6, "tokens_per_sec": 11840, "row_fill": 0.971}
+{"event": "eval", "step": 60, "train_loss": 2.6254, "val_loss": 2.591, "val_bits_per_token": 3.738, "lr": 1.3e-05, "secs": 83.4, "tokens_per_sec": 11835, "row_fill": 0.948}

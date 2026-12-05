@@ -1,0 +1,16 @@
+{
+ "read": 503,
+ "kept": 2000,
+ "dropped": {
+  "held-out topic": 48
+ },
+ "name": "library-v2",
+ "repo": "exea-labs/exealm-library",
+ "config": "v2/written",
+ "split": "train",
+ "kind": "research",
+ "license": "MIT (DeepSeek-V4-Flash output); see the library card",
+ "status": "use",
+ "url": "https://huggingface.co/datasets/exea-labs/exealm-library",
+ "file": "../data/library-v2.jsonl.gz"
+}

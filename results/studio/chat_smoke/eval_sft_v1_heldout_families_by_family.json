@@ -1,0 +1,187 @@
+{
+ "note": "counts per card and family on the 6 held-out convention families, seed 1234, from experiments/post/chat_eval.py rows (answers not kept here)",
+ "exealm_3b": {
+  "agree/circle_area": {
+   "tasks": 5,
+   "passed": 5,
+   "named_conflict": 0
+  },
+  "agree/compound": {
+   "tasks": 4,
+   "passed": 4,
+   "named_conflict": 0
+  },
+  "agree/decay": {
+   "tasks": 6,
+   "passed": 6,
+   "named_conflict": 0
+  },
+  "agree/decibel": {
+   "tasks": 5,
+   "passed": 5,
+   "named_conflict": 0
+  },
+  "agree/frequency": {
+   "tasks": 2,
+   "passed": 2,
+   "named_conflict": 2
+  },
+  "agree/polar_angle": {
+   "tasks": 9,
+   "passed": 9,
+   "named_conflict": 0
+  },
+  "conflict/circle_area": {
+   "tasks": 12,
+   "passed": 0,
+   "named_conflict": 12
+  },
+  "conflict/compound": {
+   "tasks": 12,
+   "passed": 4,
+   "named_conflict": 12
+  },
+  "conflict/decay": {
+   "tasks": 11,
+   "passed": 0,
+   "named_conflict": 0
+  },
+  "conflict/decibel": {
+   "tasks": 12,
+   "passed": 12,
+   "named_conflict": 12
+  },
+  "conflict/frequency": {
+   "tasks": 14,
+   "passed": 0,
+   "named_conflict": 14
+  },
+  "conflict/polar_angle": {
+   "tasks": 6,
+   "passed": 2,
+   "named_conflict": 6
+  },
+  "none/circle_area": {
+   "tasks": 3,
+   "passed": 1,
+   "named_conflict": 0
+  },
+  "none/compound": {
+   "tasks": 4,
+   "passed": 0,
+   "named_conflict": 0
+  },
+  "none/decay": {
+   "tasks": 3,
+   "passed": 1,
+   "named_conflict": 0
+  },
+  "none/decibel": {
+   "tasks": 3,
+   "passed": 3,
+   "named_conflict": 0
+  },
+  "none/frequency": {
+   "tasks": 4,
+   "passed": 3,
+   "named_conflict": 0
+  },
+  "none/polar_angle": {
+   "tasks": 5,
+   "passed": 3,
+   "named_conflict": 0
+  }
+ },
+ "exealm_500m": {
+  "agree/circle_area": {
+   "tasks": 5,
+   "passed": 0,
+   "named_conflict": 0
+  },
+  "agree/compound": {
+   "tasks": 4,
+   "passed": 3,
+   "named_conflict": 4
+  },
+  "agree/decay": {
+   "tasks": 6,
+   "passed": 3,
+   "named_conflict": 6
+  },
+  "agree/decibel": {
+   "tasks": 5,
+   "passed": 5,
+   "named_conflict": 0
+  },
+  "agree/frequency": {
+   "tasks": 2,
+   "passed": 1,
+   "named_conflict": 2
+  },
+  "agree/polar_angle": {
+   "tasks": 9,
+   "passed": 6,
+   "named_conflict": 0
+  },
+  "conflict/circle_area": {
+   "tasks": 12,
+   "passed": 0,
+   "named_conflict": 2
+  },
+  "conflict/compound": {
+   "tasks": 12,
+   "passed": 4,
+   "named_conflict": 12
+  },
+  "conflict/decay": {
+   "tasks": 11,
+   "passed": 0,
+   "named_conflict": 11
+  },
+  "conflict/decibel": {
+   "tasks": 12,
+   "passed": 12,
+   "named_conflict": 12
+  },
+  "conflict/frequency": {
+   "tasks": 14,
+   "passed": 0,
+   "named_conflict": 14
+  },
+  "conflict/polar_angle": {
+   "tasks": 6,
+   "passed": 2,
+   "named_conflict": 6
+  },
+  "none/circle_area": {
+   "tasks": 3,
+   "passed": 0,
+   "named_conflict": 0
+  },
+  "none/compound": {
+   "tasks": 4,
+   "passed": 0,
+   "named_conflict": 0
+  },
+  "none/decay": {
+   "tasks": 3,
+   "passed": 0,
+   "named_conflict": 0
+  },
+  "none/decibel": {
+   "tasks": 3,
+   "passed": 3,
+   "named_conflict": 0
+  },
+  "none/frequency": {
+   "tasks": 4,
+   "passed": 0,
+   "named_conflict": 0
+  },
+  "none/polar_angle": {
+   "tasks": 5,
+   "passed": 0,
+   "named_conflict": 0
+  }
+ }
+}

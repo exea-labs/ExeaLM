@@ -1,0 +1,3 @@
+{"event": "start", "mode": "grpo", "model": "tonn", "params": 95101264, "tasks": 1496, "val_tasks": 4, "skipped_lines": 0, "val_reward": 0.0}
+{"event": "step", "step": 1, "secs": 4.3, "groups": 2, "groups_used": 0, "reward": 0.0, "loss": null}
+{"event": "step", "step": 2, "secs": 9.7, "groups": 2, "groups_used": 0, "reward": 0.0, "loss": null, "val_reward": 0.0}

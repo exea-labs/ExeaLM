@@ -1,0 +1,63 @@
+{
+ "train": 119140,
+ "heldout": 2395,
+ "sources": {
+  "exea-labs/exealm-library": {
+   "license": "MIT (DeepSeek-V4-Flash output); see the library card",
+   "url": "https://huggingface.co/datasets/exea-labs/exealm-library",
+   "train": 35391,
+   "heldout": 745
+  },
+  "bigcode/self-oss-instruct-sc2-exec-filter-50k": {
+   "license": "odc-by",
+   "url": "https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k",
+   "train": 34277,
+   "heldout": 702
+  },
+  "OpenAssistant/oasst2": {
+   "license": "apache-2.0",
+   "url": "https://huggingface.co/datasets/OpenAssistant/oasst2",
+   "train": 12929,
+   "heldout": 228
+  },
+  "allenai/SciRIFF": {
+   "license": "odc-by",
+   "url": "https://huggingface.co/datasets/allenai/SciRIFF",
+   "train": 8774,
+   "heldout": 203
+  },
+  "databricks/databricks-dolly-15k": {
+   "license": "cc-by-sa-3.0",
+   "url": "https://huggingface.co/datasets/databricks/databricks-dolly-15k",
+   "train": 7348,
+   "heldout": 163
+  },
+  "exealm:conventions-v1": {
+   "license": "Apache-2.0",
+   "url": "https://github.com/exea-labs/ExeaLM/blob/nairr/exealm/data/conventions.py",
+   "train": 7822,
+   "heldout": 89
+  },
+  "allenai/qasper": {
+   "license": "cc-by-4.0",
+   "url": "https://huggingface.co/datasets/allenai/qasper",
+   "train": 2203,
+   "heldout": 35
+  },
+  "nvidia/OpenScience": {
+   "license": "cc-by-4.0",
+   "url": "https://huggingface.co/datasets/nvidia/OpenScience",
+   "train": 7410,
+   "heldout": 162
+  },
+  "bigcode/commitpackft": {
+   "license": "mit",
+   "url": "https://huggingface.co/datasets/bigcode/commitpackft",
+   "train": 2986,
+   "heldout": 68
+  }
+ },
+ "share_alike_sources": [
+  "databricks/databricks-dolly-15k"
+ ]
+}

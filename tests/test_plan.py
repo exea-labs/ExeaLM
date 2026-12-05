@@ -70,7 +70,7 @@ def test_the_table_fits_the_allocation_and_is_the_one_in_the_budget_document():
     assert "ExeaLM at 9B on 1T tokens" in text and "about 190,8" in text           # the price of the 9B run
     reserve = int(text.split("**Reserve of the 2,000** | | | | | | **")[1].split("**")[0].replace(",", ""))
     assert 50 < reserve < 400
-    budget = open(os.path.join(ROOT, "docs", "budget.md")).read()
+    budget = open(os.path.join(ROOT, "docs", "budget.md"), encoding="utf-8").read()
     for line in text.splitlines():
         if line.startswith("|"):
             assert line in budget, f"docs/budget.md is missing this line of plan.py's table:\n{line}"
@@ -225,6 +225,8 @@ def test_the_runner_picks_learning_rates_and_submits_every_phase(tmp_path):
         plan.main(["--run", "exealm_3b_4.1x_s0", "--lr", "auto", "--lr_file", str(out)])
     assert printed(["--list", "3B"]).split() == ["exealm_3b_4.1x_s0", "qwen_3b_4.1x_s0"]
     assert len(printed(["--list", "curve"]).split()) == 24
+    if os.name == "nt":                                                  # go.sh needs a real bash, which the
+        return                                                           # Windows runner lacks (WSL, no distro)
     go = os.path.join(ROOT, "experiments", "expanse", "go.sh")
     env = dict(os.environ, DRY="1")
     lr = subprocess.run(["bash", go, "lr"], capture_output=True, text=True, env=env, cwd=ROOT).stdout

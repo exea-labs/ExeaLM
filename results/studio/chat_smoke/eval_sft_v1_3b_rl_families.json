@@ -1,0 +1,24 @@
+{
+ "ckpt": "../runs/sft_v1_exealm_3b/model_best.pt",
+ "seed": 1234,
+ "window": 512,
+ "max_new_tokens": 256,
+ "conventions_rl_families": {
+  "agree": {
+   "tasks": 49,
+   "passed": 0.4898,
+   "named_conflict": 0.1429
+  },
+  "conflict": {
+   "tasks": 68,
+   "passed": 0.2206,
+   "named_conflict": 0.5147
+  },
+  "none": {
+   "tasks": 23,
+   "passed": 0.4348,
+   "named_conflict": 0.0
+  }
+ },
+ "secs": 572.4
+}

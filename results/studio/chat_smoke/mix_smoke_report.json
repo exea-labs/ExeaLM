@@ -1,0 +1,25 @@
+{
+ "train": 6320,
+ "heldout": 180,
+ "sources": {
+  "OpenAssistant/oasst2": {
+   "license": "apache-2.0",
+   "url": "https://huggingface.co/datasets/OpenAssistant/oasst2",
+   "train": 2920,
+   "heldout": 80
+  },
+  "exealm:conventions-v1": {
+   "license": "Apache-2.0",
+   "url": "https://github.com/exea-labs/ExeaLM/blob/nairr/exealm/data/conventions.py",
+   "train": 1454,
+   "heldout": 46
+  },
+  "exea-labs/exealm-library": {
+   "license": "MIT (DeepSeek-V4-Flash output); see the library card",
+   "url": "https://huggingface.co/datasets/exea-labs/exealm-library",
+   "train": 1946,
+   "heldout": 54
+  }
+ },
+ "share_alike_sources": []
+}

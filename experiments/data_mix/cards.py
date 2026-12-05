@@ -262,8 +262,8 @@ def decontam_section(cfg, paths, bs):
     if top:
         out += ["", "The benchmark windows that matched most often (in documents of all buckets):", "",
                 "| Benchmark | Window | Documents |", "|---|---|---|"]
-        out += [f"| {w['benchmark']} | `{json.dumps(w['window'], ensure_ascii=False)[1:-1].replace('|', '\\|')}` "
-                f"| {w['documents']} |" for w in top]
+        cell = lambda w: json.dumps(w["window"], ensure_ascii=False)[1:-1].replace("|", "\\|")   # no backslash
+        out += [f"| {w['benchmark']} | `{cell(w)}` | {w['documents']} |" for w in top]     # in f-strings: 3.11
     shares = {k: v["share_dropped"] for k, v in dec.get("buckets", {}).items() if k in names and v["share_dropped"]}
     if shares:
         out += ["", "Share of selected documents dropped: " + ", ".join(f"`{k}` {v * 100:.2f}%" for k, v in shares.items())

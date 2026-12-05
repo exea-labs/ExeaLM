@@ -16,9 +16,14 @@ Data: one task per line of a .jsonl or .jsonl.gz file (exealm/data/post.py write
 `reward` names a function in REWARDS (default "math"):
     math    the last \\boxed{...} of the answer, or else its last number, equals `answer`
     exact   the answer, stripped, equals `answer`
-    code    `answer` holds test code; the first Python block of the answer runs with it and must exit cleanly.
-            This RUNS MODEL-WRITTEN CODE. It is refused unless you pass --allow_code_exec, and you should only
-            pass that inside a container or a throwaway VM.
+    code    `answer` holds test code; the first Python block of the answer runs with it and must exit cleanly
+    tests   the same, scored as the share of the `assert` statements that pass (exealm/data/conventions.py's tasks)
+    f1      token F1 of the answer's first line against `answer` (short research answers)
+            code and tests RUN MODEL-WRITTEN CODE, in the sandbox of exealm/agent/sandbox.py where the machine has one.
+            They are refused unless you pass --allow_code_exec.
+
+exealm/train/rl.py is the next version of this loop: the stream sampler, micro-batches, groups with equal rewards
+skipped, no reference copy at --beta 0, rejection sampling, and rollouts with tools.
 
 One step: pick --prompts tasks, sample --group answers for each (one generate call per task, so every row of a call
 has the same prompt and no padding), score them, then take --epochs optimizer steps on those rows. A frozen copy of
@@ -34,8 +39,6 @@ import copy
 import gzip
 import json
 import os
-import subprocess
-import sys
 import tempfile
 import time
 import re
@@ -113,30 +116,87 @@ def reward_exact(completion, answer):
     return float(completion.strip() == str(answer).strip())
 
 
-def reward_code(completion, tests, timeout=5.0):
-    """1 if the first Python block of the completion (or all of it), followed by `tests`, runs and exits with 0.
-    Runs in its own process and an empty folder, isolated from the environment (-I), with a time limit and, on
-    POSIX, a memory limit. That is not a sandbox: run it only in a container or a throwaway VM."""
+def code_block(completion):
+    """The first Python block of a completion (```python ... ```), or all of it."""
     m = re.search(r"```(?:python|py)?\n(.*?)```", completion, re.S)
-    code = (m.group(1) if m else completion) + "\n\n" + tests + "\n"
+    return m.group(1) if m else completion
 
-    def limits():
-        import resource
-        resource.setrlimit(resource.RLIMIT_CPU, (int(timeout) + 1, int(timeout) + 1))
-        try:
-            resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))
-        except (ValueError, OSError):
-            pass                                           # macOS refuses address-space limits
+
+def _run(code, timeout):
+    """Run code in the sandbox (exealm/agent/sandbox.py) in a fresh empty folder. Where this machine has no sandbox,
+    it falls back to the old isolation (python -I, an empty folder, no environment, limits): callers reach here only
+    with --allow_code_exec, which is meant for a container or a throwaway VM."""
+    from ..agent.sandbox import run_python
     with tempfile.TemporaryDirectory() as d:
-        try:
-            r = subprocess.run([sys.executable, "-I", "-c", code], cwd=d, capture_output=True, timeout=timeout,
-                               preexec_fn=limits if os.name == "posix" else None, env={})
-        except subprocess.TimeoutExpired:
-            return 0.0
-    return float(r.returncode == 0)
+        return run_python(code, d, timeout=timeout, allow_unsandboxed=True)
 
 
-REWARDS = dict(math=reward_math, exact=reward_exact, code=reward_code)
+def reward_code(completion, tests, timeout=5.0):
+    """1 if the first Python block of the completion (or all of it), followed by `tests`, runs and exits with 0."""
+    return float(_run(code_block(completion) + "\n\n" + tests + "\n", timeout)["status"] == "ok")
+
+
+TESTS_MARK = "__EXEALM_TESTS__"
+
+
+def split_tests(tests):
+    """Test code as separate checks: each top-level `assert` statement, with the lines after it up to the next one,
+    is one; anything before the first assert is setup shared by all."""
+    setup, checks = [], []
+    for line in tests.split("\n"):
+        if line.startswith("assert"):
+            checks.append(line)
+        elif checks:                                       # continues the check above it (or sets up the next)
+            checks[-1] += "\n" + line
+        else:
+            setup.append(line)
+    return "\n".join(setup), [c for c in checks if c.strip()]
+
+
+def reward_tests(completion, tests, timeout=10.0, partial=True):
+    """The share of the tests the completion's code passes (each `assert` run on its own, so one failure does not
+    hide the rest), run in the sandbox as SciCode's runner runs a step (experiments/synth/scicode.py: run_one).
+    partial False: 1 only if all pass. 0 if the code does not run or the time runs out."""
+    setup, checks = split_tests(tests)
+    if not checks:
+        return reward_code(completion, tests, timeout)
+    harness = (code_block(completion) + "\n\n" + setup + "\n\n_checks = " + repr(checks) + "\n_passed = 0\n"
+               "for _c in _checks:\n    try:\n        exec(_c, globals())\n        _passed += 1\n"
+               "    except Exception:\n        pass\n"
+               f"print({TESTS_MARK!r}, _passed, len(_checks))\n")
+    r = _run(harness, timeout)
+    m = re.search(TESTS_MARK + r" (\d+) (\d+)", r["stdout"])
+    if r["status"] != "ok" or not m:
+        return 0.0
+    passed, total = int(m.group(1)), int(m.group(2))
+    return passed / total if partial else float(passed == total)
+
+
+def _norm_words(text):
+    """SQuAD's answer normalization: lower case, no punctuation, no articles, single spaces."""
+    import string
+    text = "".join(ch for ch in str(text).lower() if ch not in set(string.punctuation))
+    return re.sub(r"\b(a|an|the)\b", " ", text).split()
+
+
+def reward_f1(completion, answer):
+    """Token F1 between the completion's first line and the reference answer, after SQuAD's normalization: for short
+    research answers, where exact match is too strict. Several references may be given, separated by \" || \"."""
+    from collections import Counter
+    pred = _norm_words(completion.strip().split("\n")[0])
+    best = 0.0
+    for ref in str(answer).split(" || "):
+        gold = _norm_words(ref)
+        common = sum((Counter(pred) & Counter(gold)).values())
+        if not pred or not gold or not common:
+            continue
+        p, r = common / len(pred), common / len(gold)
+        best = max(best, 2 * p * r / (p + r))
+    return best
+
+
+REWARDS = dict(math=reward_math, exact=reward_exact, code=reward_code, tests=reward_tests, f1=reward_f1)
+CODE_REWARDS = ("code", "tests")
 
 
 def load_tasks(path):
@@ -238,15 +298,14 @@ def main(argv=None):
     tok = load(a.tokenizer)
     ck = torch.load(a.ckpt, map_location="cpu", weights_only=False)
     model = build_model(ck)
-    if tok.get_vocab_size() != model.cfg.vocab_size:
-        raise ValueError(f"the tokenizer has {tok.get_vocab_size()} tokens but the checkpoint was trained with "
-                         f"{model.cfg.vocab_size}")
+    from ..chat_format import tokenizer_for
+    tok = tokenizer_for(tok, model.cfg.vocab_size)        # a chat checkpoint from sft.py: the chat tokens added
     for t in ("<|im_start|>", "<|im_end|>", "<|pad|>", *ROLE.values()):
         if tok.token_to_id(t) is None:
             raise ValueError(f"the tokenizer has no {t} token (train it with exealm.data.tokenizer)")
     pad = tok.token_to_id("<|pad|>")
     tasks, skipped = load_tasks(a.data)
-    if any(t[2] == "code" for t in tasks) and not a.allow_code_exec:
+    if any(t[2] in CODE_REWARDS for t in tasks) and not a.allow_code_exec:
         raise ValueError("these tasks use the \"code\" reward, which runs model-written code: pass --allow_code_exec, "
                          "inside a container or a throwaway VM only")
     if a.val:

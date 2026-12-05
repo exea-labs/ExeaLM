@@ -5,6 +5,13 @@ human tier and DeepSeek-V4-Flash entries, searched in two tiers: [library.md](li
 streams with windows alone (decisions.md, 26 November, 7 p.m.), and distillation into the weights found no gain at 0.1B
 (results/expanse/README.md, section 22). Read it with those changes in mind.
 
+Code since (1 December): the chat format with tool calls, the SFT data builder with licenses per row and
+convention-conflict tasks, `sft.py` with packing, windows, `--accum` and several GPUs, a stream decoder that keeps
+the state across turns, the chat command line and server, the agent harness with a sandbox, and RL scaffolding
+(`rl.py`: test and F1 rewards, GRPO and rejection sampling, tool rollouts). What each does, how to run it and what is
+still missing: [chat_and_agents.md](chat_and_agents.md). Items 2, 5, 7 and 8 of Section 5.4 are in it at small scale;
+the tables below still describe the code as of 26 November.
+
 Design, 26 November 2026. Nothing here has run unless it cites a section of
 [results/expanse/README.md](../results/expanse/README.md) (written "§N" below). Each stage names the code that exists
 (file and function) and says what is missing. This document changes no training code and launches no job.

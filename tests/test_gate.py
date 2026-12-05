@@ -11,7 +11,10 @@ from exealm import ExeaLM, get_config
 from test_streaming import CORE, every_type
 from test_text_rag import CharTok
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "experiments", "gate"))
+GATE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "experiments", "gate"))
+sys.path.insert(0, GATE)
+if os.path.dirname(os.path.abspath(getattr(sys.modules.get("gate"), "__file__", "") or "")) != GATE:
+    sys.modules.pop("gate", None)                  # experiments/reason/gate.py has the same module name
 import gate as G  # noqa: E402
 
 
