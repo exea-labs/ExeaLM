@@ -497,3 +497,92 @@ held-out answers. The checkpoint after SFT stays the one to use for chat. Three 
 - A KL term to the SFT model (`--beta`). A second 3B copy fits easily on the Studio.
 - Skipping groups where every sample passed or every sample failed, and drawing new tasks until 8 groups have mixed
   rewards.
+
+## 12. A study of the lost answers: no KL term, or moving scales? (prepared, not run)
+
+RL can change held-out answers in two ways that this study separates. Nothing held the 3B near its SFT weights
+(`--beta 0`). And TONN's running scales (`scale` in `exealm/model/tonn.py`) moved at every forward pass of an update,
+outside the gradient; `--freeze_scales 1` stops that. Whether either cost the 3B its 13 answers is not known.
+
+**First, a test without training.** Swap only the running scales between the 3B's two checkpoints, both ways, and
+evaluate each on the held-out families:
+
+```bash
+python experiments/post/rl_study.py swap --ckpt runs/sft_v1_exealm_3b/model_best.pt \
+    --scales_from runs/rl_v1_exealm_3b/model_best.pt --out runs/sft_3b_with_rl_scales
+python experiments/post/rl_study.py swap --ckpt runs/rl_v1_exealm_3b/model_best.pt \
+    --scales_from runs/sft_v1_exealm_3b/model_best.pt --out runs/rl_3b_with_sft_scales
+python experiments/post/chat_eval.py --ckpt runs/sft_3b_with_rl_scales --conventions 0 \
+    --out runs/sft_3b_with_rl_scales/eval.json --rows_out runs/sft_3b_with_rl_scales/eval_rows.jsonl    # and the other
+```
+
+After SFT the 3B passes 31 of 31 with an agreeing card and 11 of 22 with none; after RL, 22 and 7. If the SFT weights
+with RL's scales fall towards 22 and 7, the moved scales alone can break those answers. If the RL weights with the SFT
+scales come back towards 31 and 11, the answers are lost only with the moved scales. If neither count changes, the
+scales are an unlikely cause. This is evidence, not proof: RL's weights were trained while the scales moved, so a
+swapped pair never existed in training. Each eval is 120 tasks, about 8 minutes at the 4 seconds a task of Section
+11's first eval.
+
+**Design of the study.** `experiments/post/rl_study.py` crosses `--beta` 0, 0.04, 0.4 with `--freeze_scales` 0, 1 and
+two seeds: 12 runs from one SFT checkpoint, everything else as in the 3B run. `run` prints the commands, `run --go`
+runs or resumes them, and `compare` pairs each arm with the start task by task: answers lost and gained by family and
+card, on the held-out, trained and RL families, each seed on its own line. Each arm is judged at its last step.
+
+**Why these betas.** In `grpo_loss` the KL term's gradient on a token's log-probability is beta x (1 - p_start / p_new).
+On a token RL made more likely it is therefore never more than beta. The reward's part at the start of an update is
+0.35 to 2.47 for a right answer in a group of 8 (7 of 8 right, or 1 of 8). So 0.04, the default of
+`exealm/train/grpo.py`, pulls a raised token back almost 9 times more weakly than even the reward's weakest push; 0.4
+can match that push. On tokens RL made much less likely the term is stronger (0.26 at beta 0.04 when the
+log-probability fell by 2).
+
+**How to read it** (held-out answers lost, both seeds agreeing):
+
+| Outcome | What it supports |
+|---|---|
+| Beta 0 with moving scales loses almost nothing | No loss to explain at this size: no conclusion about either cause |
+| At beta 0, frozen scales lose clearly fewer | The moving scales |
+| At beta 0, frozen scales lose more | Not the moving scales: freezing them costs answers |
+| With frozen scales, fewer are lost as beta grows | The missing KL term |
+| Beta helps only with moving scales | The moving scales: the KL term repairs what they changed |
+| Each helps alone, and both together help most | Both |
+| All six settings lose about the same | Not the moving scales. No conclusion about KL: a stronger term could still help |
+
+- Read the gains on the RL families beside the losses. An arm that loses less because it learned less (fewer gains, or
+  fewer updates) says nothing about the cause.
+- Two seeds may not separate small effects. The gap between two seeds of one setting is the noise: a difference
+  between settings that is not larger than that gap, in both seeds, is not a finding.
+- The KL term is computed only on the sampled answers of groups with mixed rewards, never on held-out prompts. If beta
+  does not help, that says nothing about a stronger term or another way of staying near the SFT model.
+- Freezing the scales changes the gradient too, not only the drift: with frozen scales the GRPO ratio starts at 1,
+  while moving scales shift it from the second loss pass or window of an update on.
+- With moving scales, the number of loss passes sets how far they move, so `--micro` matters. The 3B run's value is not
+  recorded here; the script uses 8 for every arm. Set it to the 3B run's with `--rl_args`.
+
+**The 0.5B is too weak a place to ask.** The 120 held-out tasks are only 33 distinct prompts with new test inputs, and
+a greedy answer depends only on the prompt. So answers are lost a prompt at a time (inferred from the counts per
+family and card in `results/studio/chat_smoke/` and a replay of the task draw; the answers themselves are not kept):
+
+| | held-out tasks passed after SFT | distinct prompts behind them |
+|---|---|---|
+| 3B | 60 of 120 | 20 of 33 |
+| 3B, the answers RL lost | 13 | 5 |
+| 0.5B | 39 of 120 | 11 of 33, of which 5 are decibels (20 tasks), where the 3B lost nothing |
+
+The 0.5B fails all 5 prompts that the 3B lost, so it cannot repeat those losses. At most 11 prompts can be lost, and
+one prompt moves the count by 1 to 9 tasks. Only a large effect would show. Three things would fix this:
+
+- **Ask at 3B**, where the loss happened. The four corners (`--betas 0 0.4 --seeds 0`) come first; one seed is a
+  first look, not an answer.
+- **More held-out prompts**: many new evaluation-only families or phrasings that the start answers correctly. More
+  tasks from the same six families only repeat the same prompts.
+- **A graded measure** beside pass or fail: the log-probability, after RL, of the start's own answer to each held-out
+  prompt. It moves before an answer breaks, and every prompt counts, not only those the start passes.
+
+If the 0.5B is run anyway, run the two arms at beta 0 with moving scales first (the script puts them first) and stop if
+they lose almost nothing.
+
+**Time, estimated, not measured.** On the Studio the 0.5B should take 3.5 to 7.5 hours an arm, so about 2 to 4 days for
+12 arms one after another, and 24 GB of checkpoints. This assumes that sampling is 2 to 4.5 times faster than the 3B's
+4 minutes a step (SFT was 4.5 times faster, but the sandbox runs do not speed up), 2 to 3 seconds a greedy eval task as
+in Section 10, 5 validation evals of 112 tasks and a final eval of 500. At the 3B run's 15 hours an arm, eval included,
+the four corners at 3B take about 2.5 days and all 12 arms about 7.5. Time two steps before starting.
