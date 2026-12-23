@@ -257,6 +257,18 @@ python -m exealm.train.rl ... --mode rs --rs_min 1.0      # rejection sampling: 
 - **Loop** (`exealm/train/rl.py`): sampling with the stream decoder (the prompt read once and forked into the group);
   groups whose rewards are all equal are skipped (zero advantage); `--micro` rows per loss pass, weighted so the step
   equals one pass; no reference copy at `--beta 0`; log-probs read in windows as the samples were drawn.
+- **Drawing until enough groups are mixed** (`--mixed_groups N`, off by default). A step whose groups all have equal
+  rewards changes nothing. With `--mixed_groups N` a step draws its `--prompts` tasks as before, then further distinct
+  ones, one at a time, until N groups have mixed rewards or `--max_prompts` tasks (32 by default) are drawn. In the log
+  `groups` is the number of tasks drawn and `groups_used` the number with mixed rewards. `reward` and
+  `reward_by_card` cover every task drawn, not only the mixed ones. Because drawing stops at a mixed group, one step's
+  mean still leans towards those, so weight steps by `groups` when averaging over a run. `--mode rs` refuses the flag:
+  it trains on every sample that passes, mixed group or not. The flag also needs `--skip_equal 1` and a `--group` of at
+  least 2. The cost is sampling time. In the 3B run of Section 11, 70 of 200 steps made no update. Estimated from its
+  log, if the share of mixed groups stays as in that run, a target of 1 would leave about 5 such steps for about 38%
+  more sampling (5 hours); a target of 8 would need about four times the sampling and still fall short in most steps.
+  A target of 1 also means about 50% more updates at the same learning rate (about 195 instead of 130), about two
+  thirds of the extra ones in the second half of the run, so compare runs at equal numbers of updates, not steps.
 - **Tool rollouts.** Tasks with `"tools"` are rolled out by the agent loop. Only the tokens the model sampled are
   trained on (`ModelBackend.sampled`); tool results are read, not trained.
 - **The convention tasks as RL.** The card disagrees with the statement and the tests check the statement, so the
@@ -495,5 +507,5 @@ held-out answers. The checkpoint after SFT stays the one to use for chat. Three 
 
 - Conflict tasks with many more families and phrasings, so the behaviour cannot be learned one prompt at a time.
 - A KL term to the SFT model (`--beta`). A second 3B copy fits easily on the Studio.
-- Skipping groups where every sample passed or every sample failed, and drawing new tasks until 8 groups have mixed
-  rewards.
+- Drawing further tasks when every sample of every group passed or failed (`--mixed_groups`; Section 7 says why a
+  target of 1 is affordable and 8 is not).

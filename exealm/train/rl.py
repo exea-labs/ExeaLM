@@ -9,7 +9,8 @@ section 2.4 lists as missing:
     tool rollouts   tasks with "tools" are rolled out by the agent loop (exealm/agent): the model may search the
                     library or run Python mid-answer; only the tokens it sampled are trained on, tool results are read
     rewards         "tests" (the share of asserts passed, in the sandbox), "code", "exact", "math", "f1"
-    equal groups    a group whose rewards are all equal has zero advantage everywhere: it is skipped (--skip_equal 1)
+    equal groups    a group whose rewards are all equal has zero advantage everywhere: it is skipped (--skip_equal 1);
+                    --mixed_groups N draws further tasks until N groups have mixed rewards (at most --max_prompts)
     micro-batches   the loss passes go --micro rows at a time, weighted so the step equals one pass over all rows
     beta 0          no frozen reference copy is kept (half the memory at 3B)
     long rows       log-probs are read in windows of --window with the state carried, as the samples were drawn
@@ -177,6 +178,15 @@ def rs_update(model, opt, rows, rewards, pad, min_reward=1.0, window=0, micro=0,
     return stats
 
 
+def task_order(rng, n, prompts, limit):
+    """Up to `limit` distinct task indices below n. The first `prompts` are one draw, as without --mixed_groups; the
+    random generator is used again only if a further one is asked for."""
+    first = rng.choice(n, size=min(prompts, n), replace=False)
+    yield from first
+    if limit > prompts:
+        yield from rng.permutation(np.setdiff1d(np.arange(n), first))[:limit - prompts]
+
+
 def by_card(tasks, rewards):
     """Mean reward per convention card ("conflict", "agree", "none") for tasks that carry one, else {}."""
     out = {}
@@ -209,6 +219,10 @@ def main(argv=None):
     ap.add_argument("--mode", default="grpo", choices=["grpo", "rs"])
     ap.add_argument("--steps", type=int, default=300)
     ap.add_argument("--prompts", type=int, default=8)
+    ap.add_argument("--mixed_groups", type=int, default=0,
+                    help="grpo: after --prompts tasks, draw further ones until this many groups have mixed rewards "
+                         "(0: never draw further); a high target makes the update larger, so set --micro")
+    ap.add_argument("--max_prompts", type=int, default=32, help="most tasks a step may draw with --mixed_groups")
     ap.add_argument("--group", type=int, default=8)
     ap.add_argument("--epochs", type=int, default=1)
     ap.add_argument("--micro", type=int, default=0, help="rows per loss pass (0: all at once)")
@@ -237,6 +251,13 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="runs/rl")
     a = ap.parse_args(argv)
+    if a.mixed_groups and a.mode == "rs":
+        raise ValueError("--mixed_groups is for --mode grpo: rs trains on every sample that passes, mixed group or not")
+    if a.mixed_groups and (a.group < 2 or not a.skip_equal):
+        raise ValueError("--mixed_groups needs --group of at least 2 (one sample is never mixed) and --skip_equal 1 "
+                         "(or the further equal groups dilute the loss)")
+    if a.mixed_groups and a.max_prompts < max(a.prompts, a.mixed_groups):
+        raise ValueError("--max_prompts must be at least --prompts and --mixed_groups")
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
     dev = pick_device(a.device)
@@ -302,8 +323,8 @@ def main(argv=None):
 
     t0 = time.time()
     for step in range(a.steps):
-        rows, rewards, drawn = [], [], []
-        for k in rng.choice(len(train), size=min(a.prompts, len(train)), replace=False):
+        rows, rewards, drawn, mixed = [], [], [], 0
+        for i, k in enumerate(task_order(rng, len(train), a.prompts, a.max_prompts if a.mixed_groups else a.prompts)):
             task = train[int(k)]
             with amp_ctx():
                 got = rollout(model, tok, task, a.group, tools, a.window, a.max_new_tokens, a.temperature,
@@ -313,6 +334,9 @@ def main(argv=None):
                 rows.append((ids, mask))
                 rewards.append(score(task, text))
                 drawn.append(task)
+            mixed += max(rewards[-a.group:]) > min(rewards[-a.group:])
+            if i + 1 >= a.prompts and mixed >= a.mixed_groups:
+                break
         t_sample = time.time()
         if a.mode == "grpo":
             st = grpo_update(model, opt, rows, rewards, a.group, pad, ref, a.window, a.micro, a.epochs,

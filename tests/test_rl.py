@@ -2,6 +2,7 @@
 sampling updates, rollouts with tools, and the loop end to end on a tiny model."""
 import json
 
+import numpy as np
 import pytest
 import torch
 
@@ -130,3 +131,80 @@ def test_save_best_bf16_and_rewards_by_card(setup, tmp_path):
         assert json.load(open(out / "best.json"))["val_reward"] == max(vals)
     assert rl.by_card([dict(card="a"), dict(card="a"), dict(card="b"), dict()], [1.0, 0.0, 1.0, 1.0]) == \
         dict(a=0.5, b=1.0)
+
+
+@pytest.fixture
+def draw_run(setup, tmp_path, monkeypatch):
+    """run(kinds, *flags) -> (tasks drawn at each step, step records). Task i is of kinds[i]: "mixed" (one sample of
+    two passes), "right" or "wrong" (both samples alike), with the sampler replaced by these fixed answers."""
+    _, tok, m = setup
+    save(str(tmp_path / "model.pt"), m, None, 0, m.cfg, "tonn")
+    tok.save(str(tmp_path / "tokenizer.json"))
+    texts = dict(mixed=["yes", "no"], right=["yes", "yes"], wrong=["no", "no"])
+
+    def run(kinds, *flags):
+        drawn = []
+
+        def sample(model, tok, task, group, *args, **kw):
+            name = task["messages"][0]["content"]
+            if group == 1:  # the greedy evals
+                return [([1, 2, 3], [0, 1, 1], "no")]
+            drawn.append(int(name))
+            return [([1, 2, 3 + g], [0, 1, 1], text) for g, text in enumerate(texts[kinds[int(name)]])]
+
+        monkeypatch.setattr(rl, "sample", sample)
+        rows = [json.dumps(dict(prompt=str(i), answer="yes", reward="exact")) for i in range(len(kinds))]
+        (tmp_path / "tasks.jsonl").write_text("\n".join(rows))
+        (tmp_path / "val.jsonl").write_text(rows[0])
+        out = tmp_path / f"run{len(list(tmp_path.glob('run*')))}"
+        rl.main(["--ckpt", str(tmp_path), "--data", str(tmp_path / "tasks.jsonl"), "--val", str(tmp_path / "val.jsonl"),
+                 "--group", "2", "--device", "cpu", "--out", str(out), *flags])
+        steps = [r for r in map(json.loads, open(out / "log.jsonl")) if r["event"] == "step"]
+        per_step, i = [], 0
+        for r in steps:
+            per_step.append(drawn[i:i + r["groups"]])
+            i += r["groups"]
+        assert i == len(drawn)  # the logged counts account for every task drawn
+        return per_step, steps
+    return run
+
+
+def test_mixed_groups_draws_until_the_target(draw_run):
+    kinds = ["mixed", "right", "wrong", "wrong"] * 10
+    per_step, log = draw_run(kinds, "--steps", "6", "--prompts", "4", "--mixed_groups", "3", "--max_prompts", "40")
+    for ks, r in zip(per_step, log):
+        mixed = [kinds[k] == "mixed" for k in ks]
+        assert len(set(ks)) == len(ks) >= 4
+        assert r["groups_used"] == sum(mixed) >= 3 and r["loss"] is not None
+        assert len(ks) == 4 or (sum(mixed) == 3 and mixed[-1])  # no further than the task that reached the target
+        # the reward covers the groups that were drawn and not trained on
+        worth = dict(mixed=0.5, right=1.0, wrong=0.0)
+        assert r["reward"] == pytest.approx(np.mean([worth[kinds[k]] for k in ks]), abs=1e-4)
+    assert any(len(ks) > 4 for ks in per_step)
+
+
+def test_mixed_groups_stops_at_the_cap_and_at_the_end_of_the_tasks(draw_run):
+    flags = ["--steps", "2", "--prompts", "2", "--mixed_groups", "1", "--max_prompts", "5"]
+    for n, want in ((12, 5), (3, 3)):
+        per_step, log = draw_run(["right", "wrong", "wrong"] * (n // 3), *flags)
+        assert [len(set(ks)) for ks in per_step] == [want, want]
+        assert all(r["groups"] == want and r["groups_used"] == 0 and r["loss"] is None for r in log)
+
+
+def test_default_draws_as_before(draw_run):
+    kinds = ["wrong"] * 29 + ["mixed"]
+    per_step, log = draw_run(kinds, "--steps", "5", "--prompts", "4", "--seed", "3")
+    rng = np.random.default_rng(3)
+    assert per_step == [rng.choice(30, size=4, replace=False).tolist() for _ in range(5)]
+    assert any(r["groups_used"] == 0 for r in log)
+
+
+def test_mixed_groups_refuses_what_it_cannot_do(draw_run):
+    with pytest.raises(ValueError, match="grpo"):
+        draw_run(["mixed"] * 4, "--mode", "rs", "--mixed_groups", "1")
+    with pytest.raises(ValueError, match="skip_equal"):
+        draw_run(["mixed"] * 4, "--skip_equal", "0", "--mixed_groups", "1")
+    with pytest.raises(ValueError, match="--group"):
+        draw_run(["mixed"] * 4, "--group", "1", "--mixed_groups", "1")
+    with pytest.raises(ValueError, match="max_prompts"):
+        draw_run(["mixed"] * 4, "--prompts", "8", "--mixed_groups", "1", "--max_prompts", "4")
