@@ -319,7 +319,7 @@ def main(argv=None):
     ref = copy.deepcopy(model).eval()
     for p in ref.parameters():
         p.requires_grad_(False)
-    model.train()
+    model.eval()                                           # keeps TONN's running scales fixed; gradients flow as usual
     kind = "tonn" if isinstance(model, ExeaLM) else "llama"
     gen = torch.Generator(device=dev).manual_seed(a.seed)
 

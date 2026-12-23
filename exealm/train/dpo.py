@@ -156,7 +156,7 @@ def main(argv=None):
     ref = copy.deepcopy(model).eval()                      # eval: its circuit scales stay as the checkpoint has them
     for p in ref.parameters():
         p.requires_grad_(False)
-    model.train()
+    model.eval()                                           # the same for the model; gradients flow as usual
     kind = "tonn" if isinstance(model, ExeaLM) else "llama"
 
     prefs, skipped = load_preferences(a.data)

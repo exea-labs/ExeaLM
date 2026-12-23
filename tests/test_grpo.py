@@ -100,3 +100,18 @@ def test_grpo_fixes_a_model_whose_most_likely_answer_is_wrong(tmp_path, tok):
     assert log[0]["val_reward"] <= 0.2                                      # the wrong reply is the likely one
     assert log[-1]["step"] == 60 and log[-1]["val_reward"] >= 0.8
     assert log[-1]["sampled_reward"] > log[1]["sampled_reward"] > 0.2
+
+
+def test_the_loop_at_lr_0_leaves_the_model_as_it_was(tmp_path, tok, monkeypatch):
+    t, tok_dir = tok
+    torch.manual_seed(0)
+    base = ExeaLM(get_config("tiny", vocab_size=t.get_vocab_size(), swarm_size=1))
+    base(torch.randint(0, t.get_vocab_size(), (4, 32)))                     # measure the circuits' scales once
+    save(str(tmp_path / "base.pt"), base, None, 0, base.cfg, "tonn")
+    (tmp_path / "tasks.jsonl").write_text("\n".join(json.dumps(dict(prompt=w, answer=GOOD[w])) for w in WORDS))
+    rewards = iter([1.0, 0.0] * 100)
+    monkeypatch.setitem(grpo.REWARDS, "math", lambda text, answer: next(rewards))
+    m = grpo.main(["--ckpt", str(tmp_path / "base.pt"), "--tokenizer", tok_dir, "--data", str(tmp_path / "tasks.jsonl"),
+                   "--steps", "1", "--prompts", "3", "--group", "4", "--max_new_tokens", "6", "--lr", "0",
+                   "--device", "cpu", "--out", str(tmp_path / "run")])
+    assert [k for k, v in base.state_dict().items() if not torch.equal(v, m.state_dict()[k])] == []

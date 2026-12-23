@@ -17,6 +17,9 @@ section 2.4 lists as missing:
                     an SFT step on them (the loss of exealm/train/sft.py); the simplest baseline for GRPO
     --amp bf16      bfloat16 autocast for sampling, evals and the update, on an Apple GPU too (on by default for CUDA
                     only); the update's old log-probs are read in bfloat16 too, so the ratio starts at 1
+    --freeze_scales 1   (default) TONN's running output scales stay as the checkpoint has them, so only the gradient
+                    changes the model and the update reads it as the samples were drawn; 0 updates them on every
+                    loss pass, as pretraining does
     --save_best 1   at every eval write model.pt, and model_best.pt when the held-out reward is the best yet
                     (higher than the starting model's); per-card rewards are logged for convention tasks
 
@@ -114,7 +117,8 @@ def _pad(rows, pad):
 def grpo_update(model, opt, rows, rewards, group, pad, ref=None, window=0, micro=0, epochs=1, clip_ratio=0.2,
                 beta=0.0, clip=1.0, skip_equal=True, amp=None):
     """One GRPO update on sampled rows (grouped consecutively, `group` per task) and their rewards. Returns stats.
-    Groups with equal rewards are dropped first (skip_equal); if none is left, nothing changes."""
+    Groups with equal rewards are dropped first (skip_equal); if none is left, nothing changes. The loss passes run in
+    the mode the model is in: in train mode they also move TONN's running scales, in eval mode they do not."""
     dev = next(model.parameters()).device
     r = torch.tensor(rewards, dtype=torch.float32).view(-1, group)
     keep = (r.max(1).values > r.min(1).values) if skip_equal else torch.ones(len(r), dtype=torch.bool)
@@ -153,7 +157,7 @@ def grpo_update(model, opt, rows, rewards, group, pad, ref=None, window=0, micro
 
 def rs_update(model, opt, rows, rewards, pad, min_reward=1.0, window=0, micro=0, clip=1.0, amp=None):
     """Rejection sampling: one SFT step on the rows whose reward is at least min_reward (the sampled tokens are the
-    targets). Returns stats; with nothing kept, nothing changes."""
+    targets). Returns stats; with nothing kept, nothing changes. The model's mode matters as in grpo_update."""
     dev = next(model.parameters()).device
     kept = [row for row, rw in zip(rows, rewards) if rw >= min_reward]
     stats = dict(samples=len(rows), kept=len(kept), reward=round(float(np.mean(rewards)), 4) if rewards else 0.0)
@@ -222,6 +226,9 @@ def main(argv=None):
     ap.add_argument("--rs_min", type=float, default=1.0)
     ap.add_argument("--lr", type=float, default=1e-6)
     ap.add_argument("--clip", type=float, default=1.0)
+    ap.add_argument("--freeze_scales", type=int, default=1,
+                    help="1: keep TONN's running output scales as the checkpoint has them; 0: every loss pass updates "
+                         "them, padding included, even at --lr 0")
     ap.add_argument("--library", default=None, help="for tasks with the search tool")
     ap.add_argument("--scratch", default=None, help="for tasks with the python and file tools")
     ap.add_argument("--max_steps", type=int, default=4, help="assistant turns per tool rollout")
@@ -259,7 +266,7 @@ def main(argv=None):
         ref = copy.deepcopy(model).eval()
         for p in ref.parameters():
             p.requires_grad_(False)
-    model.train()
+    model.train(not a.freeze_scales)                       # the mode changes only the scales (TONNLayer._measure)
     pad = tok.token_to_id("<|pad|>")
     opt = make_optimizer(model, a.lr, 0.0)
     use_amp = a.amp == "bf16" or (a.amp == "auto" and dev.type == "cuda")

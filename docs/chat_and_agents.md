@@ -257,6 +257,14 @@ python -m exealm.train.rl ... --mode rs --rs_min 1.0      # rejection sampling: 
 - **Loop** (`exealm/train/rl.py`): sampling with the stream decoder (the prompt read once and forked into the group);
   groups whose rewards are all equal are skipped (zero advantage); `--micro` rows per loss pass, weighted so the step
   equals one pass; no reference copy at `--beta 0`; log-probs read in windows as the samples were drawn.
+- **Frozen scales.** TONN divides each slot's output by a running average of its size, and in train mode every forward
+  pass updates that average, padding included. An update at learning rate 0 therefore still changed the model, and
+  with `--micro` or windows the loss no longer read the log-probs the ratio starts from. `--freeze_scales 1` (the
+  default) keeps the averages as the checkpoint has them; `--freeze_scales 0` is the earlier behaviour, which the runs
+  before this flag used, Section 11's included. `grpo.py` and `dpo.py` always keep them fixed. A slot that was never
+  measured, such as a new one from `exealm/train/graft.py`, stays unmeasured. SFT measures a new board slot (AG). A new
+  library slot (RG) is measured only by `exealm.train.pretrain` with `--datastore_chunks`: SFT and RL give it no
+  datastore, so there it outputs zeros.
 - **Tool rollouts.** Tasks with `"tools"` are rolled out by the agent loop. Only the tokens the model sampled are
   trained on (`ModelBackend.sampled`); tool results are read, not trained.
 - **The convention tasks as RL.** The card disagrees with the statement and the tests check the statement, so the

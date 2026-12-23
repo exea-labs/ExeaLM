@@ -130,3 +130,46 @@ def test_save_best_bf16_and_rewards_by_card(setup, tmp_path):
         assert json.load(open(out / "best.json"))["val_reward"] == max(vals)
     assert rl.by_card([dict(card="a"), dict(card="a"), dict(card="b"), dict()], [1.0, 0.0, 1.0, 1.0]) == \
         dict(a=0.5, b=1.0)
+
+
+@pytest.mark.parametrize("mode", ["grpo", "rs"])
+def test_an_update_at_lr_0_leaves_the_model_as_it_was(setup, tmp_path, monkeypatch, mode):
+    """Mixed rewards, padded rows, --micro and windows: with the scales frozen (the default) nothing but the gradient
+    step changes the model, and the loss reads the old log-probs again. --freeze_scales 0 shows the drift."""
+    _, tok, _ = setup
+    start = _tiny.model(tok.get_vocab_size())
+    start.layers[0].scale[0] = 0.0                             # a slot never measured stays so
+    save(str(tmp_path / "model.pt"), start, None, 0, start.cfg, "tonn")
+    tok.save(str(tmp_path / "tokenizer.json"))
+    (tmp_path / "tasks.jsonl").write_text("\n".join(json.dumps(dict(prompt=w, answer=r, reward="exact"))
+                                                    for w, r in _tiny.REPLY.items()))
+    answers = ["apple", "sky leaf night snow", "apple", "rose " * 20]
+
+    def sample(model, tok, task, group, *args, **kw):          # fixed answers of different lengths, half of them right
+        p = tok.encode(task["messages"][0]["content"]).ids
+        rows = [(p * (k + 1), tok.encode(answers[k]).ids) for k in range(group)]
+        return [(q + c, [0] * len(q) + [1] * len(c), task["answer"] if k % 2 == 0 else "no")
+                for k, (q, c) in enumerate(rows)]
+
+    gaps, loss = [], rl.grpo_loss
+    monkeypatch.setattr(rl, "sample", sample)
+    monkeypatch.setattr(rl, "grpo_loss", lambda lp, old, *args: gaps.append(float((lp - old).detach().abs().max()))
+                        or loss(lp, old, *args))
+    other = torch.tensor([tok.encode("search query 7 pink white def f(x)").ids])
+
+    def run(*flags):
+        gaps.clear()
+        m = rl.main(["--ckpt", str(tmp_path), "--data", str(tmp_path / "tasks.jsonl"), "--mode", mode, "--steps", "1",
+                     "--prompts", "2", "--group", "4", "--micro", "2", "--window", "8", "--lr", "0", "--device", "cpu",
+                     "--out", str(tmp_path / "run"), *flags]).eval()
+        rec = [json.loads(line) for line in open(tmp_path / "run" / "log.jsonl")][-1]
+        assert rec["loss"] is not None and rec["reward"] == 0.5 and len(gaps) == (4 if mode == "grpo" else 0)
+        with torch.no_grad():
+            changed = [k for k, v in start.state_dict().items() if not torch.equal(v, m.state_dict()[k])]
+            return changed, torch.equal(start(other)[0], m(other)[0])
+
+    assert run() == ([], True)
+    assert all(g < 1e-5 for g in gaps)
+    changed, same_logits = run("--freeze_scales", "0")
+    assert changed and all(k.endswith(".scale") for k in changed) and not same_logits
+    assert mode == "rs" or max(gaps) > 1e-3

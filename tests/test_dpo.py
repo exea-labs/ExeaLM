@@ -97,3 +97,18 @@ def test_dpo_loop_makes_a_tiny_model_prefer_the_chosen_answers(tmp_path, tok):
     assert log[-1]["val_prefers_chosen"] == 1.0
     ck = torch.load(out / "model.pt", weights_only=False)
     assert any(not torch.equal(ck["model"][k], before[k]) for k in before)
+
+
+def test_the_loop_at_lr_0_leaves_the_model_as_it_was(tmp_path, tok):
+    t, tok_dir = tok
+    torch.manual_seed(0)
+    base = ExeaLM(get_config("tiny", vocab_size=t.get_vocab_size(), swarm_size=1))
+    base(torch.randint(0, t.get_vocab_size(), (4, 32)))                     # measure the circuits' scales once
+    save(str(tmp_path / "base.pt"), base, None, 0, base.cfg, "tonn")
+    (tmp_path / "prefs.jsonl").write_text("\n".join(json.dumps(dict(prompt=w, chosen=GOOD[w], rejected=BAD[w] * 3))
+                                                    for w in WORDS))
+    m = dpo.main(["--ckpt", str(tmp_path / "base.pt"), "--tokenizer", tok_dir, "--data", str(tmp_path / "prefs.jsonl"),
+                  "--steps", "2", "--batch", "4", "--lr", "0", "--device", "cpu", "--out", str(tmp_path / "run")])
+    assert [k for k, v in base.state_dict().items() if not torch.equal(v, m.state_dict()[k])] == []
+    log = [json.loads(line) for line in open(tmp_path / "run" / "log.jsonl", encoding="utf-8")]
+    assert log[-1]["train_loss"] == log[-1]["val_loss"] == round(math.log(2), 4)        # still the reference
